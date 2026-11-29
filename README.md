@@ -14,17 +14,21 @@ typed entry points. New messages and actual results wake agents; waiting and
 routine send acknowledgements spend no inference.
 
 Completed tool results return directly to the waiting owner. They do not commission
-another Terra pass. New assignments reach their owner immediately while Terra may
-prepare supplemental context. Unread instructions join available results in the
+another Terra pass. Direct user messages can commission supplemental Terra context;
+peer reports and delegated assignments go straight to their recipient. An owner
+can request specific context by addressing a message to its Terra. Unread instructions join available results in the
 next turn. Routine Terra notes are staged without buying an owner turn; useful
 additions can arrive later. Preparations accepted by older runners retain their
 recorded handoff semantics during recovery.
 
-Terra receives activity facts and retrievable original call records, and batches
-routine activity for one work scope (three turns or 30 seconds). Plan changes,
-failures and real instructions bypass the delay; a context request can absorb
-pending facts. A non-watching runner may exit with only deferred routine activity
-left, retaining it for later work. Required context and tool
+Terra receives durable activity facts and retrievable original call records.
+Routine activity and plan edits never trigger inference by count or age. Ordinary
+tool failures return directly to the owner; uncertain effects can wake monitoring.
+A requested context pass can absorb up to eight recent routine packets for the
+same work scope; older originals remain in the journal and inbox files. Instruction
+packets retain sender/recipient and the actor's recorded assignment separately
+from root-request provenance. Direct requests to Terra reply to their requester.
+A non-watching runner may exit with only routine activity left. Required context and tool
 continuations take precedence. Its working view keeps at most eight prior notes
 of 512 tokens each, plus an older approved memo if present and the current
 request's exact native history. That prefix stays frozen across asynchronous

@@ -28,9 +28,11 @@ def activity(loop, ident, attention=None):
     )
 
 
-async def test_routine_activity_waits_for_batch_or_age_and_does_not_keep_idle_runner_busy(tmp_path):
+async def test_routine_activity_never_wakes_by_count_age_or_plan_change_and_survives_restart(
+    tmp_path, monkeypatch
+):
     provider = Scripted()
-    loop = Loop(tmp_path, provider, activity_batch=3, activity_delay=30, heartbeat=0.01)
+    loop = Loop(tmp_path, provider, heartbeat=0.01)
     terra = Actor("terra-astra")
     activity(loop, "one")
     assert not loop.ready(terra)
@@ -39,21 +41,24 @@ async def test_routine_activity_waits_for_batch_or_age_and_does_not_keep_idle_ru
     assert len(loop.messages.pending(terra)) == 1
     activity(loop, "two")
     assert not loop.ready(terra)
-    activity(loop, "three")
-    assert len(loop.ready(terra)) == 3
-    loop.messages.file(loop.messages.pending(terra), "fixture batch consumed")
-    activity(loop, "aged")
-    loop.activity_delay = 0
-    assert [p["id"] for p in loop.ready(terra)] == ["aged"]
+    activity(loop, "three", "plan_changed")
+    monkeypatch.setattr("time.time", lambda: 4_000_000_000)
+    assert not loop.ready(terra)
+    await loop.run(seconds=0.1)
+    assert not provider.requests
     loop.store.close()
+    reopened = Loop(tmp_path, provider, heartbeat=0.01)
+    await reopened.run(seconds=0.1)
+    assert not provider.requests and len(reopened.messages.pending(terra)) == 3
+    reopened.store.close()
 
 
 def test_material_attention_flushes_routine_facts_without_waiting(tmp_path):
     loop = Loop(tmp_path, Scripted())
     activity(loop, "ordinary")
     assert not loop.ready(Actor("terra-astra"))
-    activity(loop, "failure", "failure")
-    assert {p["id"] for p in loop.ready(Actor("terra-astra"))} == {"ordinary", "failure"}
+    activity(loop, "uncertain", "uncertain")
+    assert {p["id"] for p in loop.ready(Actor("terra-astra"))} == {"ordinary", "uncertain"}
     loop.store.close()
 
 
@@ -224,8 +229,8 @@ def test_context_attachments_stay_retrievable_without_duplicating_them_in_terra_
     loop.store.close()
 
 
-def test_activity_batches_within_one_work_scope_and_required_context_goes_first(tmp_path):
-    loop = Loop(tmp_path, Scripted(), activity_batch=2)
+def test_requested_context_absorbs_only_its_own_scopes_routine_activity(tmp_path):
+    loop = Loop(tmp_path, Scripted())
     terra = Actor("terra-astra")
     for ident, target in [("first", "astra"), ("second", "astra"), ("branch", "a-branch")]:
         loop.messages.deliver(
@@ -242,7 +247,7 @@ def test_activity_batches_within_one_work_scope_and_required_context_goes_first(
                 }
             },
         )
-    assert [p["id"] for p in loop.ready(terra)] == ["first", "second"]
+    assert not loop.ready(terra)
     loop.messages.deliver(
         "system",
         terra.scope,

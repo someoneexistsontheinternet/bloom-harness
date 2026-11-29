@@ -101,6 +101,7 @@ async def test_common_loop_delivers_real_command_evidence_then_stays_idle(tmp_pa
     sol = [a for a in loop.agents.all() if a["role"] == "sol"]
     assert [a["id"] for a in sol] == ["calculator"]
     purchases = len(provider.requests)
+    assert sum(r["model"].endswith("terra") for r in provider.requests) == 1
     await loop.run(seconds=0.15)
     assert len(provider.requests) == purchases
     assert all(j["status"] == "completed" for j in loop.jobs.states())
@@ -108,9 +109,9 @@ async def test_common_loop_delivers_real_command_evidence_then_stays_idle(tmp_pa
         e["data"] for e in loop.store.events("message.prepared") if e["data"]["kind"] == "activity"
     ]
     activity_text = loop.store.read(activity["body"]).decode()
-    assert (
-        '"tool": "bash"' in activity_text and '"owner_request": "Please check 2+2' in activity_text
-    )
+    assert '"tool": "bash"' in activity_text and '"origin_message":' in activity_text
+    assert "Please check 2+2" in activity_text and "Calculate 2+2 with a command" in activity_text
+    assert '"recipient": "calculator"' in activity_text and '"recipient": "astra"' in activity_text
     assert "arguments" in activity_text and "accepted_results" in activity_text
     assert activity["attachments"][0]["expose"] == "reference"
     record = (
@@ -445,7 +446,7 @@ async def test_shutdown_records_terminal_receipts_for_tool_model_consultations(t
 
 
 def test_terra_does_not_merge_distinct_context_continuations_for_the_same_owner(tmp_path):
-    loop = Loop(tmp_path, Conversation(), activity_delay=0)
+    loop = Loop(tmp_path, Conversation())
     terra = Actor("terra-astra")
     continuation = {
         "context_for": "astra",
@@ -480,5 +481,6 @@ def test_terra_does_not_merge_distinct_context_continuations_for_the_same_owner(
     assert first[0]["metadata"]["context_request"]["request_id"] == "context-real"
     loop.messages.consume(first, "continuation-turn")
     second = loop.ready(terra)
-    assert [p["id"] for p in second] == ["activity"]
+    assert not second
+    assert [p["id"] for p in loop.messages.pending(terra)] == ["activity"]
     loop.store.close()

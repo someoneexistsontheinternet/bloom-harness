@@ -36,7 +36,10 @@ The scheduler launches independent tools concurrently, records one native result
 per call and parks without inference. Later results/messages can wake an agent.
 Terminal tool results return directly to their owner without purchasing another
 Terra context pass. New messages reach their owner immediately, with available
-results in the same turn; optional Terra work cannot hold delivery. Routine notes
+results in the same turn; optional Terra work cannot hold delivery. Automatic
+context preparation applies to direct user messages, not peer reports or delegated
+assignments. Owners can request specific context by messaging their Terra, which
+replies to the requester. Routine notes
 are staged and concrete additions may wake the owner later. An empty completed
 response consumes its inputs and parks until real input arrives, without a timer.
 An empty Terra response settles its preparation without a recipient wake.
@@ -115,8 +118,13 @@ Published source IDs name immutable bytes. Authorized sender preparation copies
 them and declared supporting sources to the recipient's read-only sources/ view
 before delivery. The exact final message remains unchanged. Owners may read their
 own fork outputs; unrelated private directories remain denied. Routine Terra
-activity waits for three turns or 30 seconds unless a plan change/failure needs
-attention. New context requests can absorb pending activity without an extra pass.
+activity and plan edits remain durable facts without count/time-triggered model
+turns. Ordinary failures go to the owner; uncertain effects can wake monitoring.
+Requested context can absorb the latest eight routine packets for its scope;
+older originals remain retrievable. Monitoring supplies exact assignment messages
+with their addressees, separately from root-message provenance. A direction to
+Astra must not become an unscoped instruction to Sol. Accepted legacy context/tool
+continuations retain their existing recovery semantics.
 
 ## Acceptance
 

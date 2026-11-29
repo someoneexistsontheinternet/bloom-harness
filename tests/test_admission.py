@@ -97,7 +97,7 @@ async def test_overlapping_requests_do_not_overspend_the_call_allowance(tmp_path
 
 
 async def test_ready_owner_runs_ahead_of_ready_older_optional_monitors(tmp_path):
-    loop = Loop(tmp_path, Scripted(), heartbeat=0.01, activity_delay=0)
+    loop = Loop(tmp_path, Scripted(), heartbeat=0.01)
     for n in range(5):
         name = f"worker-{n}"
         loop.agents.create(name, "sol", "Independent responsibility", principal=Actor("astra"))
@@ -108,11 +108,12 @@ async def test_ready_owner_runs_ahead_of_ready_older_optional_monitors(tmp_path)
             message_id=f"activity-{n}",
             kind="activity",
             metadata={
+                "attention": "uncertain",
                 "context_request": {
                     "context_for": name,
                     "request_id": f"activity-{n}",
                     "activity_only": True,
-                }
+                },
             },
         )
     loop.messages.deliver(

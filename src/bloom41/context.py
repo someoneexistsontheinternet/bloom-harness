@@ -345,11 +345,11 @@ class Context:
             for d in definitions
         ]
 
-    def request(self, actor, packages, *, extra=()):
+    def request(self, actor, packages, *, extra=(), episode=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
         items = (
-            self.working_history(actor, self.episode(packages))
+            self.working_history(actor, episode or self.episode(packages))
             + [self.content(p) for p in packages]
             + list(extra)
         )

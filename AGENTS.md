@@ -19,7 +19,7 @@ latest user corrections over inherited v3/v4 assumptions.
   work and the context accompanying its outgoing messages. Only continuous Astra
   creates persistent Sol identities. Self-forks retain their owner's identity.
 - Keep Terra's working notes small and separate from full audit history. Supply
-  activity facts directly, batch routine monitoring, and expose bulk evidence to
+  activity facts directly, retain routine activity without automatic inference, and expose bulk evidence to
   Terra by reference. Preserve native tool continuations within each request.
 - Capture outgoing message content from the model's final field. send_message
   prepares sender-selected files, existing outputs and new tool results before
@@ -40,6 +40,10 @@ latest user corrections over inherited v3/v4 assumptions.
   IDs preserve evidence identity and recipient access; final text stays exact.
 - Return terminal tool results directly to their owner; do not buy a Terra pass
   for each result. New instructions must not be skipped while processing results.
+- Automatic Terra preparation is for direct user messages. Peer reports and
+  assignments are delivered directly; owners can explicitly message their Terra.
+  Routine activity/plan changes do not wake monitoring. Keep instruction sender,
+  recipient and the actor's assignment distinct from root-request provenance.
 - Capture/reader overlap uses durable service events. Useful partial results go
   directly to their caller; search sends one provisional update before its final
   result. Keep nested sender preparation atomic, preserve capture freshness and
