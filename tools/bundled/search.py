@@ -7,7 +7,7 @@ from bloom_safari.web_document import page_document
 
 async def run(
     tool,
-    query: str,
+    query: str = "",
     question: str = "",
     urls: list[str] | None = None,
     start: int = 0,
@@ -15,7 +15,9 @@ async def run(
     height: Literal[512, 1024, 2048, 4096] = 2048,
     refresh: bool = False,
 ):
-    """Search ordinary Safari for up to20 candidates. Each captured source immediately starts its independent medium-effort reader with native images and coverage. One provisional useful source can reach your inbox before the final selection (up to7 sources,2 visual sources). Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
+    """Search ordinary Safari for up to20 candidates, or read explicit urls with a question (query may be empty). Each captured source immediately starts its independent medium-effort reader with native images and coverage. One provisional useful source can reach your inbox before the final selection (up to7 sources,2 visual sources). Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
+    if not (question.strip() or query.strip()):
+        raise ValueError("Supply the actual reading question for URLs, or a discovery query")
     tasks, candidates = {}, []
     sent_early = False
     usable = 0

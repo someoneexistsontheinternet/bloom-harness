@@ -220,11 +220,13 @@ class BrowserService:
         if set(args) - {"query", "urls", "start", "width", "height", "refresh"}:
             raise ValueError("Unknown browser capture option")
         query = args.get("query", "")
-        if not isinstance(query, str) or not 1 <= len(query.strip()) <= 2000:
-            raise ValueError("Search query must contain 1–2000 characters")
         urls = args.get("urls")
         if urls is not None and (not isinstance(urls, list) or not 1 <= len(urls) <= 20):
             raise ValueError("Direct capture takes 1–20 URLs")
+        if not isinstance(query, str) or len(query) > 2000 or (not urls and not query.strip()):
+            raise ValueError(
+                "Discovery needs a query of1–2000 characters; direct URLs do not require a query"
+            )
         if urls:
             urls = list(dict.fromkeys(canonical(u) for u in urls))
         refresh = args.get("refresh", False)

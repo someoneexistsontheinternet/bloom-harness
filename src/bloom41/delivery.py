@@ -249,7 +249,7 @@ class Delivery:
         return result
 
     async def publish_message(self, actor, job, args):
-        recipient = args["recipient"]
+        recipient = self.messages.canonical(args["recipient"])
         self.messages.inbox(recipient)
         turn = self.turn(actor, job)
         text = self.store.read(turn["final"]).decode()

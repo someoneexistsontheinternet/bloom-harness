@@ -117,9 +117,14 @@ class Agents:
         identifier(name)
         if principal is not None and (principal != Actor("astra") or role != "sol"):
             raise PermissionError("Only continuous Astra creates persistent Sol identities")
+        folded = name.casefold()
+        if any(a["id"] != name and a["id"].casefold() == folded for a in self.all()):
+            raise ValueError(
+                "Identity differs from an existing name only by case; use the recorded identity"
+            )
         if role == "sol" and (
-            name in ("astra", "user", "shared")
-            or name.startswith("terra-")
+            folded in ("astra", "user", "shared")
+            or folded.startswith("terra-")
             or len(name) > 100
             or self.store.latest("branch.created", name)
         ):

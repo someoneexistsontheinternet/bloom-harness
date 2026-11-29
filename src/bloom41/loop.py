@@ -777,6 +777,11 @@ class Loop:
                     raise ValueError("Incomplete tool arguments are not executable")
                 spec = definitions[call["name"]]
                 args = json.loads(call["arguments"])
+                recipient = (
+                    self.messages.canonical(args["recipient"])
+                    if call["name"] == "send_message"
+                    else None
+                )
                 job = self.jobs.submit(
                     actor,
                     call["name"],
@@ -793,7 +798,7 @@ class Loop:
                 }
                 handles_message |= spec["handles_message"]
                 if call["name"] == "send_message":
-                    explicit_recipients.add(args["recipient"])
+                    explicit_recipients.add(recipient)
             except Exception as exc:
                 value = {"status": "not_executed", "error": str(exc)}
                 self.messages.deliver(
@@ -813,6 +818,7 @@ class Loop:
             )
         if text.strip() and not stale:
             default_target = info["context_for"] if info else target or turn["reply_to"]
+            default_target = self.messages.canonical(default_target)
             if (info and default_target not in explicit_recipients) or not handles_message:
                 spec = definitions["send_message"]
                 self.jobs.submit(

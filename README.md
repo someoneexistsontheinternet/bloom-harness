@@ -133,6 +133,9 @@ snapshot's age. `search(..., refresh=True)` requests a new navigation. Private
 snapshots are not shared across unrelated owners. Different questions can reuse
 capture bytes while receiving separate reader evaluations. Identical source,
 images, question and meaningful context reuse a completed reader receipt.
+For direct URLs, supply the actual `question`; `query` can be omitted or empty.
+Only discovery needs a nonempty query. A URL read without a question or query is
+rejected before capture instead of commissioning a context-free reader.
 
 `extract(path, question, ...)` reads the requested source/range in independent
 32k-token windows at Luna's medium effort. It returns host-validated verbatim
@@ -157,6 +160,12 @@ files are frozen before publication intent and recovered idempotently after an
 interruption. A disconnected consumer does not erase accepted service work or
 authorize repeating it. Search publishes one early useful update, not one model
 wake for every captured page; its final result retains all coverage and failures.
+
+Message recipients use exact recorded identities first, then unambiguous
+case-insensitive aliases (for example `Astra` resolves to `astra`). The final-field
+body is unchanged; only the routing metadata is canonicalized. Ambiguous aliases
+remain explicit errors, and new identities cannot shadow existing or reserved
+names by changing their case.
 
 `scripts/evaluate_reader_effort.py` runs controlled reader-effort experiments from
 a local protocol: identical complete source text, question, native images and

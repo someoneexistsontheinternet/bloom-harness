@@ -35,16 +35,35 @@ class Messages:
         self.agents = Agents(store)
 
     def inbox(self, recipient):
+        recipient = self.canonical(recipient)
         if recipient == "user":
             return self.store.root / "workspace/user/inbox"
         actor = self.resolve(recipient)
         return self.agents.path(actor) / "inbox"
 
+    def canonical(self, recipient):
+        """Resolve exact identities first, then unambiguous spelling/case aliases."""
+        if isinstance(recipient, Actor):
+            self.agents.get(recipient)
+            return recipient.scope
+        recipient = identifier(recipient.strip() if isinstance(recipient, str) else recipient)
+        known = {
+            "user",
+            *[a["id"] for a in self.agents.all()],
+            *[r["subject"] for r in self.store.events("branch.created")],
+        }
+        if recipient in known:
+            return recipient
+        matches = [name for name in known if name.casefold() == recipient.casefold()]
+        if len(matches) > 1:
+            raise ValueError("Ambiguous recipient; use the exact recorded identity")
+        return matches[0] if matches else recipient
+
     def resolve(self, recipient):
         if isinstance(recipient, Actor):
             self.agents.get(recipient)
             return recipient
-        identifier(recipient)
+        recipient = self.canonical(recipient)
         branch = self.store.latest("branch.created", recipient)
         actor = Actor(branch["data"]["owner"], recipient) if branch else Actor(recipient)
         self.agents.get(actor)
@@ -63,6 +82,7 @@ class Messages:
         metadata=None,
     ):
         identifier(message_id)
+        recipient = self.canonical(recipient)
         target = self.inbox(recipient)
         target.mkdir(parents=True, exist_ok=True)
         body = self.store.put(text, "text/plain")

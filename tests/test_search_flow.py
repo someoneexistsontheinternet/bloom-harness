@@ -285,7 +285,7 @@ async def test_changed_source_images_question_or_effort_invalidate_reader_reuse(
     loop.services["safari"] = BrowserService(loop.store, Browser)
     loop.models.grant(5)
     args = {
-        "query": "same",
+        "query": "",
         "question": "Original question",
         "urls": ["https://example.test/1"],
         "refresh": True,
