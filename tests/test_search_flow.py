@@ -368,7 +368,7 @@ async def test_single_source_stages_capture_but_only_final_result_wakes(tmp_path
             return read_reply(request)
 
     class Service(BrowserService):
-        async def discover(self, browser, query, operation):
+        async def discover(self, browser, query, operation, *, max_sources=5):
             return [{"id": "one", "rank": 1, "url": "https://example.test/1"}], []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")

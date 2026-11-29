@@ -138,7 +138,9 @@ async def test_search_captures_twenty_reviews_native_images_and_curates_large_se
     )
     await loop.jobs.start()
     try:
-        job = loop.jobs.submit(Actor("astra"), "search", {"query": "fixture evidence"})
+        job = loop.jobs.submit(
+            Actor("astra"), "search", {"query": "fixture evidence", "max_sources": 20}
+        )
         completed = await done(loop.jobs, job["id"])
         assert completed["status"] == "completed", completed
         result = loop.store.json(completed["result"])

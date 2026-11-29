@@ -162,7 +162,7 @@ async def test_twenty_pages_overlap_and_late_direct_read_overtakes_batch(browser
         emitted.append(packet)
 
     batch = asyncio.create_task(
-        service(Actor("astra"), {"id": "batch"}, {"query": "bulk"}, emit=emit)
+        service(Actor("astra"), {"id": "batch"}, {"query": "bulk", "max_sources": 20}, emit=emit)
     )
     await wait_for(lambda: len(starts) == 3 and len(service.pages.waiting) == 17)
     direct_url = "https://target.test/urgent"
@@ -200,7 +200,9 @@ async def test_direct_join_promotes_queued_source_without_duplicate_capture(brow
             return await Pages.capture(self, url, destination, **geometry)
 
     service = BrowserService(browser_store, Browser, window_limit=1)
-    batch = asyncio.create_task(service(Actor("astra"), {"id": "batch"}, {"query": "bulk"}))
+    batch = asyncio.create_task(
+        service(Actor("astra"), {"id": "batch"}, {"query": "bulk", "max_sources": 20})
+    )
     await wait_for(lambda: len(service.pages.waiting) == 19)
     url = "https://example.test/page/19"
     joined = asyncio.create_task(service(Actor("astra"), {"id": "join"}, {"urls": [url]}))

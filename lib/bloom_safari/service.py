@@ -224,7 +224,7 @@ class BrowserService:
         )
         return manifest
 
-    async def discover(self, open_page, query, operation):
+    async def discover(self, open_page, query, operation, *, max_sources=5):
         candidates, seen, pages = [], set(), []
         for index in range(4):
             url = "https://www.google.com/search?" + urlencode(
@@ -259,16 +259,19 @@ class BrowserService:
                         "snippet": hit.get("snippet", ""),
                     }
                 )
-                if len(candidates) == 20:
+                if len(candidates) == max_sources:
                     break
-            if len(candidates) == 20 or not fresh:
+            if len(candidates) == max_sources or not fresh or len(page.get("results", [])) < 10:
                 break
         return candidates, pages
 
     async def __call__(self, actor, job, args, *, emit=None):
-        if set(args) - {"query", "urls", "start", "width", "height", "refresh"}:
+        if set(args) - {"query", "urls", "start", "width", "height", "refresh", "max_sources"}:
             raise ValueError("Unknown browser capture option")
         query = args.get("query", "")
+        max_sources = args.get("max_sources", 5)
+        if type(max_sources) is not int or not 1 <= max_sources <= 20:
+            raise ValueError("max_sources must be an integer from 1 to 20")
         urls = args.get("urls")
         if urls is not None and (not isinstance(urls, list) or not 1 <= len(urls) <= 20):
             raise ValueError("Direct capture takes 1–20 URLs")
@@ -315,12 +318,14 @@ class BrowserService:
                 "operation": operation,
                 "query": query,
                 "urls": urls,
+                "max_sources": max_sources,
             },
             key="web-started:" + operation,
         )
         folder = self.store.root / "artifacts/web" / now()[:10] / operation
         export = self.agents.path(actor) / "work/.sources/web" / operation
         sources, candidates, pages, error = [], [], [], None
+        discovered = bool(urls)
         started = time.monotonic()
 
         async def ready(manifest):
@@ -452,7 +457,10 @@ class BrowserService:
                     def open_page(page_id, url):
                         return self.window(actor, job, operation, page_id, url, kind="discovery")
 
-                    candidates, pages = await self.discover(open_page, query, operation)
+                    candidates, pages = await self.discover(
+                        open_page, query, operation, max_sources=max_sources
+                    )
+                    discovered = True
                     self.retain(
                         actor,
                         operation,
@@ -485,7 +493,7 @@ class BrowserService:
             "application/json",
         )
         sources.sort(key=lambda source: source["rank"])
-        requested = len(urls) if urls else 20
+        requested = len(urls) if urls else max_sources
         result = {
             "status": "captured" if sources else "capture_failed",
             "query": query,
@@ -494,11 +502,13 @@ class BrowserService:
             "sources": sources,
             "reused_sources": sum(bool(source.get("reused_from")) for source in sources),
             "requested_candidates": requested,
+            "candidate_limit": requested,
+            "limit_reached": len(candidates) == requested,
             "candidate_count": len(candidates),
-            "discovery_complete": len(candidates) == requested,
+            "discovery_complete": discovered,
             "discovery_limitation": None
-            if len(candidates) == requested
-            else "Fewer distinct accessible sources were discovered; no invented candidates.",
+            if discovered
+            else "Discovery did not finish; see error. No invented candidates.",
             "capture_complete": len(sources) == len(candidates) and bool(candidates),
             "error": error,
             "elapsed_seconds": round(time.monotonic() - started, 3),

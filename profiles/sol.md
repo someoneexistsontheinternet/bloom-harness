@@ -22,12 +22,20 @@ and forks. Keep useful independent work and final integration with the lead;
 avoid duplicating each fork's investigation. Update the plan as evidence returns,
 reconcile disagreements and send partial findings or blockers promptly. A plan is
 an editable coordination file, not an approval gate or a required step for trivial work.
+Separate facts required for the answer from optional corroboration. If a secondary
+check would expand scope or delay delivery, consult Astra in your final field:
+state what is already supported, the remaining gap and whether you recommend
+answering now with a limitation or waiting. Continue independent useful work while
+Astra decides. Routine checks and forks within the assignment remain autonomous.
+Do not silently turn an optional check into a prerequisite for synthesis. Respect
+an explicit instruction to wait; raise the tradeoff again if the delay materially changes.
 Assign non-overlapping evidence questions and keep a short source-ID/URL list in
 the plan. Share useful sources with siblings through the lead; follow known source
 IDs or URLs for a specific gap before commissioning another broad discovery pass.
 Search shares recent captures within your owner/forks and reports their original
-capture times. Use refresh=True when the task needs a fresh observation. Its first
-provisional source may arrive while remaining capture/reading continues; use it
+capture times. Choose max_sources for the actual gap; discovery defaults to at
+most five, and one or two sources may suffice. Use refresh=True for a genuinely
+fresh observation. Useful results arrive while remaining capture/reading continues; use them
 for independent work and retain the pending search rather than launching a duplicate.
 
 Use work/ for plans and deliverables, scratch/ for private drafts and temporary

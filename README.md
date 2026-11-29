@@ -129,8 +129,10 @@ Elsewhere, arbitrary scripts require explicit `--trusted-tools`; there is no
 claim of OS isolation in that mode. This is tested filesystem/API isolation,
 not comprehensive protection against every OS exploit.
 
-Safari search is connected through a scoped browser service. `search.py` captures
-up to 20 candidates and starts the explicit reader as each usable source becomes
+Safari search is connected through a scoped browser service. `search.py` discovers
+at most five candidates by default; `max_sources=1..20` chooses a ceiling, not a
+minimum quota. A shorter result is valid, and explicit URL lists are processed as
+supplied. It starts the explicit reader as each usable source becomes
 available, including its native images. Reading overlaps the remaining parallel
 Safari captures. Captured sources immediately enter the owner's inbox as unread
 references without waking an idle identity. Distinct useful reads arrive as they

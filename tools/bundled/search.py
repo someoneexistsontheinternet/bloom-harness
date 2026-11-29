@@ -15,8 +15,9 @@ async def run(
     width: Literal[512, 1024] = 512,
     height: Literal[512, 1024, 2048, 4096] = 2048,
     refresh: bool = False,
+    max_sources: int = 5,
 ):
-    """Search ordinary Safari for up to20 candidates, or read explicit urls with a question (query may be empty). Captured text/native images appear immediately as unread references without waking you. Distinct useful reads arrive incrementally while other sources continue; use them without waiting for final ranking (up to7 sources,2 visual sources). Each source has an independent medium-effort reader with native images and coverage. Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
+    """Search ordinary Safari with max_sources as a discovery ceiling (default5, choose1–20), or read explicit urls with a question (query may be empty). Fewer sources is valid; there is no minimum quota. Explicit URL lists are processed as supplied. Captured text/native images appear immediately as unread references without waking you. Distinct useful reads arrive incrementally while other sources continue; use them without waiting for final ranking (up to7 sources,2 visual sources). Each source has an independent medium-effort reader with native images and coverage. Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs for specific gaps instead of duplicating broad discovery. Full originals and failures remain available."""
     if not (question.strip() or query.strip()):
         raise ValueError("Supply the actual reading question for URLs, or a discovery query")
     tasks, candidates, settled = {}, [], set()
@@ -218,6 +219,7 @@ async def run(
             width=width,
             height=height,
             refresh=refresh,
+            max_sources=max_sources,
         )
         # Services without streaming support and completed legacy receipts still work.
         for source in capture.pop("sources"):
@@ -274,10 +276,6 @@ async def run(
             selected["images"] = visuals(source)
             result["files"].extend(i["source_id"] for i in selected["images"])
         result["selected"].append(selected)
-    if len(result["selected"]) < 3:
-        limitations.append(
-            f"Only {len(result['selected'])} relevant distinct sources were available; no padding with irrelevant sources."
-        )
     result.update(
         status="completed",
         limitations=limitations,

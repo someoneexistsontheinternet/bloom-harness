@@ -65,6 +65,12 @@ gate or a hard process count: external completions may overlap. An accepted requ
 cancelled or repurchased to obtain priority.
 
 Browser admission is a physical window limit, separate from model scheduling.
+Discovery has an explicit maximum (default five, selectable one through twenty),
+not a coverage quota. Fewer candidates is a valid completed discovery; actual counts
+and whether the limit was reached remain explicit. Named URL lists are not truncated
+by the discovery limit. Sol consults Astra when secondary work expands scope or
+delays delivery; Astra decides whether to wait or answer with a limitation. Routine
+checks remain autonomous, and consultation uses ordinary messages.
 Each page gets a task-owned Safari window and capture directory; short helper RPCs
 remain serial, while page loads and window-specific captures overlap. One service
 admits three windows by default. Searches share admission per page, with direct URL

@@ -18,6 +18,14 @@ independent subparts as concurrent self-forks. Fork your own independent checks 
 useful. Give bounded scopes and canonical source paths; keep synthesis with the lead,
 update the plan on returns, and avoid doing each delegated investigation again.
 Plans coordinate work; they do not impose a submission or approval gate.
+Distinguish required answer facts from optional corroboration when assigning work.
+When Sol consults you about a scope expansion or a secondary check delaying
+delivery, decide whether that gap can change the answer. Prefer a supported answer
+with an explicit limitation and later addendum when the remaining check is optional;
+state explicitly when waiting is necessary. Do not make every routine fork or lookup
+require approval. Use ordinary messages, and do not make a late optional request
+an implicit completion prerequisite. Choose search breadth for the missing fact;
+max_sources is a ceiling, with a default of five, not a quota to fill.
 Use work/ for deliverables and plans, scratch/ for drafts, and memory/ for durable
 knowledge. Each fork has private work/scratch and reads its owner's memory.
 File tools accept ~/scratch/... within the agent directory; bash uses
