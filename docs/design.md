@@ -98,6 +98,18 @@ reuse durable purchases; uncertain accepted requests are never repurchased.
 Sources, coverage, omissions and failures remain retrievable. Search/extraction
 and sender preparation are tool workflows, not hardcoded scheduler purposes.
 
+Capture produces durable source-ready events; search starts readers immediately
+while the same serial Safari lease captures remaining pages. A narrow service
+event callback and owner-only partial-result publication support this overlap.
+Search publishes one provisional useful source, followed by its complete final
+result. Tool updates are inbox evidence; agent-authored outgoing prose still comes
+only from the model's final field. Nested outgoing-message preparation stays atomic.
+Successful captures can be reused by the same owner and its forks for five minutes,
+with original observation times, explicit reuse provenance and a refresh override.
+Only stable document context enters reader fingerprints; execution IDs stay in
+receipts. Native image bytes, meaningful coverage, question and model settings
+remain part of the request, so actual changes invalidate reader reuse.
+
 Published source IDs name immutable bytes. Authorized sender preparation copies
 them and declared supporting sources to the recipient's read-only sources/ view
 before delivery. The exact final message remains unchanged. Owners may read their

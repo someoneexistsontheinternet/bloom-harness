@@ -190,7 +190,20 @@ class Jobs:
                 raise PermissionError(
                     "Cancellation requested; only terminal acknowledgement is allowed"
                 )
-            value = await self.api(job, packet["action"], packet.get("arguments", {}))
+
+            async def emit(value):
+                try:
+                    writer.write(encoded({"event": self.clean(value)}) + b"\n")
+                    await writer.drain()
+                except (ConnectionError, BrokenPipeError):
+                    pass  # Accepted service work still settles its durable receipts.
+
+            streaming = packet.get("stream", False)
+            if streaming and packet["action"] != "service":
+                raise PermissionError("Only a configured service can stream events")
+            value = await self.api(
+                job, packet["action"], packet.get("arguments", {}), emit=emit if streaming else None
+            )
             response = {"value": value}
         except asyncio.CancelledError:
             writer.close()
@@ -215,7 +228,7 @@ class Jobs:
                 await writer.wait_closed()
             self.connections.discard(connection)
 
-    async def api(self, job, action, arguments):
+    async def api(self, job, action, arguments, *, emit=None):
         if action in ("finish", "finish_child"):
             if action == "finish_child" and not job.get("parent"):
                 raise PermissionError("Not a child invocation")
@@ -297,6 +310,8 @@ class Jobs:
         self.external_waits[ident] = self.external_waits.get(ident, 0) + 1
         self.pending_effects[job["id"]] = self.pending_effects.get(job["id"], 0) + 1
         try:
+            if action == "service" and emit is not None:
+                return await handler(self.actor(job), job, arguments, emit=emit)
             return await handler(self.actor(job), job, arguments)
         finally:
             remaining = self.external_waits[ident] - 1

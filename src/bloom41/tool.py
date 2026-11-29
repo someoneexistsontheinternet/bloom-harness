@@ -2,6 +2,7 @@
 
 import ast
 import asyncio
+import contextlib
 import importlib.util
 import inspect
 import json
@@ -252,7 +253,7 @@ class Tool:
     def media(self, value):
         return file_media(self.path(value))
 
-    async def request(self, action, **arguments):
+    async def request(self, action, *, on_event=None, **arguments):
         reader, writer = await asyncio.open_connection(
             *self._spec["address"], limit=128 * 1024 * 1024
         )
@@ -262,19 +263,27 @@ class Tool:
                 "job": self.job,
                 "action": action,
                 "arguments": arguments,
+                **({"stream": True} if on_event is not None else {}),
             }
             writer.write(json.dumps(packet).encode() + b"\n")
             await writer.drain()
-            raw = await reader.readline()
-            if not raw:
-                raise RuntimeError("The tool API disconnected; original job is retained")
-            result = json.loads(raw)
-            if "error" in result:
-                raise RuntimeError(result["error"])
-            return result["value"]
+            while True:
+                raw = await reader.readline()
+                if not raw:
+                    raise RuntimeError("The tool API disconnected; original job is retained")
+                result = json.loads(raw)
+                if "event" in result:
+                    if on_event is None:
+                        raise RuntimeError("Unexpected event from non-streaming capability")
+                    await on_event(result["event"])
+                    continue
+                if "error" in result:
+                    raise RuntimeError(result["error"])
+                return result["value"]
         finally:
             writer.close()
-            await writer.wait_closed()
+            with contextlib.suppress(ConnectionError, BrokenPipeError):
+                await writer.wait_closed()
 
     async def model(self, request, *, profile="luna", sources=None):
         self._counter += 1
@@ -282,9 +291,16 @@ class Tool:
             "model", request=request, profile=profile, sources=sources or [], ordinal=self._counter
         )
 
-    async def service(self, name, **arguments):
+    async def service(self, name, *, on_event=None, **arguments):
+        """Receive durable service events while the accepted operation continues."""
         self._counter += 1
-        return await self.request("service", name=name, arguments=arguments, ordinal=self._counter)
+        return await self.request(
+            "service", name=name, arguments=arguments, ordinal=self._counter, on_event=on_event
+        )
+
+    async def publish(self, value, *, key):
+        """Publish a useful partial result to this caller only; it does not settle the job."""
+        return await self.request("publish_result", key=key, value=value)
 
     async def invoke(self, name, arguments):
         """Run a child tool in this same isolated execution, with its own durable receipt."""

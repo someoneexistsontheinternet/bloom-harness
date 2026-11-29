@@ -13,43 +13,163 @@ async def run(
     start: int = 0,
     width: Literal[512, 1024] = 512,
     height: Literal[512, 1024, 2048, 4096] = 2048,
+    refresh: bool = False,
 ):
-    """Search ordinary Safari and capture up to 20 distinct candidates. Read each usable source independently for the actual question, with exact excerpts, surrounding summaries and native images. Source/window reads run concurrently and reuse identical completed work. Select up to seven relevant distinct sources and at most two visual sources. No monolithic review or second generic curation pass; full originals and capture failures remain available."""
-    capture = await tool.service(
-        "safari", query=query, urls=urls, start=start, width=width, height=height
-    )
-    sources = capture.pop("sources")
-    result = {**capture, "selected": [], "candidates": [], "files": [], "reference_files": []}
-    usable = []
-    for source in sources:
-        raw = tool.path(source["text_path"]).read_bytes()
-        if hashlib.sha256(raw).hexdigest() != source["text_hash"]:
-            raise ValueError("Captured text changed before reading")
-        for native in source.get("images", []):
-            if (
-                hashlib.sha256(tool.path(native["path"]).read_bytes()).hexdigest()
-                != native["sha256"]
-            ):
-                raise ValueError("Captured native image changed before reading")
-        # This is the same allowlisted document projection used for every web
-        # model view: text/tables/linked references once, never raw DOM inventories.
-        document = page_document({**source, "text": raw.decode()})
-        candidate = {
-            k: source[k]
-            for k in ("id", "rank", "url", "status", "text_path", "metadata_path")
-            if k in source
+    """Search ordinary Safari for up to20 candidates. Each captured source immediately starts its independent medium-effort reader with native images and coverage. One provisional useful source can reach your inbox before the final selection (up to7 sources,2 visual sources). Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
+    tasks, candidates = {}, []
+    sent_early = False
+    usable = 0
+
+    def selection(source, document, view):
+        return {
+            "id": source["id"],
+            "url": source["url"],
+            "title": document.get("title", ""),
+            "source_id": view["source_id"],
+            "evidence": view,
+            "captured_at": source.get("captured_at"),
+            "reused_from": source.get("reused_from"),
         }
-        result["candidates"].append(candidate)
-        if source["status"] not in ("ok", "partial"):
-            candidate["reader_status"] = "capture_failed"
-            continue
-        projected = document["text"].encode()
-        path = tool.path(source["text_path"])
-        if projected != raw:
-            path = tool.scratch / ("search-" + tool.job) / source["id"] / "document.txt"
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(projected)
-        usable.append((source, document, candidate, path))
+
+    def references(source, view):
+        return [source["text_path"], source["metadata_path"], *view["reference_files"]]
+
+    def visuals(source):
+        return [
+            {
+                **{
+                    k: image[k]
+                    for k in ("mime", "width", "height", "start_y", "end_y", "sha256")
+                    if k in image
+                },
+                "source_id": "source:" + image["sha256"],
+            }
+            for image in source.get("images", [])
+        ]
+
+    async def read(source):
+        nonlocal sent_early, usable
+        candidate = {k: source[k] for k in ("id", "rank", "url", "status") if k in source}
+        candidates.append(candidate)
+        try:
+            raw = tool.path(source["text_path"]).read_bytes()
+            if hashlib.sha256(raw).hexdigest() != source["text_hash"]:
+                raise ValueError("Captured text changed before reading")
+            for native in source.get("images", []):
+                if (
+                    hashlib.sha256(tool.path(native["path"]).read_bytes()).hexdigest()
+                    != native["sha256"]
+                ):
+                    raise ValueError("Captured native image changed before reading")
+            document = page_document({**source, "text": raw.decode()})
+            if source["status"] not in ("ok", "partial"):
+                candidate.update(reader_status="capture_failed", error=source.get("error"))
+                return None
+            usable += 1
+            projected = document["text"].encode()
+            path = tool.path(source["text_path"])
+            if projected != raw:
+                path = tool.scratch / ("search-" + tool.job) / source["id"] / "document.txt"
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(projected)
+            view = await tool.invoke(
+                "extract",
+                {
+                    "path": str(path),
+                    "question": question or query,
+                    "images": [i["path"] for i in source.get("images", [])],
+                    "context": {
+                        k: document[k]
+                        for k in (
+                            "url",
+                            "title",
+                            "author",
+                            "published",
+                            "status",
+                            "coverage",
+                            "capture_coverage",
+                            "more_below",
+                            "error",
+                            "notice",
+                            "text_format",
+                        )
+                        if k in document
+                    },
+                },
+            )
+            candidate.update(
+                reader_status="read",
+                relevant=bool(view["relevant"] or view["visual_relevant"]),
+                summary=view["summary"],
+                source_id=view["source_id"],
+            )
+            if candidate["relevant"] and not sent_early:
+                # One useful update, not one inference wake-up per page. Later
+                # sources still participate in the final ranking and receipt.
+                sent_early = True
+                early = selection(source, document, view)
+                files = []
+                if view["visual_relevant"]:
+                    early["images"] = visuals(source)
+                    files = [image["source_id"] for image in early["images"]]
+                try:
+                    await tool.publish(
+                        {
+                            "status": "partial",
+                            "provisional": True,
+                            "query": query,
+                            "summary": "First relevant source; search and final ranking are still in progress. "
+                            + view["summary"],
+                            "selected": [early],
+                            "files": files,
+                            "reference_files": references(source, view),
+                        },
+                        key="first-evidence",
+                    )
+                except Exception as exc:
+                    # A progress-delivery fault must not discard valid evidence
+                    # from the final result. Durable intent handles recovery.
+                    candidate["progress_error"] = type(exc).__name__ + ": " + str(exc)
+            return source, document, view
+        except Exception as exc:
+            candidate.update(
+                reader_status="unavailable", error=type(exc).__name__ + ": " + str(exc)
+            )
+            return None
+
+    async def captured(event):
+        if event.get("kind") == "source":
+            source = event["source"]
+            if source["id"] not in tasks:
+                tasks[source["id"]] = asyncio.create_task(read(source))
+
+    try:
+        capture = await tool.service(
+            "safari",
+            on_event=captured,
+            query=query,
+            urls=urls,
+            start=start,
+            width=width,
+            height=height,
+            refresh=refresh,
+        )
+        # Services without streaming support and completed legacy receipts still work.
+        for source in capture.pop("sources"):
+            await captured({"kind": "source", "source": source})
+        reviewed = await asyncio.gather(*tasks.values())
+    finally:
+        for task in tasks.values():
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(*tasks.values(), return_exceptions=True)
+    result = {
+        **capture,
+        "selected": [],
+        "candidates": sorted(candidates, key=lambda c: c.get("rank", 0)),
+        "files": [],
+        "reference_files": [],
+    }
     if not usable:
         return {
             **result,
@@ -57,75 +177,31 @@ async def run(
             "summary": "No usable source was captured. Originals and access failures are retained.",
             "error": capture.get("error"),
         }
-
-    async def read(item):
-        source, document, candidate, path = item
-        return await tool.invoke(
-            "extract",
-            {
-                "path": str(path),
-                "question": question or query,
-                "images": [i["path"] for i in source.get("images", [])],
-                "context": {
-                    k: document[k]
-                    # Execution/source-record IDs stay in receipts. Only stable,
-                    # meaningful document context belongs in a reusable read.
-                    for k in (
-                        "url",
-                        "title",
-                        "author",
-                        "published",
-                        "status",
-                        "coverage",
-                        "capture_coverage",
-                        "more_below",
-                        "error",
-                        "notice",
-                        "text_format",
-                    )
-                    if k in document
-                },
-            },
-        )
-
-    reviewed = await asyncio.gather(*(read(item) for item in usable), return_exceptions=True)
-    choices, limitations = [], []
-    for item, view in zip(usable, reviewed):
-        source, document, candidate, path = item
-        if isinstance(view, BaseException):
-            candidate.update(
-                reader_status="unavailable", error=type(view).__name__ + ": " + str(view)
-            )
-            limitations.append("Reader unavailable for " + source["id"])
-            continue
-        candidate.update(
-            reader_status="read",
-            relevant=bool(view["relevant"] or view["visual_relevant"]),
-            summary=view["summary"],
-            source_id=view["source_id"],
-        )
-        if candidate["relevant"]:
-            choices.append((source, document, view))
+    choices = [
+        item for item in reviewed if item and (item[2]["relevant"] or item[2]["visual_relevant"])
+    ]
     choices.sort(key=lambda item: (-item[2]["priority"], item[0].get("rank", 0)))
+    limitations = [
+        "Reader unavailable for " + c["id"]
+        for c in candidates
+        if c.get("reader_status") == "unavailable"
+    ]
+    limitations.extend(
+        "Early delivery unavailable for " + c["id"] + ": " + c["progress_error"]
+        for c in candidates
+        if c.get("progress_error")
+    )
     seen, visual_count = set(), 0
     for source, document, view in choices:
         if view["source_id"] in seen or len(result["selected"]) >= 7:
             continue
         seen.add(view["source_id"])
-        selected = {
-            "id": source["id"],
-            "url": source["url"],
-            "title": document.get("title", ""),
-            "source_id": view["source_id"],
-            "evidence": view,
-        }
-        result["reference_files"].extend(
-            [source["text_path"], source["metadata_path"], *view["reference_files"]]
-        )
+        selected = selection(source, document, view)
+        result["reference_files"].extend(references(source, view))
         if view["visual_relevant"] and visual_count < 2:
             visual_count += 1
-            selected["images"] = source["images"]
-            result["files"].extend(i["path"] for i in source["images"])
+            selected["images"] = visuals(source)
+            result["files"].extend(i["source_id"] for i in selected["images"])
         result["selected"].append(selected)
     if len(result["selected"]) < 3:
         limitations.append(

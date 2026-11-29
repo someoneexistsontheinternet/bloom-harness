@@ -117,11 +117,22 @@ claim of OS isolation in that mode. This is tested filesystem/API isolation,
 not comprehensive protection against every OS exploit.
 
 Safari search is connected through a scoped browser service. `search.py` captures
-up to 20 candidates and calls the explicit reader independently for each usable
-source, including its native images. It selects up to seven relevant distinct
-sources and forwards at most two visual sources inline. Saved originals and
+up to 20 candidates and starts the explicit reader as each usable source becomes
+available, including its native images. Reading overlaps the remaining serial
+Safari capture. One provisional useful source can reach the owner's inbox before
+the final ranking; search then returns up to seven relevant distinct sources and
+at most two visual sources inline. Nested sender preparation retains its complete
+package semantics and does not wake its owner on each partial result. Saved originals and
 capture failures remain available. The separate **Bloom v4.1 Browser Helper** does
 not replace v3's helper.
+
+The browser shares successful URL/geometry snapshots within one owner and its
+forks for five minutes, including a matching capture already in flight. Original
+capture times and reuse provenance remain explicit; reuse does not extend the
+snapshot's age. `search(..., refresh=True)` requests a new navigation. Private
+snapshots are not shared across unrelated owners. Different questions can reuse
+capture bytes while receiving separate reader evaluations. Identical source,
+images, question and meaningful context reuse a completed reader receipt.
 
 `extract(path, question, ...)` reads the requested source/range in independent
 32k-token windows at Luna's medium effort. It returns host-validated verbatim
@@ -137,6 +148,15 @@ questions can reuse a completed read across recaptures. Useful screenshot struct
 is relevant even when its words are also in text; source capture ranges and remaining
 page coverage accompany the reader input. Bookkeeping and full provenance remain in
 the original capture receipts.
+
+Tools can consume `tool.service(..., on_event=callback)` events while a service
+continues, and `tool.publish(value, key=...)` can publish a partial result to the
+calling actor. These are narrow transport/result capabilities. Service events are
+recorded before exposure and replay only from completed receipts. Partial-result
+files are frozen before publication intent and recovered idempotently after an
+interruption. A disconnected consumer does not erase accepted service work or
+authorize repeating it. Search publishes one early useful update, not one model
+wake for every captured page; its final result retains all coverage and failures.
 
 `scripts/evaluate_reader_effort.py` runs controlled reader-effort experiments from
 a local protocol: identical complete source text, question, native images and

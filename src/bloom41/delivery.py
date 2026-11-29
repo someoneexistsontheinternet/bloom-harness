@@ -7,7 +7,7 @@ import re
 
 from .agents import Agents
 from .messages import Messages
-from .store import atomic, digest, encoded
+from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
 
 
@@ -21,7 +21,13 @@ class Delivery:
     def handlers(self):
         return {
             name: getattr(self, name)
-            for name in ("message_body", "attach_file", "attach_value", "publish_message")
+            for name in (
+                "message_body",
+                "attach_file",
+                "attach_value",
+                "publish_message",
+                "publish_result",
+            )
         }
 
     def turn(self, actor, job):
@@ -33,6 +39,65 @@ class Delivery:
     async def message_body(self, actor, job, args):
         turn = self.turn(actor, job)
         return {"text": self.store.read(turn["final"]).decode(), "turn": turn["id"]}
+
+    async def publish_result(self, actor, job, args):
+        key = identifier(args["key"])
+        ident = "progress_" + digest(encoded([job["id"], key]))[:24]
+        value = self.jobs.clean(args["value"])
+        # Freeze file revisions before publication intent, so recovery cannot
+        # silently attach later bytes from a mutable working path.
+        record = await self.attach_value(actor, job, {"name": ident + ".json", "value": value})
+        self.store.event(
+            "job.progress",
+            job["id"],
+            {"id": ident, "key": key, "value": self.store.put(value)},
+            key="job-progress:" + ident,
+        )
+        old = self.store.by_key("job-progress-delivered:" + ident)
+        if old:
+            return old["data"]
+        # Nested message preparation belongs to its enclosing package. It must
+        # not buy an owner turn for each preparatory child result.
+        wake = job["wake"] and not job.get("parent")
+        if wake:
+            attachments = [
+                self.store.by_key(i)["data"] for i in [record["id"], *record.get("related", [])]
+            ]
+            turn = self.store.latest("turn.state", job.get("turn"))
+            turn = turn["data"] if turn else {}
+            self.messages.deliver(
+                "tool:" + job["name"],
+                actor.scope,
+                "Tool "
+                + job["name"]
+                + " produced partial evidence. The job is still running; this is not its final result. Job: "
+                + job["id"],
+                message_id=ident,
+                attachments=attachments,
+                kind="tool_result",
+                metadata={
+                    "job": job["id"],
+                    "partial": True,
+                    "origin": turn.get("origin"),
+                    "context_request": turn.get("context_request"),
+                },
+            )
+        result = {"id": ident, "woke": bool(wake), "status": "published" if wake else "recorded"}
+        self.store.event(
+            "job.progress_delivered", job["id"], result, key="job-progress-delivered:" + ident
+        )
+        return result
+
+    async def recover_progress(self):
+        for row in self.store.events("job.progress"):
+            data = row["data"]
+            if not self.store.by_key("job-progress-delivered:" + data["id"]):
+                job = self.jobs.get(row["subject"])
+                await self.publish_result(
+                    self.jobs.actor(job),
+                    job,
+                    {"key": data["key"], "value": self.store.json(data["value"])},
+                )
 
     def path(self, actor, value):
         return resolve_path(

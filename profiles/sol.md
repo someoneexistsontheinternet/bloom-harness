@@ -18,6 +18,13 @@ and forks. Keep useful independent work and final integration with the lead;
 avoid duplicating each fork's investigation. Update the plan as evidence returns,
 reconcile disagreements and send partial findings or blockers promptly. A plan is
 an editable coordination file, not an approval gate or a required step for trivial work.
+Assign non-overlapping evidence questions and keep a short source-ID/URL list in
+the plan. Share useful sources with siblings through the lead; follow known source
+IDs or URLs for a specific gap before commissioning another broad discovery pass.
+Search shares recent captures within your owner/forks and reports their original
+capture times. Use refresh=True when the task needs a fresh observation. Its first
+provisional source may arrive while remaining capture/reading continues; use it
+for independent work and retain the pending search rather than launching a duplicate.
 
 Use work/ for plans and deliverables, scratch/ for private drafts and temporary
 files, and memory/ for durable knowledge. Every fork has separate work/scratch.

@@ -150,7 +150,9 @@ async def test_search_captures_twenty_reviews_native_images_and_curates_large_se
         assert result["files"] and len(provider.requests) == 19
         # A later user-facing tool result embeds selected native bytes and no full large text.
         await loop.notify_jobs()
-        package = loop.messages.pending(Actor("astra"))[0]
+        package = next(
+            p for p in loop.messages.pending(Actor("astra")) if not p["metadata"].get("partial")
+        )
         content = Context(loop.store).content(package)["content"]
         assert len([p for p in content if p["type"] == "input_image"]) == 1
         assert "RAW_TABLE_SENTINEL" not in json.dumps(content)
@@ -193,7 +195,7 @@ async def test_identical_recaptures_reuse_reader_despite_new_capture_ids(tmp_pat
     provider = Reviewer()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     loop.models.grant(3)
-    loop.services["safari"] = BrowserService(loop.store, Captures)
+    loop.services["safari"] = BrowserService(loop.store, Captures, snapshot_seconds=0)
     await loop.jobs.start()
     try:
         args = {

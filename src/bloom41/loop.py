@@ -208,13 +208,16 @@ class Loop:
                 )
             return {"text": final_text(result), "call_id": physical["call"], "sources": sources}
 
-    async def service_api(self, actor, job, args):
+    async def service_api(self, actor, job, args, *, emit=None):
         service = self.services.get(args["name"])
         if service is None:
             raise PermissionError("Requested service is not configured")
         key = "service:" + digest(encoded([job["id"], args["ordinal"]]))
         complete = self.store.by_key(key + ":completed")
         if complete:
+            if emit:
+                for row in self.store.events("service.progress", key):
+                    await emit(self.store.json(row["data"]["value"]))
             return self.store.json(complete["data"]["result"])
         if self.store.by_key(key + ":started"):
             raise RuntimeError("Service request has an unsettled receipt; inspect before repeating")
@@ -224,8 +227,25 @@ class Loop:
             {"name": args["name"], "arguments": args["arguments"], "job": job["id"]},
             key=key + ":started",
         )
+        ordinal = 0
+
+        async def publish(value):
+            nonlocal ordinal
+            ordinal += 1
+            value = self.jobs.clean(value)
+            self.store.event(
+                "service.progress",
+                key,
+                {"job": job["id"], "ordinal": ordinal, "value": self.store.put(value)},
+                key=key + ":progress:" + str(ordinal),
+            )
+            await emit(value)
+
         try:
-            result = await service(actor, job, args["arguments"])
+            if emit is not None and hasattr(service, "stream"):
+                result = await service.stream(actor, job, args["arguments"], publish)
+            else:
+                result = await service(actor, job, args["arguments"])
         except Exception as exc:
             self.store.event(
                 "service.failed",
@@ -915,6 +935,7 @@ class Loop:
         self.models.recover()
         self.jobs.reconcile_cancellations()
         self.messages.recover()
+        await self.delivery.recover_progress()
         began = time.monotonic()
         try:
             while not self.stopping and (seconds is None or time.monotonic() - began < seconds):

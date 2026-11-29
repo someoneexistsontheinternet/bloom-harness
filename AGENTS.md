@@ -40,6 +40,10 @@ latest user corrections over inherited v3/v4 assumptions.
   IDs preserve evidence identity and recipient access; final text stays exact.
 - Return terminal tool results directly to their owner; do not buy a Terra pass
   for each result. New instructions must not be skipped while processing results.
+- Capture/reader overlap uses durable service events. Useful partial results go
+  directly to their caller; search sends one provisional update before its final
+  result. Keep nested sender preparation atomic, preserve capture freshness and
+  explicit refresh, and scope snapshot reuse to one owner and its forks.
 - Keep native histories and 1M configured capacity. Persistent owners approve
   their private memory/compaction; Astra approves shared memory. Original history
   remains available through retrieval and forks.
