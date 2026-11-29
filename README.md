@@ -171,8 +171,8 @@ service took 52.0s overall and 51.0s for the targeted lookup; three-window page
 admission took 31.7s overall and 22.5s for the lookup (1.64×/2.26× respectively).
 All 14 captures passed text/image/coverage checks, three concurrent page loads
 were observed, and every test-owned window closed. Concurrent screenshots were
-visually checked for source identity and scroll order. The full offline suite
-passes 137 tests. These fixture results exclude model calls and capture reuse;
+visually checked for source identity and scroll order. That checkpoint passed
+137 offline tests. These fixture results exclude model calls and capture reuse;
 full FRMI latency on this change has not yet been measured.
 
 The browser shares successful URL/geometry snapshots within one owner and its
@@ -240,7 +240,7 @@ outstanding question, and promptly forwards material corrections or missing fact
 without waiting for the remaining batch or a repeated question. Routine progress
 still does not request a monitoring turn.
 
-Incremental delivery passes 145 offline tests. A real-loop fixture delivered the
+The incremental-delivery checkpoint passed 145 offline tests. A real-loop fixture delivered the
 second and third useful sources together while a fourth reader remained blocked;
 unread captures bought no owner turns, and duplicate evidence produced no extra
 update. Three live Terra6.1/medium response probes replayed retained FRMI evidence
@@ -249,6 +249,21 @@ material note in 5.4s, its incremental equivalent in 4.8s, and already-forwarded
 evidence produced an empty response in 1.9s. All three requests settled; no proposed
 tools executed. These scoped probes do not establish full-run latency or guarantee
 Terra will detect every material addition. A new FRMI e2e has not run on this change.
+
+Portable results and bounded discovery pass 163 offline tests, including explicit
+limits/short discovery, fork→lead→Astra transfer, access denial before grants,
+native-image preservation, exact message bodies, result pagination, reindexing,
+partial/image-only readings and canonical nested/direct reader reuse. A scoped
+live check read retained text and one native image once (9.26s). Sol selected
+`read_result`, retrieved the saved reading in 0.076s, then recommended answering
+without waiting for optional research and cited the result ID. Transfer to Astra
+plus deterministic retrieval took 0.213s with no additional Luna purchase. Sol
+also corrected a contradictory reader limitation from the retained excerpts.
+The initial probe stopped on an overly strict no-tools assertion; its accepted
+getter was then continued using the one remaining allowance. All three purchases
+(one Luna, two Sol) completed; Astra's receipt/view was checked mechanically, with
+no Astra model turn, new browser capture or full FRMI run. These scoped timings
+are not an end-to-end research speedup claim.
 
 Message recipients use exact recorded identities first, then unambiguous
 case-insensitive aliases (for example `Astra` resolves to `astra`). The final-field
