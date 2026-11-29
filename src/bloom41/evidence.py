@@ -6,7 +6,7 @@ from dataclasses import dataclass
 import json
 import re
 
-from .store import encoded
+from .store import encoded, digest
 from .tokens import count
 
 
@@ -24,6 +24,174 @@ class QuotedPassage:
             "start_char": self.start,
             "end_char": self.start + len(self.text),
         }
+
+
+@dataclass(frozen=True)
+class SearchResult:
+    """An immutable completed reading; its ID names exact bytes, not a live job."""
+
+    data: bytes
+
+    def __post_init__(self):
+        value = json.loads(self.data)
+        if (
+            not isinstance(value, dict)
+            or value.get("type") != "search_result"
+            or value.get("version") != 1
+            or "result_id" in value
+            or not isinstance(value.get("question"), str)
+            or not value["question"].strip()
+            or not isinstance(value.get("summary"), str)
+            or not re.fullmatch(r"source:[a-f0-9]{64}", str(value.get("source_id")))
+            or not isinstance(value.get("context"), dict)
+            or any(
+                not isinstance(value.get(k), list)
+                for k in (
+                    "passages",
+                    "sections",
+                    "coverage",
+                    "limitations",
+                    "image_ids",
+                    "reader_provenance",
+                    "reference_files",
+                )
+            )
+            or any(
+                not isinstance(p, str) or not re.fullmatch(r"source:[a-f0-9]{64}", p)
+                for p in value["reference_files"] + value["image_ids"]
+            )
+            or value["source_id"] not in value["reference_files"]
+            or not set(value["image_ids"]).issubset(value["reference_files"])
+            or any(
+                not isinstance(p, dict)
+                for k in ("passages", "sections", "coverage", "reader_provenance")
+                for p in value[k]
+            )
+            or any(not isinstance(p, str) for p in value["limitations"])
+        ):
+            raise ValueError("Not a supported completed SearchResult")
+
+    @classmethod
+    def create(cls, question, reading, *, context=None, provenance=(), images=()):
+        return cls(
+            encoded(
+                {
+                    **reading,
+                    "type": "search_result",
+                    "version": 1,
+                    "question": question,
+                    "context": context or {},
+                    "reader_provenance": list(provenance),
+                    "image_ids": list(images),
+                    **{
+                        k: reading.get(k, [])
+                        for k in ("passages", "sections", "coverage", "limitations")
+                    },
+                }
+            )
+        )
+
+    @classmethod
+    def maybe(cls, raw):
+        if not raw.lstrip().startswith(b"{"):
+            return None
+        try:
+            return cls(raw)
+        except (ValueError, TypeError, KeyError, UnicodeError):
+            return None
+
+    @property
+    def result_id(self):
+        return "source:" + digest(self.data)
+
+    def record(self):
+        return json.loads(self.data)  # Fresh values cannot mutate this object.
+
+    def view(self):
+        value = self.record()
+        value.pop("type")
+        value.pop("version")
+        return {
+            **value,
+            "result_id": self.result_id,
+            "reference_files": [self.result_id, *value["reference_files"]],
+        }
+
+    def preview(self, max_chars=12_000):
+        header = "Completed SearchResult; existing reading, not a new extraction:\n"
+        budget = max_chars - len(header) - 64
+        value = self.record()
+        passages = value["passages"]
+        summaries = [s for s in value["sections"] if s.get("kind") != "quote"]
+        view = {
+            "result_id": self.result_id,
+            "question": value["question"],
+            "source_id": value["source_id"],
+            "summary": value["summary"],
+            "limitations": value["limitations"],
+            "image_ids": value["image_ids"],
+            "context": {
+                k: v
+                for k, v in value["context"].items()
+                if k
+                in (
+                    "url",
+                    "title",
+                    "published",
+                    "captured_at",
+                    "capture_coverage",
+                    "more_below",
+                )
+            },
+            "reader_provenance": value["reader_provenance"],
+            "passages": [],
+            "omission_summaries": [],
+            "preview": {
+                "total_passages": len(passages),
+                "total_omission_summaries": len(summaries),
+                "passages_shown": 0,
+                "summaries_shown": 0,
+                "complete": False,
+                "full_result": "read_result(result_id); original bytes via source_id",
+            },
+        }
+        if len(encoded(view).decode()) > budget:
+            return (
+                "Completed SearchResult "
+                + self.result_id
+                + ": metadata exceeds compact-view size. Use read_result; full reading and originals retained."
+            )
+        for field, entries in (("passages", passages), ("omission_summaries", summaries)):
+            for item in entries:
+                view[field].append(item)
+                if len(encoded(view).decode()) > budget:
+                    view[field].pop()
+                    break
+        view["preview"].update(
+            passages_shown=len(view["passages"]),
+            summaries_shown=len(view["omission_summaries"]),
+            complete=len(view["passages"]) == len(passages)
+            and len(view["omission_summaries"]) == len(summaries),
+        )
+        return header + encoded(view).decode()
+
+    @staticmethod
+    def embedded_ids(value):
+        """Avoid rendering a linked preview twice when the inline result already supplies it."""
+        found = set()
+        if isinstance(value, dict):
+            if (
+                isinstance(value.get("result_id"), str)
+                and "question" in value
+                and ("passages" in value or "items" in value)
+            ):
+                found.add(value["result_id"])
+            for part in value.values():
+                found.update(SearchResult.embedded_ids(part))
+        elif isinstance(value, list):
+            for part in value:
+                found.update(SearchResult.embedded_ids(part))
+        return found
 
 
 FORMAT = "numbered-lines-v1"

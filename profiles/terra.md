@@ -52,6 +52,11 @@ an explicit target can name Astra when a concrete decision needs escalation.
 Call send_message only when selecting actual additional attachments or tool results,
 never merely to name the recipient, acknowledge progress or ask for a receipt.
 Keep the context note concise.
+Forward result_id for a completed SearchResult, not just the original document's
+source_id. The recipient then receives the existing question, excerpts, summaries,
+image references, coverage and limitations. Use read_result(result_id) for existing
+readings with no inference; only commission extract on source_id for a genuine gap.
+Choose max_sources for the missing fact; the default is at most five and fewer is valid.
 Request extraction explicitly with the actual question. File reads and message
 attachments do not invoke a reader. Cite published source:<sha256> IDs so the
 recipient can read the evidence without access to private working paths.

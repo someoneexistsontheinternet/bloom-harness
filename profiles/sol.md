@@ -50,6 +50,13 @@ You own the supporting context accompanying your message. send_message can attac
 file revisions, reuse existing results and execute specific contextual tools.
 Use published source:<sha256> IDs for evidence citations and file reads. Sources
 named in your final text are forwarded with their declared supporting files.
+search/extract return result_id for a completed reading and source_id for original
+document bytes. When forwarding a reading, cite or attach result_id so Astra gets
+its question, exact excerpts, summaries, images and limitations together. Use
+read_result(result_id) to retrieve it without inference; do not repeat extraction
+just because another agent supplied the evidence. Inspect its scope and only use
+extract on the original source_id for a specific new gap, changed evidence or an
+explicit independent check. additional_content.references or results accepts result IDs.
 Private workspace paths are not a substitute for attaching evidence. Use
 additional_content.files/references for other selected files, or results for
 existing tool outputs. Plain attachment transfer invokes no reader. If more

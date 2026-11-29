@@ -22,11 +22,20 @@ BASE_TOOLS = [
     "find",
     "search",
     "extract",
+    "read_result",
     "fork_self",
     "send_message",
     "cancel_job",
 ]
-CONTEXT_TOOLS = ["read_file", "find", "search", "extract", "send_message", "cancel_job"]
+CONTEXT_TOOLS = [
+    "read_file",
+    "read_result",
+    "find",
+    "search",
+    "extract",
+    "send_message",
+    "cancel_job",
+]
 
 
 def resource_directory(name):

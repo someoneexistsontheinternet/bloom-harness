@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 
 from .agents import Agents
+from .evidence import SearchResult
 from .messages import Messages
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
@@ -178,6 +179,7 @@ class Delivery:
             large = not media.startswith("image/") and len(raw.decode()) > 50_000
         except UnicodeError:
             large = False
+        reading = SearchResult.maybe(raw) if media == "application/json" else None
         record = self.attachment(
             actor,
             job,
@@ -186,6 +188,7 @@ class Delivery:
             expose="reference" if large or reference else "inline",
             provenance={"path": str(path), "sha256": source["sha256"]},
             links=published.get("links", []),
+            preview=reading.preview() if reading else None,
         )
         snapshot = self.store.expose(
             source, self.agents.path(actor), links=published.get("links", [])

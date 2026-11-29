@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from .agents import Actor, Agents, PROFILES
+from .evidence import SearchResult
 from .models import final_text, visible
 from .messages import Messages
 from .store import atomic, digest, encoded, uid
@@ -267,6 +268,7 @@ class Context:
         return list(selected.values())
 
     def content(self, package, *, legacy_paths=False):
+        shown_results = set()
         parts = [
             {
                 "type": "input_text",
@@ -298,10 +300,12 @@ class Context:
                 }
             )
             if item.get("expose") == "reference":
-                if item.get("preview"):
+                reference_id = "source:" + item["source"]["sha256"]
+                if item.get("preview") and reference_id not in shown_results:
                     parts.append(
                         {"type": "input_text", "text": "Tool-provided summary:\n" + item["preview"]}
                     )
+                    shown_results.add(reference_id)
                 parts.append(
                     {
                         "type": "input_text",
@@ -321,6 +325,13 @@ class Context:
             else:
                 try:
                     parts.append({"type": "input_text", "text": raw.decode()})
+                    if media == "application/json":
+                        try:
+                            shown_results.update(SearchResult.embedded_ids(json.loads(raw)))
+                            if SearchResult.maybe(raw):
+                                shown_results.add("source:" + item["source"]["sha256"])
+                        except (ValueError, TypeError):
+                            pass
                 except UnicodeError:
                     parts.append(
                         {

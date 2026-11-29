@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 
-from bloom41.evidence import NumberedSource, READER_INSTRUCTION
+from bloom41.evidence import NumberedSource, READER_INSTRUCTION, SearchResult
 
 
 def parsed(value):
@@ -21,11 +21,15 @@ async def run(
     images: list[str] | None = None,
     context: dict | None = None,
 ):
-    """Explicitly read one source for an actual question. Returns validated exact excerpts plus summaries of omitted ranges above/between/below them. Optional character bounds are 0-based half-open. Independent 32k-token windows run concurrently; missing coverage is explicit. Original files/native images are retained. Repeated identical completed reader requests are reused, without new search or hidden retries."""
+    """Explicitly read original source bytes for an actual question. Returns result_id for an immutable completed SearchResult, distinct from the original source_id. Pass result_id to peers or read_result to reuse its question, exact excerpts, omission summaries, images, coverage and provenance without inference. Use extract on the original source only for a genuine new reading gap. Optional bounds are 0-based half-open; independent32k-token windows run concurrently. Capture observation time is retained with the result, outside cached reader input. Originals and failures remain available; no hidden retries."""
     if not question.strip():
         raise ValueError("Supply the actual evidence question")
     source = tool.path(path)
     raw = source.read_bytes()
+    if SearchResult.maybe(raw):
+        raise ValueError(
+            "This is a completed SearchResult. Use read_result(result_id) without inference; for a new question extract its original source_id."
+        )
     checksum = hashlib.sha256(raw).hexdigest()
     published = await tool.request("attach_file", path=path, reference=True)
     source_id = published["source_id"]
@@ -33,22 +37,42 @@ async def run(
     for image in images or []:
         record = await tool.request("attach_file", path=image, reference=True)
         native.append(record["source_id"])
+    reading_context = {k: v for k, v in (context or {}).items() if k != "captured_at"}
+
+    async def finish(view, provenance, image_ids):
+        result = SearchResult.create(
+            question, view, context=context, provenance=provenance, images=image_ids
+        )
+        published = await tool.request(
+            "attach_value", name="search-result.json", value=result.record()
+        )
+        # The broker may sanitize metadata; its frozen bytes define the returned ID.
+        frozen = SearchResult(tool.path(published["source_id"]).read_bytes())
+        return frozen.view()
+
     if tool.media(path).startswith("image/"):
         answer = await tool.model(
             "Inspect this native image for the actual question. Return JSON with summary and limitations. Distinguish visible facts from inference.\n"
-            + json.dumps({"question": question, "source_id": source_id, "context": context or {}}),
+            + json.dumps(
+                {"question": question, "source_id": source_id, "context": reading_context},
+                sort_keys=True,
+            ),
             sources=[source_id],
         )
         result = parsed(answer)
-        return {
-            "summary": result["summary"],
-            "limitations": result.get("limitations", []),
-            "source_id": source_id,
-            "source_sha256": checksum,
-            "calls": [answer["call_id"]],
-            "image_path": source_id,
-            "reference_files": [source_id],
-        }
+        return await finish(
+            {
+                "summary": result["summary"],
+                "limitations": result.get("limitations", []),
+                "source_id": source_id,
+                "source_sha256": checksum,
+                "calls": [answer["call_id"]],
+                "image_path": source_id,
+                "reference_files": [source_id],
+            },
+            [answer.get("provenance", {"call_id": answer["call_id"]})],
+            [source_id],
+        )
     text = raw.decode()
     left, right = start_char or 0, len(text) if end_char is None else end_char
     if not 0 <= left <= right <= len(text):
@@ -71,11 +95,12 @@ async def run(
                             "question": question,
                             "source_id": source_id,
                             "source_sha256": checksum,
-                            "context": context or {},
+                            "context": reading_context,
                             "range_start_char": window.start,
                             "range_end_char": window.end,
                             **window.metadata(),
-                        }
+                        },
+                        sort_keys=True,
                     ),
                 },
                 {"type": "input_text", "text": window.render()},
@@ -95,13 +120,19 @@ async def run(
             raise ValueError("Relevant source selection has no valid exact range")
         if not result["relevant"] and result["passages"]:
             raise ValueError("Irrelevant selection proposed quoted ranges")
-        return result, view, answer["call_id"]
+        return (
+            result,
+            view,
+            answer["call_id"],
+            answer.get("provenance", {"call_id": answer["call_id"]}),
+        )
 
     results = await asyncio.gather(
         *(read(w, n) for n, w in enumerate(windows)), return_exceptions=True
     )
     passages, sections, summaries, calls, coverage, limitations = [], [], [], [], [], []
     relevant, priority, visual, visual_reasons = False, 0, False, []
+    provenance = []
     for window, value in zip(windows, results):
         bounds = {"start_char": window.start, "end_char": window.end, **window.metadata()}
         if isinstance(value, BaseException):
@@ -110,7 +141,7 @@ async def run(
             coverage.append({**bounds, "status": "unavailable", "error": limitation})
             sections.append({"kind": "unread", **bounds})
             continue
-        result, view, call = value
+        result, view, call, reader = value
         offset = len(passages)
         passages.extend(view["passages"])
         sections.extend(
@@ -119,6 +150,7 @@ async def run(
         )
         summaries.append(result["summary"])
         calls.append(call)
+        provenance.append(reader)
         relevant |= result["relevant"]
         score = result.get("priority", 2 if result["relevant"] else 0)
         priority = max(priority, score if type(score) is int and 0 <= score <= 3 else 0)
@@ -141,19 +173,23 @@ async def run(
         limitations.append(
             "Native images were assessed alongside the first text window; later windows contain text only."
         )
-    return {
-        "summary": "\n".join(summaries),
-        "relevant": relevant,
-        "priority": priority,
-        "passages": passages,
-        "sections": sections,
-        "coverage": coverage,
-        "limitations": list(dict.fromkeys(limitations)),
-        "source_id": source_id,
-        "source_path": source_id,
-        "source_sha256": checksum,
-        "calls": calls,
-        "visual_relevant": visual,
-        "visual_reason": "\n".join(visual_reasons),
-        "reference_files": [source_id, *native],
-    }
+    return await finish(
+        {
+            "summary": "\n".join(summaries),
+            "relevant": relevant,
+            "priority": priority,
+            "passages": passages,
+            "sections": sections,
+            "coverage": coverage,
+            "limitations": list(dict.fromkeys(limitations)),
+            "source_id": source_id,
+            "source_path": source_id,
+            "source_sha256": checksum,
+            "calls": calls,
+            "visual_relevant": visual,
+            "visual_reason": "\n".join(visual_reasons),
+            "reference_files": [source_id, *native],
+        },
+        provenance,
+        native,
+    )

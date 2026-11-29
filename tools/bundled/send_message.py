@@ -6,7 +6,7 @@ INTERACTIVE = True
 
 
 async def run(tool, recipient: str, additional_content: dict):
-    """Prepare EXTRA CONTENT for your exact final-field message: files (paths), references (paths to retain without reading), results (job IDs), or tools ({name,args}). Do NOT call merely to name a recipient, send plain text/source citations, acknowledge progress or obtain a receipt. Instead put --- / target: recipient / --- and the body directly in your FINAL response; it is sent automatically, including cited source IDs. Use this tool only for actual additional content. Plain files/results require no model calls; reading requires an explicit extract tool with its actual question. Prepared attachments survive until your addressed final response; no second send call is needed. The final field is always the message body."""
+    """Prepare EXTRA CONTENT for your exact final-field message: files (paths), references (paths or completed SearchResult result_ids), results (job IDs or result_ids), or tools ({name,args}). Forward result_id to carry the existing reading and its original sources without another model call. Do NOT call merely to name a recipient, send plain text/source citations, acknowledge progress or obtain a receipt. Put --- / target: recipient / --- and the body directly in your FINAL response; cited IDs are sent automatically. Use this tool only for actual additional content. Completed result references transfer immediately; only explicitly selected unfinished job IDs wait. New reading requires an explicit extract request. Prepared attachments survive until your final response; no second send call is needed. The final field is always the message body."""
     content = additional_content
     if set(content) - {"files", "references", "results", "tools", "question"}:
         raise ValueError(
@@ -31,6 +31,8 @@ async def run(tool, recipient: str, additional_content: dict):
         attachments.extend([record["id"], *record.get("related", [])])
 
     async def existing(handle):
+        if isinstance(handle, str) and handle.startswith("source:"):
+            return await tool.request("attach_file", path=handle, reference=True)
         result = await tool.wait_result(handle)
         return await tool.request("attach_value", name=handle + ".json", value=result)
 

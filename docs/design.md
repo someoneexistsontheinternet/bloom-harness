@@ -112,7 +112,7 @@ inputs, and temporary branches preserve the parent cutoff. Nonproductive optiona
 compaction is deferred; a paid completed memo is reused across interrupted
 adoption and operator recovery. The full old context remains an immutable source.
 
-Bundled tools: read_file, edit_file, bash, find, search, extract, fork_self,
+Bundled tools: read_file, read_result, edit_file, bash, find, search, extract, fork_self,
 send_message, create_agent (Astra only), cancel_job. Safari search preserves the
 v3 native helper, ordinary signed-in task-owned window, full parsed document and
 native image capture. Luna sees useful source context and extracts exact evidence.
@@ -123,6 +123,15 @@ full originals/native images remain available. Identical reads within an owner
 reuse durable purchases; uncertain accepted requests are never repurchased.
 Sources, coverage, omissions and failures remain retrievable. Search/extraction
 and sender preparation are tool workflows, not hardcoded scheduler purposes.
+
+A completed scoped reading is an immutable SearchResult JSON object, with a result
+ID distinct from its document source ID. It retains the actual question, exact
+passages and ranges, omission summaries, image references/coverage, limitations,
+source observation metadata and reader model/effort/receipt provenance. Existing
+linked-source grants transport it per recipient; knowing a hash does not authorize
+access. read_result and compact recipient rendering are deterministic, with no
+reader purchase. Completed per-source results may be forwarded before search
+finishes. Final-field prose remains exact and independent of its attached result IDs.
 
 Capture produces durable source-ready events; search starts readers immediately
 while independent Safari page windows capture remaining sources. A narrow service

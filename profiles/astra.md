@@ -44,6 +44,13 @@ send_message can attach existing files/results or run tools to
 prepare context. The message body must be your final response, never a tool argument.
 Use published source:<sha256> IDs for evidence citations and file reads. Sources
 named in your final text are forwarded with their declared supporting files.
+Completed SearchResult views carry the question, exact excerpts, omission summaries,
+native image IDs, coverage and reader provenance. result_id names that reading;
+source_id names its original document. Use the received view or read_result(result_id)
+before commissioning another extraction. For independent verification, inspect a
+specific original passage or image; a new reader should address an actual remaining
+gap, not repeat the sender's completed question. Forward the result_id with its
+dependencies when passing existing evidence to another agent.
 Private workspace paths are not a substitute for attaching evidence. Use
 additional_content.files/references for other selected files, or results for
 existing tool outputs. Plain attachment transfer invokes no reader. If more

@@ -17,7 +17,7 @@ async def run(
     refresh: bool = False,
     max_sources: int = 5,
 ):
-    """Search ordinary Safari with max_sources as a discovery ceiling (default5, choose1–20), or read explicit urls with a question (query may be empty). Fewer sources is valid; there is no minimum quota. Explicit URL lists are processed as supplied. Captured text/native images appear immediately as unread references without waking you. Distinct useful reads arrive incrementally while other sources continue; use them without waiting for final ranking (up to7 sources,2 visual sources). Each source has an independent medium-effort reader with native images and coverage. Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs for specific gaps instead of duplicating broad discovery. Full originals and failures remain available."""
+    """Search ordinary Safari with max_sources as a discovery ceiling (default5, choose1–20), or read explicit urls with a question (query may be empty). Fewer sources is valid; there is no minimum quota. Explicit URL lists are processed as supplied. Each completed reading has result_id: forward that ID or use read_result to reuse its question, excerpts, summaries, images and coverage without new inference. source_id identifies original bytes. Captures appear as unread references without waking you; distinct useful reads arrive incrementally before final ranking (up to7 sources,2 visual sources). Readers use medium effort and native images. Same-owner/fork captures reuse for5minutes with original capture times; refresh=True requests new navigation. Follow known results/URLs for specific gaps instead of duplicating broad discovery. Originals and failures remain available."""
     if not (question.strip() or query.strip()):
         raise ValueError("Supply the actual reading question for URLs, or a discovery query")
     tasks, candidates, settled = {}, [], set()
@@ -32,6 +32,7 @@ async def run(
             "url": source["url"],
             "title": document.get("title", ""),
             "source_id": view["source_id"],
+            "result_id": view["result_id"],
             "evidence": view,
             "captured_at": source.get("captured_at"),
             "reused_from": source.get("reused_from"),
@@ -120,7 +121,7 @@ async def run(
                     "question": question or query,
                     "images": [i["path"] for i in source.get("images", [])],
                     "context": {
-                        k: document[k]
+                        k: source.get("captured_at") if k == "captured_at" else document[k]
                         for k in (
                             "url",
                             "title",
@@ -133,8 +134,9 @@ async def run(
                             "error",
                             "notice",
                             "text_format",
+                            "captured_at",
                         )
-                        if k in document
+                        if k in document or k == "captured_at"
                     },
                 },
             )
@@ -143,6 +145,7 @@ async def run(
                 relevant=bool(view["relevant"] or view["visual_relevant"]),
                 summary=view["summary"],
                 source_id=view["source_id"],
+                result_id=view["result_id"],
             )
             settled.add(source["id"])
             more_evidence = bool(tasks.keys() - settled) or (
@@ -280,7 +283,7 @@ async def run(
         status="completed",
         limitations=limitations,
         summary="\n\n".join(
-            f"{s['title']} ({s['url']}) — {s['source_id']}\n{s['evidence']['summary']}"
+            f"{s['title']} ({s['url']}) — completed reading {s['result_id']}\n{s['evidence']['summary']}"
             for s in result["selected"]
         )
         or "No relevant evidence was found; see candidate decisions and limitations.",

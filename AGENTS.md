@@ -35,6 +35,14 @@ latest user corrections over inherited v3/v4 assumptions.
   expected returns and results. Launch ready independent forks together and keep
   integration with the lead. Plans are files, not submission contracts. Each fork
   has private work/scratch and read-only access to its owner's filesystem memory.
+- Distinguish required facts from optional corroboration. Sol consults Astra when
+  secondary work expands scope or delays delivery; routine work remains autonomous.
+  Use ordinary messages, not another approval workflow. Discovery has an explicit
+  maximum (default five, selectable one through twenty), not a minimum coverage quota.
+- Forward completed SearchResult result_id values with their question, exact
+  passages, summaries, image coverage and provenance. source_id names original
+  bytes. read_result and message handoff reuse the saved reading without inference;
+  another extract must address a genuine remaining gap on the original source.
 - Model API calls have no harness concurrency-slot limit. Preserve per-request
   deduplication, durable purchase intents and the explicit total call allowance.
 - Keep ordinary file reads, command output and message transfer free of hidden

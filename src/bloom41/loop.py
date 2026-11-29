@@ -213,7 +213,19 @@ class Loop:
                     {"call": physical["call"], "job": job["id"], "logical_call": call_id},
                     key="reader-reused:" + call_id,
                 )
-            return {"text": final_text(result), "call_id": physical["call"], "sources": sources}
+            completed = self.store.by_key("model-completed:" + physical["call"])
+            return {
+                "text": final_text(result),
+                "call_id": physical["call"],
+                "sources": sources,
+                "provenance": {
+                    "call_id": physical["call"],
+                    "model": body["model"],
+                    "effort": body["reasoning"]["effort"],
+                    "completed_at": completed["at"],
+                    "request_sha256": physical["request"]["sha256"],
+                },
+            }
 
     async def service_api(self, actor, job, args, *, emit=None):
         service = self.services.get(args["name"])

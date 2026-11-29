@@ -195,6 +195,27 @@ with that comparison scope recorded. Identical completed reader requests within
 one owner (including its forks) reuse their original receipt; independent sources
 remain concurrent. An uncertain accepted purchase is never automatically repeated.
 Search results and message forwarding do not commission another generic reader.
+Each completed extraction is a versioned, immutable `SearchResult` in the existing
+object store. `result_id` names its saved question, exact passages, omitted-text
+summaries, native image IDs, coverage, limitations, capture context and reader
+provenance. `source_id` still names the original document bytes. Both use the
+existing `source:<sha256>` namespace and explicit recipient grants.
+
+Forward `result_id` in the final field or through `send_message`'s
+`additional_content.references`/`results`. Its declared source/image dependencies
+travel with it. The recipient automatically sees a compact view of the existing
+reading; preview counts make omitted passages/summaries explicit, and quotes are
+never cut mid-passage. `read_result(result_id)` retrieves the complete reading
+without inference; `section`, `start` and `limit` page through its passages,
+sections, coverage or reader provenance. `read_file(source_id, ...)` reads exact
+original ranges. Passing a completed result to `extract` returns a clear instruction
+to retrieve it; a genuine new reading uses the original `source_id` and actual question.
+Forwarding does not grant another actor's unrelated files or model history.
+
+Capture observation time remains in result provenance but not the reader's cache
+input. JSON metadata is serialized canonically so identical nested/direct reads
+can share their original purchase within an owner. Result IDs preserve the actual
+source observation and completed reader receipt; retrieval never renews their age.
 Reader input excludes capture execution IDs, so identical source text, images and
 questions can reuse a completed read across recaptures. Useful screenshot structure
 is relevant even when its words are also in text; source capture ranges and remaining
