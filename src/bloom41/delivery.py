@@ -42,6 +42,9 @@ class Delivery:
 
     async def publish_result(self, actor, job, args):
         key = identifier(args["key"])
+        notify = args.get("notify", True)
+        if type(notify) is not bool:
+            raise ValueError("notify must be a boolean")
         ident = "progress_" + digest(encoded([job["id"], key]))[:24]
         value = self.jobs.clean(args["value"])
         # Freeze file revisions before publication intent, so recovery cannot
@@ -50,7 +53,12 @@ class Delivery:
         self.store.event(
             "job.progress",
             job["id"],
-            {"id": ident, "key": key, "value": self.store.put(value)},
+            {
+                "id": ident,
+                "key": key,
+                "value": self.store.put(value),
+                **({"notify": False} if not notify else {}),
+            },
             key="job-progress:" + ident,
         )
         old = self.store.by_key("job-progress-delivered:" + ident)
@@ -58,8 +66,8 @@ class Delivery:
             return old["data"]
         # Nested message preparation belongs to its enclosing package. It must
         # not buy an owner turn for each preparatory child result.
-        wake = job["wake"] and not job.get("parent")
-        if wake:
+        publish = job["wake"] and not job.get("parent")
+        if publish:
             attachments = [
                 self.store.by_key(i)["data"] for i in [record["id"], *record.get("related", [])]
             ]
@@ -78,11 +86,16 @@ class Delivery:
                 metadata={
                     "job": job["id"],
                     "partial": True,
+                    **({"attention": False} if not notify else {}),
                     "origin": turn.get("origin"),
                     "context_request": turn.get("context_request"),
                 },
             )
-        result = {"id": ident, "woke": bool(wake), "status": "published" if wake else "recorded"}
+        result = {
+            "id": ident,
+            "woke": bool(publish and notify),
+            "status": "published" if publish else "recorded",
+        }
         self.store.event(
             "job.progress_delivered", job["id"], result, key="job-progress-delivered:" + ident
         )
@@ -96,7 +109,11 @@ class Delivery:
                 await self.publish_result(
                     self.jobs.actor(job),
                     job,
-                    {"key": data["key"], "value": self.store.json(data["value"])},
+                    {
+                        "key": data["key"],
+                        "value": self.store.json(data["value"]),
+                        "notify": data.get("notify", True),
+                    },
                 )
 
     def path(self, actor, value):

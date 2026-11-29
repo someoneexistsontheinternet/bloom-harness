@@ -298,9 +298,9 @@ class Tool:
             "service", name=name, arguments=arguments, ordinal=self._counter, on_event=on_event
         )
 
-    async def publish(self, value, *, key):
-        """Publish a useful partial result to this caller only; it does not settle the job."""
-        return await self.request("publish_result", key=key, value=value)
+    async def publish(self, value, *, key, notify=True):
+        """Publish to this caller; notify=False stages evidence without buying a turn."""
+        return await self.request("publish_result", key=key, value=value, notify=notify)
 
     async def invoke(self, name, arguments):
         """Run a child tool in this same isolated execution, with its own durable receipt."""

@@ -201,7 +201,11 @@ continues, and `tool.publish(value, key=...)` can publish a partial result to th
 calling actor. These are narrow transport/result capabilities. Service events are
 recorded before exposure and replay only from completed receipts. Partial-result
 files are frozen before publication intent and recovered idempotently after an
-interruption. A disconnected consumer does not erase accepted service work or
+interruption. `tool.publish(..., notify=False)` stages an available reference in
+the caller's inbox without waking an idle identity. All pending updates join its
+next relevant turn; recovery preserves the notification policy. Nested child
+publication remains private to its enclosing tool/message package. An
+disconnected consumer does not erase accepted service work or
 authorize repeating it. Search publishes one early useful update, not one model
 wake for every captured page; its final result retains all coverage and failures.
 

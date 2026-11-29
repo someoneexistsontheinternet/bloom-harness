@@ -59,6 +59,8 @@ class Loop:
 
     @staticmethod
     def needs_attention(package):
+        if package["kind"] == "tool_result" and package["metadata"].get("attention") is False:
+            return bool(package["metadata"].get("urgent"))
         # Routine facts stay available for the next requested context pass.
         # "failure" preserves accepted attention packets from older runners.
         return (
@@ -332,7 +334,7 @@ class Loop:
 
     def ready(self, actor):
         pending = self.messages.pending(actor)
-        if not pending:
+        if not pending or not any(self.needs_attention(p) for p in pending):
             return []
         role = self.agents.get(actor)["role"]
         if role in ("terra", "luna"):
@@ -350,7 +352,9 @@ class Loop:
 
             # A request, continuation or uncertain effect can consume accumulated
             # facts. Their count, age or a plan edit never buys a monitoring turn.
-            first = next((p for p in pending if p["kind"] != "activity"), None)
+            first = next(
+                (p for p in pending if p["kind"] != "activity" and self.needs_attention(p)), None
+            )
             first = first or next((p for p in pending if self.needs_attention(p)), None)
             if first is None:
                 return []
