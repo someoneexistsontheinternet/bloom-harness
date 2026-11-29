@@ -132,9 +132,10 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
     try:
         await loop.advance(Actor("astra"), loop.ready(Actor("astra")))
         search = next(j for j in loop.jobs.states() if j["name"] == "search")
-        await until(loop, lambda: second_capture.is_set() and bool(loop.messages.pending("astra")))
+        await until(loop, lambda: second_capture.is_set() and bool(loop.ready(Actor("astra"))))
         pending = loop.messages.pending("astra")
-        assert len(pending) == 1 and pending[0]["metadata"]["partial"]
+        assert len(pending) == 2 and all(p["metadata"]["partial"] for p in pending)
+        assert sum(loop.needs_attention(p) for p in pending) == 1
         assert loop.jobs.get(search["id"])["status"] == "running"
         assert not loop.store.events("service.completed")
         await loop.advance(Actor("astra"), loop.ready(Actor("astra")))
@@ -145,10 +146,13 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
         release_reader.set()
         terminal = await done(loop.jobs, search["id"])
         assert terminal["status"] == "completed", terminal
-        assert len(loop.store.events("job.progress")) == 1
+        progress = loop.store.events("job.progress")
+        assert len(progress) == 3
+        assert sum(e["data"].get("notify", True) for e in progress) == 1
         await loop.notify_jobs()
         final = loop.messages.pending("astra")
-        assert len(final) == 1 and not final[0]["metadata"].get("partial")
+        assert len(final) == 2
+        assert len([p for p in final if not p["metadata"].get("partial")]) == 1
         assert len(loop.store.events("service.progress")) == 2
         assert len(loop.store.events("reader.sources")) == 2
     finally:
@@ -197,7 +201,9 @@ async def test_same_owner_forks_share_inflight_snapshots_and_reads_with_refresh_
         assert len(reused) == 1 and reused[0]["data"]["from"]["mode"] == "in_flight"
         await loop.notify_jobs()
         for actor in (Actor("astra"), branch):
-            package = loop.messages.pending(actor)[0]
+            package = next(
+                p for p in loop.messages.pending(actor) if not p["metadata"].get("partial")
+            )
             for item in package["attachments"]:
                 assert loop.delivery.path(actor, item["source_id"]).read_bytes() == loop.store.read(
                     item["source"]
@@ -356,7 +362,7 @@ async def test_early_delivery_failure_does_not_discard_final_evidence(tmp_path):
     "urls",
     [None, ["https://example.test/1"], ["https://example.test/1", "https://example.test/1#copy"]],
 )
-async def test_single_source_only_delivers_final_result(tmp_path, urls):
+async def test_single_source_stages_capture_but_only_final_result_wakes(tmp_path, urls):
     class Provider(Scripted):
         async def generate(self, request):
             return read_reply(request)
@@ -372,11 +378,13 @@ async def test_single_source_only_delivers_final_result(tmp_path, urls):
     try:
         job = loop.jobs.submit(Actor("astra"), "search", {"query": "fixture", "urls": urls})
         assert (await done(loop.jobs, job["id"]))["status"] == "completed"
-        assert not loop.store.events("job.progress")
-        assert not loop.messages.pending("astra")
+        (progress,) = loop.store.events("job.progress")
+        assert progress["data"]["notify"] is False
+        assert len(loop.messages.pending("astra")) == 1 and not loop.ready(Actor("astra"))
         await loop.notify_jobs()
         packages = loop.messages.pending("astra")
-        assert len(packages) == 1 and not packages[0]["metadata"].get("partial")
+        assert len(packages) == 2 and sum(loop.needs_attention(p) for p in packages) == 1
+        assert len(loop.ready(Actor("astra"))) == 2
     finally:
         await loop.jobs.close()
         loop.store.close()

@@ -47,8 +47,12 @@ latest user corrections over inherited v3/v4 assumptions.
   Routine activity/plan changes do not wake monitoring. Keep instruction sender,
   recipient and the actor's assignment distinct from root-request provenance.
 - Capture/reader overlap uses durable service events. Useful partial results go
-  directly to their caller; search sends one provisional update before its final
-  result. Keep nested sender preparation atomic, preserve capture freshness and
+  directly to their caller as distinct evidence becomes ready. Captured sources
+  are immediately available as unread references without an inference wake.
+  Batch pending evidence in the consumer's next turn; do not cap useful updates
+  at one or wait for final search ranking. Terra promptly flags material additions
+  relative to its prior note and the outstanding question. Keep nested sender
+  preparation atomic, preserve capture freshness and
   explicit refresh, and scope snapshot reuse to one owner and its forks.
 - Keep native histories and 1M configured capacity. Persistent owners approve
   their private memory/compaction; Astra approves shared memory. Original history

@@ -128,7 +128,14 @@ class Delivery:
     def attachment(
         self, actor, job, name, source, *, expose="inline", provenance=None, links=(), preview=None
     ):
-        ident = "attachment_" + digest(encoded([job["id"], name, source, expose]))[:24]
+        provenance = provenance or {"job": job["id"]}
+        links = list(links)
+        # One streaming job can expose equal bytes from different source paths.
+        # Their immutable provenance must not collide under the same filename.
+        ident = (
+            "attachment_"
+            + digest(encoded([job["id"], name, source, expose, provenance, links, preview]))[:24]
+        )
         data = {
             "id": ident,
             "job": job["id"],
@@ -136,9 +143,9 @@ class Delivery:
             "source": source,
             "media": source["media"],
             "expose": expose,
-            "provenance": provenance or {"job": job["id"]},
+            "provenance": provenance,
             "source_id": "source:" + source["sha256"],
-            "links": list(links),
+            "links": links,
             **({"preview": preview} if preview else {}),
         }
         self.store.event("attachment.prepared", actor.scope, data, key=ident)

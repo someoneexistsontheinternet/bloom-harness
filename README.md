@@ -132,8 +132,11 @@ not comprehensive protection against every OS exploit.
 Safari search is connected through a scoped browser service. `search.py` captures
 up to 20 candidates and starts the explicit reader as each usable source becomes
 available, including its native images. Reading overlaps the remaining parallel
-Safari captures. At most one provisional useful source reaches the owner's inbox
-while more sources/readers remain; a single-source read sends only its final result.
+Safari captures. Captured sources immediately enter the owner's inbox as unread
+references without waking an idle identity. Distinct useful reads arrive as they
+finish while other sources/readers continue; the final ranking does not hold them
+back. Pending updates are consumed together on the identity's next turn. Identical
+evidence is not republished; a sole/final read uses normal completion delivery.
 Search then returns up to seven relevant distinct sources and
 at most two visual sources inline. Nested sender preparation retains its complete
 package semantics and does not wake its owner on each partial result. Saved originals and
@@ -204,10 +207,15 @@ files are frozen before publication intent and recovered idempotently after an
 interruption. `tool.publish(..., notify=False)` stages an available reference in
 the caller's inbox without waking an idle identity. All pending updates join its
 next relevant turn; recovery preserves the notification policy. Nested child
-publication remains private to its enclosing tool/message package. An
+publication remains private to its enclosing tool/message package. A
 disconnected consumer does not erase accepted service work or
-authorize repeating it. Search publishes one early useful update, not one model
-wake for every captured page; its final result retains all coverage and failures.
+authorize repeating it. Search publishes subsequent useful evidence without a
+one-update cap; its final result retains all coverage and failures. Equal attachment
+bytes from different paths retain separate immutable provenance. Ordinary results
+go directly to their owner. Terra compares new facts with its earlier note and the
+outstanding question, and promptly forwards material corrections or missing facts
+without waiting for the remaining batch or a repeated question. Routine progress
+still does not request a monitoring turn.
 
 Message recipients use exact recorded identities first, then unambiguous
 case-insensitive aliases (for example `Astra` resolves to `astra`). The final-field

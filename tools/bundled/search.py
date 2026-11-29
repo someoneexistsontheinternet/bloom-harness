@@ -1,5 +1,6 @@
 import asyncio
 import hashlib
+import json
 from typing import Literal
 
 from bloom_safari.web_document import page_document
@@ -15,13 +16,13 @@ async def run(
     height: Literal[512, 1024, 2048, 4096] = 2048,
     refresh: bool = False,
 ):
-    """Search ordinary Safari for up to20 candidates, or read explicit urls with a question (query may be empty). Each captured source immediately starts its independent medium-effort reader with native images and coverage. One provisional useful source can reach your inbox before the final selection (up to7 sources,2 visual sources). Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
+    """Search ordinary Safari for up to20 candidates, or read explicit urls with a question (query may be empty). Captured text/native images appear immediately as unread references without waking you. Distinct useful reads arrive incrementally while other sources continue; use them without waiting for final ranking (up to7 sources,2 visual sources). Each source has an independent medium-effort reader with native images and coverage. Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
     if not (question.strip() or query.strip()):
         raise ValueError("Supply the actual reading question for URLs, or a discovery query")
     tasks, candidates, settled = {}, [], set()
     expected_sources = len(urls) if urls else None
     capture_finished = False
-    sent_early = False
+    published_evidence = set()
     usable = 0
 
     def selection(source, document, view):
@@ -52,7 +53,7 @@ async def run(
         ]
 
     async def read(source):
-        nonlocal sent_early, usable
+        nonlocal usable
         candidate = {k: source[k] for k in ("id", "rank", "url", "status") if k in source}
         candidates.append(candidate)
         try:
@@ -76,6 +77,41 @@ async def run(
                 path = tool.scratch / ("search-" + tool.job) / source["id"] / "document.txt"
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(projected)
+            # Publish references before commissioning a reader. Availability is
+            # not a relevance judgment and does not buy a separate owner turn.
+            try:
+                await tool.publish(
+                    {
+                        "status": "captured",
+                        "reader_status": "unread",
+                        "provisional": True,
+                        "query": query,
+                        "question": question or query,
+                        "summary": "Captured source available; relevance is not yet assessed. Reading continues. "
+                        + document.get("title", source["url"]),
+                        "available": [
+                            {
+                                "id": source["id"],
+                                "url": source["url"],
+                                "title": document.get("title", ""),
+                                "source_id": "source:" + hashlib.sha256(projected).hexdigest(),
+                                "capture_status": source["status"],
+                                "captured_at": source.get("captured_at"),
+                                "reused_from": source.get("reused_from"),
+                                "images": visuals(source),
+                            }
+                        ],
+                        "reference_files": [
+                            str(path),
+                            source["metadata_path"],
+                            *[i["path"] for i in source.get("images", [])],
+                        ],
+                    },
+                    key="capture-" + source["id"],
+                    notify=False,
+                )
+            except Exception as exc:
+                candidate["capture_progress_error"] = type(exc).__name__ + ": " + str(exc)
             view = await tool.invoke(
                 "extract",
                 {
@@ -111,11 +147,25 @@ async def run(
             more_evidence = bool(tasks.keys() - settled) or (
                 not capture_finished and (expected_sources is None or len(tasks) < expected_sources)
             )
-            if candidate["relevant"] and not sent_early and more_evidence:
-                # One useful update, not one inference wake-up per page. Later
-                # sources still participate in the final ranking and receipt.
-                # A sole/final source only needs the normal completion message.
-                sent_early = True
+            fingerprint = hashlib.sha256(
+                json.dumps(
+                    {
+                        "source": view["source_id"],
+                        "summary": view["summary"],
+                        "passages": view["passages"],
+                        "images": [i["sha256"] for i in source.get("images", [])]
+                        if view["visual_relevant"]
+                        else [],
+                        "visual_reason": view.get("visual_reason"),
+                    },
+                    sort_keys=True,
+                ).encode()
+            ).hexdigest()
+            if candidate["relevant"] and fingerprint not in published_evidence and more_evidence:
+                # Every distinct useful result may unblock the owner. Arrivals
+                # during a turn accumulate in its inbox for the next turn. A
+                # sole/final source already has immediate terminal delivery.
+                published_evidence.add(fingerprint)
                 early = selection(source, document, view)
                 files = []
                 if view["visual_relevant"]:
@@ -126,14 +176,16 @@ async def run(
                         {
                             "status": "partial",
                             "provisional": True,
+                            "reader_status": "read",
                             "query": query,
-                            "summary": "First relevant source; search and final ranking are still in progress. "
+                            "question": question or query,
+                            "summary": "Additional relevant evidence; search and final ranking are still in progress. "
                             + view["summary"],
                             "selected": [early],
                             "files": files,
                             "reference_files": references(source, view),
                         },
-                        key="first-evidence",
+                        key="evidence-" + fingerprint,
                     )
                 except Exception as exc:
                     # A progress-delivery fault must not discard valid evidence
@@ -204,6 +256,11 @@ async def run(
         "Early delivery unavailable for " + c["id"] + ": " + c["progress_error"]
         for c in candidates
         if c.get("progress_error")
+    )
+    limitations.extend(
+        "Capture notice unavailable for " + c["id"] + ": " + c["capture_progress_error"]
+        for c in candidates
+        if c.get("capture_progress_error")
     )
     seen, visual_count = set(), 0
     for source, document, view in choices:

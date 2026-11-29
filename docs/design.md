@@ -121,8 +121,15 @@ and sender preparation are tool workflows, not hardcoded scheduler purposes.
 Capture produces durable source-ready events; search starts readers immediately
 while independent Safari page windows capture remaining sources. A narrow service
 event callback and owner-only partial-result publication support this overlap.
-Search publishes at most one provisional useful source while more evidence remains,
-followed by its complete final result. A single-source read only sends the final result.
+Captured sources are immediately published as unread references with notification
+disabled; they establish availability, not relevance. Each distinct useful read can
+publish before the rest of the batch. Pending updates accumulate during an active
+turn and are consumed together in the next runnable turn; unread-only queues do not
+buy inference. A sole/final read uses normal completion delivery. Publication and
+notification policy recover together from immutable receipts. Equal attachment
+bytes may have distinct source provenance. Terra compares incoming evidence with
+its prior note and the outstanding question and promptly forwards material additions,
+without an extra routine monitoring turn or waiting for the complete batch.
 Tool updates are inbox evidence; agent-authored outgoing prose still comes
 only from the model's final field. Nested outgoing-message preparation stays atomic.
 Successful captures can be reused by the same owner and its forks for five minutes,

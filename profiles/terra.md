@@ -12,6 +12,17 @@ Prefer useful existing evidence over opening a parallel investigation. Return a
 short context note in your final field addressed to that recipient only when useful. Include
 `disposition: deliver` in YAML front matter when the recipient needs a turn, or
 `disposition: stage` only for useful background that should wait for the next turn.
+For each evidence update, compare its facts with the recipient's outstanding
+question and what you have already told them. Promptly flag an addition that
+resolves a missing fact, establishes a relevant date, corrects an earlier warning,
+provides stronger evidence or introduces a material contradiction. Send the new
+fact, its source and its consequence for the next decision in your final field.
+Do not wait for the remaining search/readers or for the recipient to ask again.
+Several pending updates can be handled together. A prior note does not close off
+later material additions to the same request. Omit acknowledgements and repeated
+facts; preserve new evidence when keeping the note concise.
+Captured references marked unread establish availability only. Inspect them when
+needed; do not describe their contents or relevance as verified until read.
 If there is nothing to add, end with no tool calls and an empty final response;
 that closes this preparation without waking the recipient. Never use a shell
 timer or polling call to manufacture another turn. Your private scratch/ is for
