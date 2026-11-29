@@ -343,6 +343,21 @@ Luna calls across both attempts. A subsequent offline-verified change suppresses
 redundant provisional updates for single-source reads. The final offline suite
 passed 122 tests; exact originals and receipt audits remain in the private workspace.
 
+A coordination follow-up on `4a4072f` passed 129 offline tests, including quiet
+routine activity across restart, direct Terra consultation, scoped assignments,
+plain-final delivery and frozen preparation recovery. Three response-only model
+checks retained earlier native histories and images with the updated profiles/tool
+schemas. Sol6.2 produced the report directly in its final field; Terra returned no
+note instead of objecting to an authorized fork. The fork-failure case proposed a
+plan edit, failing that probe's strict no-tools assertion; the edit was held.
+All three model receipts completed and no proposed tools executed. None emitted
+an empty `send_message` call. One report-probe input also removed a test-only
+instruction that had explicitly required such a call to verify recipient casing;
+the original forced call is not evidence of voluntary model chatter. This checks
+specific decisions, not general delegation quality, a fully quiet agent loop or
+an end-to-end latency improvement. Existing workspaces keep frozen instructions
+and tool versions until deliberately updated.
+
 A user-inbox answer does not terminate other agents' outstanding work. `run` may
 therefore reach its allowance and exit with status 2 after delivering an answer;
 inspect the inbox and run status separately. Unstarted budget-blocked work remains
