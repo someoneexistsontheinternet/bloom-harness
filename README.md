@@ -308,6 +308,28 @@ the median latency for one additional checklist item over medium in this small
 pilot. Six samples per effort across three related sources do not establish a
 general quality ranking or guarantee that medium will preserve every qualification.
 
+A bounded live search/handoff check on `4bb731d`, continued on `ebe3863`, used
+ordinary Safari, Luna medium with one native screenshot per read, Sol6.2 and one
+self-fork. The successful two-source search completed in 28.25 seconds. Its first
+reader overlapped the second capture for 5.69 seconds; useful evidence reached Sol
+8.46 seconds before final completion, and Sol started a turn during that interval.
+The three fresh reader requests took 12.05, 14.70 and 17.25 seconds. After the fork's
+capture/read, the lead's identical one-source search reused both and completed in
+0.49 seconds with no new navigation or model purchase. This is a warm-reuse
+observation, not an end-to-end speed comparison.
+
+The initial 30-call attempt exposed direct-URL query validation and recipient-case
+bugs and did not reach an answer. After fixing those interfaces, a targeted
+16-call continuation reused accepted work: Astra opened the evidence file and a
+published original, then answered. All 46 purchased requests completed, with no
+failed or uncertain model receipts. The last fork/reuse status was delivered after
+the answer and remains unread at the allowance boundary. The check therefore
+verifies those integration paths, not clean unattended completion or full FRMI
+latency. Coordination remained substantial: 23 Sol, 16 Terra, four Astra and three
+Luna calls across both attempts. A subsequent offline-verified change suppresses
+redundant provisional updates for single-source reads. The final offline suite
+passed 122 tests; exact originals and receipt audits remain in the private workspace.
+
 A user-inbox answer does not terminate other agents' outstanding work. `run` may
 therefore reach its allowance and exit with status 2 after delivering an answer;
 inspect the inbox and run status separately. Unstarted budget-blocked work remains
