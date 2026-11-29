@@ -140,6 +140,13 @@ package semantics and does not wake its owner on each partial result. Saved orig
 capture failures remain available. The separate **Bloom v4.1 Browser Helper** does
 not replace v3's helper.
 
+Native capture state is isolated by task-owned window ID and directory. Separate
+windows can load, scroll and take native screenshots concurrently; operations on
+one window remain serial. The shared native lease honors older exclusive clients,
+and cold image-helper compilation is serialized. A two-window real Safari fixture
+check retained correct text and all four screenshot strips for each page (19.8s
+serial, 11.5s concurrent). This is a capture check, not a full research benchmark.
+
 The browser shares successful URL/geometry snapshots within one owner and its
 forks for five minutes, including a matching capture already in flight. Original
 capture times and reuse provenance remain explicit; reuse does not extend the

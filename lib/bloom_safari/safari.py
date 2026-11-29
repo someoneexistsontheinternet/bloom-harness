@@ -1,4 +1,4 @@
-"""Sequential capture in a task-owned window of the owner's ordinary Safari.
+"""Window-scoped capture in the owner's ordinary Safari.
 
 Apple Events are the DOM bridge; window-only screenshots preserve the normal
 profile's cookies without exporting them or attaching to unrelated tabs.
@@ -7,6 +7,7 @@ profile's cookies without exporting them or attaching to unrelated tabs.
 from __future__ import annotations
 
 import asyncio
+from contextlib import asynccontextmanager
 import fcntl
 import hashlib
 import json
@@ -20,6 +21,22 @@ from .safari_helper import SafariHelper
 from .store import atomic, encoded, now
 
 ASSETS = Path(__file__).with_name("web_assets")
+
+
+@asynccontextmanager
+async def lease(path, mode, *, timeout=60):
+    """Wait without blocking the event loop; release even during cancellation."""
+    with path.open("a") as handle:
+        deadline = time.monotonic() + timeout
+        while True:
+            try:
+                fcntl.flock(handle, mode | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise TimeoutError(f"Timed out waiting for {path.name}") from None
+                await asyncio.sleep(0.05)
+        yield
 
 
 class NavigationChanged(RuntimeError):
@@ -71,6 +88,7 @@ class Safari:
         self.window = None
         self.last_url = "about:blank"
         self.lock = None
+        self.document_lock = asyncio.Lock()
         self.last = {}
         self.retired_windows = []
         self.native = SafariHelper(workspace)
@@ -98,19 +116,11 @@ class Safari:
 
     async def __aenter__(self):
         self.directory.mkdir(parents=True, exist_ok=True)
-        self.lock = (self.root / "safari.lock").open("a")
-        deadline = time.monotonic() + 60
+        # New clients isolate every operation by window ID. A shared lease still
+        # honors older clients that require exclusive ordinary-Safari ownership.
+        self.lock = lease(self.root / "safari.lock", fcntl.LOCK_SH)
         try:
-            while True:
-                try:
-                    fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    if time.monotonic() >= deadline:
-                        raise RuntimeError(
-                            "Another Bloom capture owns Safari; retry this search later"
-                        )
-                    await asyncio.sleep(0.5)
+            await self.lock.__aenter__()
             self.checkpoint("opening")
             self.window = int(await self.bridge("open"))
             self.checkpoint("owned")
@@ -132,7 +142,7 @@ class Safari:
                     self.checkpoint("cleanup_needs_review", error=clean(str(exc)))
         finally:
             if self.lock:
-                self.lock.close()
+                await self.lock.__aexit__(None, None, None)
                 self.lock = None
 
     async def reconcile_redirect(self):
@@ -218,8 +228,9 @@ class Safari:
         raise TimeoutError("Safari did not finish navigating within the page deadline")
 
     async def discover_page(self, url):
-        await self.navigate(url)
-        return await self.evaluate("search")
+        async with self.document_lock:
+            await self.navigate(url)
+            return await self.evaluate("search")
 
     async def image_helper(self):
         source = ASSETS / "image_strip.swift"
@@ -228,22 +239,31 @@ class Safari:
         folder.mkdir(exist_ok=True)
         binary = folder / ("image-strip-" + digest)
         if not binary.exists():
-            pending = binary.with_suffix(".pending")
-            output = await command(
-                "/usr/bin/swiftc",
-                "-O",
-                "-module-cache-path",
-                folder / "module-cache",
-                source,
-                "-o",
-                pending,
-                timeout=60,
-            )
-            atomic(folder / ("build-" + digest + ".log"), output)
-            os.replace(pending, binary)
+            async with lease(folder / "image-strip-build.lock", fcntl.LOCK_EX):
+                if not binary.exists():
+                    pending = binary.with_suffix(".pending")
+                    try:
+                        output = await command(
+                            "/usr/bin/swiftc",
+                            "-O",
+                            "-module-cache-path",
+                            folder / "module-cache",
+                            source,
+                            "-o",
+                            pending,
+                            timeout=60,
+                        )
+                        atomic(folder / ("build-" + digest + ".log"), output)
+                        os.replace(pending, binary)
+                    finally:
+                        pending.unlink(missing_ok=True)
         return binary
 
     async def capture(self, url, destination, *, start=0, width=512, height=2048):
+        async with self.document_lock:
+            return await self._capture(url, destination, start=start, width=width, height=height)
+
+    async def _capture(self, url, destination, *, start=0, width=512, height=2048):
         if start < 0 or width not in (512, 1024) or height not in (512, 1024, 2048, 4096):
             raise ValueError("Invalid capture geometry")
         destination = Path(destination)
