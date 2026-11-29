@@ -85,6 +85,9 @@ class Reviewer(Scripted):
         )
         content = request["input"][0]["content"]
         packet = json.loads(content[1]["text"])
+        assert "id" not in packet["context"]
+        assert packet["context"]["capture_coverage"] == [{"start_y": 0, "end_y": 512}]
+        assert packet["context"]["more_below"] is True
         number = int(packet["context"]["title"].split()[-1])
         assert len([p for p in content if p["type"] == "input_image"]) == 1
         assert request["reasoning"]["effort"] == "medium"
@@ -181,6 +184,38 @@ async def test_missing_browser_permission_produces_explicit_result_without_model
         result = loop.store.json(state["result"])
         assert result["status"] == "capture_failed" and "Automation grant" in result["error"]
         assert not provider.requests and loop.store.events("web.completed")
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_identical_recaptures_reuse_reader_despite_new_capture_ids(tmp_path):
+    provider = Reviewer()
+    loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
+    loop.models.grant(3)
+    loop.services["safari"] = BrowserService(loop.store, Captures)
+    await loop.jobs.start()
+    try:
+        args = {
+            "query": "same source",
+            "question": "Same actual question",
+            "urls": ["https://example.test/page/1"],
+        }
+        results = []
+        for _ in range(2):
+            job = loop.jobs.submit(Actor("astra"), "search", args)
+            state = await done(loop.jobs, job["id"])
+            assert state["status"] == "completed", state
+            results.append(loop.store.json(state["result"]))
+        assert results[0]["selected"][0]["id"] != results[1]["selected"][0]["id"]
+        assert results[0]["selected"][0]["evidence"] == results[1]["selected"][0]["evidence"]
+        assert len(provider.requests) == 1
+        assert len(loop.store.events("reader.reused")) == 1
+        job = loop.jobs.submit(
+            Actor("astra"), "search", {**args, "question": "A different actual question"}
+        )
+        assert (await done(loop.jobs, job["id"]))["status"] == "completed"
+        assert len(provider.requests) == 2
     finally:
         await loop.jobs.close()
         loop.store.close()

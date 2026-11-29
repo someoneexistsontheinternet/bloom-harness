@@ -54,8 +54,11 @@ READER_INSTRUCTION = (
     "Relevant means relevant TEXT with selected passages. If the text is irrelevant, "
     "return relevant=false, no passages, and summarize this whole window. "
     "An image can be relevant even when the text is not. "
-    "For supplied native images, state whether they add relevant evidence beyond the text "
-    "visible in this pass; state screenshot/coverage limitations. No images means false."
+    "For supplied native images, flag useful structure: table columns, chart relationships, "
+    "headings, layout and visual grouping can be relevant even when their words also appear "
+    "in the text. Explain that structure in visual_reason. Use capture_coverage and more_below "
+    "alongside the image to state which relevant portions are visible or missing. Never claim "
+    "to inspect unseen page areas. No images means visual_relevant=false."
 )
 
 

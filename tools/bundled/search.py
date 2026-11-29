@@ -68,7 +68,21 @@ async def run(
                 "images": [i["path"] for i in source.get("images", [])],
                 "context": {
                     k: document[k]
-                    for k in ("id", "url", "title", "status", "coverage")
+                    # Execution/source-record IDs stay in receipts. Only stable,
+                    # meaningful document context belongs in a reusable read.
+                    for k in (
+                        "url",
+                        "title",
+                        "author",
+                        "published",
+                        "status",
+                        "coverage",
+                        "capture_coverage",
+                        "more_below",
+                        "error",
+                        "notice",
+                        "text_format",
+                    )
                     if k in document
                 },
             },

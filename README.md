@@ -132,6 +132,11 @@ with that comparison scope recorded. Identical completed reader requests within
 one owner (including its forks) reuse their original receipt; independent sources
 remain concurrent. An uncertain accepted purchase is never automatically repeated.
 Search results and message forwarding do not commission another generic reader.
+Reader input excludes capture execution IDs, so identical source text, images and
+questions can reuse a completed read across recaptures. Useful screenshot structure
+is relevant even when its words are also in text; source capture ranges and remaining
+page coverage accompany the reader input. Bookkeeping and full provenance remain in
+the original capture receipts.
 
 `scripts/evaluate_reader_effort.py` runs controlled reader-effort experiments from
 a local protocol: identical complete source text, question, native images and
