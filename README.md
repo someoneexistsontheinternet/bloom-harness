@@ -358,6 +358,33 @@ specific decisions, not general delegation quality, a fully quiet agent loop or
 an end-to-end latency improvement. Existing workspaces keep frozen instructions
 and tool versions until deliberately updated.
 
+A fresh full FRMI run on `73bc57d` used the maintained **Sol6.1/xhigh** default.
+The lead wrote a plan, launched price/date and primary-catalyst forks in one
+response, and continued its own research. Both forks existed 18.8 seconds after
+the first Sol request; a third targeted Texas Tech date check followed. Sol's
+integrated report arrived about 17m40s after CLI launch. The initial 250-request
+allowance ended after 19m44s without a user answer, blocking Astra's next decision.
+A separately recorded eight-request completion allowance used six requests and
+1m56s, with no new searches/readers, to deliver the answer and exit normally.
+All 256 purchases completed. Elapsed question-to-answer time was **34m18s**, including
+**12m38s of prelaunch/operator pause**; CLI-active time through the answer was
+**21m40s**. This recovered run is not an uninterrupted benchmark pass or a causal
+speedup estimate against the earlier 51m39s run.
+
+Terra calls fell from 59 to six. Luna calls rose from 30 to 151 under per-source
+reading (132 from search, 19 explicit extractions); all used medium effort.
+Reported total input tokens fell from 6.11M to 5.47M and output tokens from 241,589
+to 116,747, so a flat request-count allowance does not compare equal work or dollar
+cost across these designs. There were 11 discovery operations, six direct-URL
+operations and 149 retained capture records, including seven capture reuses and
+23 non-OK/partial captures. Identical reader reuse did not occur in this run.
+A completed direct-URL request took 11m44s to produce its first source; this
+includes browser lease wait and capture, not a sampled pure lock-wait timer.
+Whole-batch Safari ownership and broad/overlapping discovery remain optimization
+targets. No sleeps, compactions, permission denials or rejected native calls were
+recorded. One short-file character-range read failed, two shell commands returned
+nonzero, and two cancelled searches settled; final receipts had no uncertain work.
+
 A user-inbox answer does not terminate other agents' outstanding work. `run` may
 therefore reach its allowance and exit with status 2 after delivering an answer;
 inspect the inbox and run status separately. Unstarted budget-blocked work remains
