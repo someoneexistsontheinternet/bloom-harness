@@ -249,7 +249,9 @@ class BrowserService:
             result = self.store.json(old["data"]["result"])
             if emit:
                 for source in result["sources"]:
-                    await emit({"kind": "source", "source": source})
+                    await emit(
+                        {"kind": "source", "source": source, "source_count": len(result["sources"])}
+                    )
             return result
         if self.store.by_key("web-started:" + operation):
             raise RuntimeError(
@@ -275,7 +277,7 @@ class BrowserService:
         async def ready(manifest):
             sources.append(manifest)
             if emit:
-                await emit({"kind": "source", "source": manifest})
+                await emit({"kind": "source", "source": manifest, "source_count": len(candidates)})
 
         async def reuse(source, *, wait=False):
             if refresh:

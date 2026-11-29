@@ -18,7 +18,9 @@ async def run(
     """Search ordinary Safari for up to20 candidates, or read explicit urls with a question (query may be empty). Each captured source immediately starts its independent medium-effort reader with native images and coverage. One provisional useful source can reach your inbox before the final selection (up to7 sources,2 visual sources). Recent same-owner/fork captures are reused for5minutes with original capture times; refresh=True requests new navigation. Follow known source IDs/URLs and ask a specific missing question instead of duplicating another fork's broad search. Full originals and failures remain available."""
     if not (question.strip() or query.strip()):
         raise ValueError("Supply the actual reading question for URLs, or a discovery query")
-    tasks, candidates = {}, []
+    tasks, candidates, settled = {}, [], set()
+    expected_sources = len(urls) if urls else None
+    capture_finished = False
     sent_early = False
     usable = 0
 
@@ -105,9 +107,14 @@ async def run(
                 summary=view["summary"],
                 source_id=view["source_id"],
             )
-            if candidate["relevant"] and not sent_early:
+            settled.add(source["id"])
+            more_evidence = bool(tasks.keys() - settled) or (
+                not capture_finished and (expected_sources is None or len(tasks) < expected_sources)
+            )
+            if candidate["relevant"] and not sent_early and more_evidence:
                 # One useful update, not one inference wake-up per page. Later
                 # sources still participate in the final ranking and receipt.
+                # A sole/final source only needs the normal completion message.
                 sent_early = True
                 early = selection(source, document, view)
                 files = []
@@ -138,9 +145,13 @@ async def run(
                 reader_status="unavailable", error=type(exc).__name__ + ": " + str(exc)
             )
             return None
+        finally:
+            settled.add(source["id"])
 
     async def captured(event):
+        nonlocal expected_sources
         if event.get("kind") == "source":
+            expected_sources = event.get("source_count", expected_sources)
             source = event["source"]
             if source["id"] not in tasks:
                 tasks[source["id"]] = asyncio.create_task(read(source))
@@ -159,6 +170,7 @@ async def run(
         # Services without streaming support and completed legacy receipts still work.
         for source in capture.pop("sources"):
             await captured({"kind": "source", "source": source})
+        capture_finished = True
         reviewed = await asyncio.gather(*tasks.values())
     finally:
         for task in tasks.values():

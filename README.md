@@ -119,8 +119,9 @@ not comprehensive protection against every OS exploit.
 Safari search is connected through a scoped browser service. `search.py` captures
 up to 20 candidates and starts the explicit reader as each usable source becomes
 available, including its native images. Reading overlaps the remaining serial
-Safari capture. One provisional useful source can reach the owner's inbox before
-the final ranking; search then returns up to seven relevant distinct sources and
+Safari capture. At most one provisional useful source reaches the owner's inbox
+while more sources/readers remain; a single-source read sends only its final result.
+Search then returns up to seven relevant distinct sources and
 at most two visual sources inline. Nested sender preparation retains its complete
 package semantics and does not wake its owner on each partial result. Saved originals and
 capture failures remain available. The separate **Bloom v4.1 Browser Helper** does

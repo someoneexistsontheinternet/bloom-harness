@@ -195,6 +195,7 @@ async def test_same_owner_forks_share_inflight_snapshots_and_reads_with_refresh_
         assert len(captures) == len(provider.requests) == 1
         reused = loop.store.events("web.source_reused")
         assert len(reused) == 1 and reused[0]["data"]["from"]["mode"] == "in_flight"
+        await loop.notify_jobs()
         for actor in (Actor("astra"), branch):
             package = loop.messages.pending(actor)[0]
             for item in package["attachments"]:
@@ -315,28 +316,67 @@ async def test_changed_source_images_question_or_effort_invalidate_reader_reuse(
 
 
 async def test_early_delivery_failure_does_not_discard_final_evidence(tmp_path):
+    release_reader = asyncio.Event()
+
     class Provider(Scripted):
         async def generate(self, request):
+            metadata = json.loads(request["input"][0]["content"][1]["text"])
+            if metadata["context"]["url"].endswith("/2"):
+                await release_reader.wait()
             return read_reply(request)
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+    loop.models.grant(2)
     loop.services["safari"] = BrowserService(loop.store, Pages)
 
     async def unavailable(actor, job, args):
+        release_reader.set()
         raise RuntimeError("Progress publication interrupted")
 
     loop.jobs.handlers["publish_result"] = unavailable
     await loop.jobs.start()
     try:
         job = loop.jobs.submit(
-            Actor("astra"), "search", {"query": "fixture", "urls": ["https://example.test/1"]}
+            Actor("astra"),
+            "search",
+            {"query": "fixture", "urls": ["https://example.test/1", "https://example.test/2"]},
         )
         state = await done(loop.jobs, job["id"])
         result = loop.store.json(state["result"])
         assert state["status"] == "completed" and len(result["selected"]) == 1
         assert result["candidates"][0]["reader_status"] == "read"
         assert any("Early delivery unavailable" in text for text in result["limitations"])
+    finally:
+        release_reader.set()
+        await loop.jobs.close()
+        loop.store.close()
+
+
+@pytest.mark.parametrize(
+    "urls",
+    [None, ["https://example.test/1"], ["https://example.test/1", "https://example.test/1#copy"]],
+)
+async def test_single_source_only_delivers_final_result(tmp_path, urls):
+    class Provider(Scripted):
+        async def generate(self, request):
+            return read_reply(request)
+
+    class Service(BrowserService):
+        async def discover(self, browser, query, operation):
+            return [{"id": "one", "rank": 1, "url": "https://example.test/1"}], []
+
+    loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
+    loop.models.grant(1)
+    loop.services["safari"] = Service(loop.store, Pages)
+    await loop.jobs.start()
+    try:
+        job = loop.jobs.submit(Actor("astra"), "search", {"query": "fixture", "urls": urls})
+        assert (await done(loop.jobs, job["id"]))["status"] == "completed"
+        assert not loop.store.events("job.progress")
+        assert not loop.messages.pending("astra")
+        await loop.notify_jobs()
+        packages = loop.messages.pending("astra")
+        assert len(packages) == 1 and not packages[0]["metadata"].get("partial")
     finally:
         await loop.jobs.close()
         loop.store.close()

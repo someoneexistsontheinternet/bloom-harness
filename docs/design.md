@@ -101,8 +101,9 @@ and sender preparation are tool workflows, not hardcoded scheduler purposes.
 Capture produces durable source-ready events; search starts readers immediately
 while the same serial Safari lease captures remaining pages. A narrow service
 event callback and owner-only partial-result publication support this overlap.
-Search publishes one provisional useful source, followed by its complete final
-result. Tool updates are inbox evidence; agent-authored outgoing prose still comes
+Search publishes at most one provisional useful source while more evidence remains,
+followed by its complete final result. A single-source read only sends the final result.
+Tool updates are inbox evidence; agent-authored outgoing prose still comes
 only from the model's final field. Nested outgoing-message preparation stays atomic.
 Successful captures can be reused by the same owner and its forks for five minutes,
 with original observation times, explicit reuse provenance and a refresh override.
