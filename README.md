@@ -131,8 +131,8 @@ not comprehensive protection against every OS exploit.
 
 Safari search is connected through a scoped browser service. `search.py` captures
 up to 20 candidates and starts the explicit reader as each usable source becomes
-available, including its native images. Reading overlaps the remaining serial
-Safari capture. At most one provisional useful source reaches the owner's inbox
+available, including its native images. Reading overlaps the remaining parallel
+Safari captures. At most one provisional useful source reaches the owner's inbox
 while more sources/readers remain; a single-source read sends only its final result.
 Search then returns up to seven relevant distinct sources and
 at most two visual sources inline. Nested sender preparation retains its complete
@@ -146,6 +146,29 @@ one window remain serial. The shared native lease honors older exclusive clients
 and cold image-helper compilation is serialized. A two-window real Safari fixture
 check retained correct text and all four screenshot strips for each page (19.8s
 serial, 11.5s concurrent). This is a capture check, not a full research benchmark.
+
+Each CLI browser service admits at most three page windows by default, configurable
+with `--browser-windows`. Admission is per page, including discovery pages, rather
+than per search batch. Searches take turns within each priority class; direct URL
+reads get preference, and every fourth admission serves the oldest waiting page.
+Joining a source already queued by the same owner promotes that capture instead
+of duplicating it. Completed sources stream immediately and the final result keeps
+discovery rank. Page queue, admission, window-open and completion events make queue
+time distinguishable from capture time. Cancellation drains the operation's page
+tasks and releases admission; uncertain accepted navigation is never blindly replayed.
+The window setting bounds one CLI service, not multiple independently launched CLIs.
+The native helper still serializes short Apple Event commands. It is unchanged;
+network loading and window-specific screenshot work overlap around those commands.
+
+A controlled real Safari comparison used six fresh delayed pages plus a late
+targeted URL, with full text and native 512×1024 screenshots. The former batch
+service took 52.0s overall and 51.0s for the targeted lookup; three-window page
+admission took 31.7s overall and 22.5s for the lookup (1.64×/2.26× respectively).
+All 14 captures passed text/image/coverage checks, three concurrent page loads
+were observed, and every test-owned window closed. Concurrent screenshots were
+visually checked for source identity and scroll order. The full offline suite
+passes 137 tests. These fixture results exclude model calls and capture reuse;
+full FRMI latency on this change has not yet been measured.
 
 The browser shares successful URL/geometry snapshots within one owner and its
 forks for five minutes, including a matching capture already in flight. Original
@@ -387,8 +410,8 @@ operations and 149 retained capture records, including seven capture reuses and
 23 non-OK/partial captures. Identical reader reuse did not occur in this run.
 A completed direct-URL request took 11m44s to produce its first source; this
 includes browser lease wait and capture, not a sampled pure lock-wait timer.
-Whole-batch Safari ownership and broad/overlapping discovery remain optimization
-targets. No sleeps, compactions, permission denials or rejected native calls were
+This run preceded per-page parallel Safari admission; broad/overlapping discovery
+remains an optimization target. No sleeps, compactions, permission denials or rejected native calls were
 recorded. One short-file character-range read failed, two shell commands returned
 nonzero, and two cancelled searches settled; final receipts had no uncertain work.
 

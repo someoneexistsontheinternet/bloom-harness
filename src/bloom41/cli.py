@@ -71,6 +71,7 @@ async def execute(args):
     loop.services["safari"] = BrowserService(
         loop.store,
         browser_workspace=(args.browser_root / "workspace") if args.browser_root else None,
+        window_limit=args.browser_windows,
     )
     try:
         if args.command == "demo":
@@ -157,6 +158,12 @@ def main():
     )
     parser.add_argument("--provider", choices=("codex", "openai"), default="codex")
     parser.add_argument(
+        "--browser-windows",
+        type=int,
+        default=3,
+        help="Maximum concurrent task-owned Safari page windows (default: 3)",
+    )
+    parser.add_argument(
         "--trusted-tools",
         action="store_true",
         help="Explicitly allow trusted scripts when no OS sandbox exists",
@@ -232,7 +239,11 @@ def main():
                         raise ValueError("browser probe requires one URL")
                     Agents(store).bootstrap()
                     result = asyncio.run(
-                        BrowserService(store, browser_workspace=browser_root / "workspace")(
+                        BrowserService(
+                            store,
+                            browser_workspace=browser_root / "workspace",
+                            window_limit=args.browser_windows,
+                        )(
                             Actor("astra"),
                             {"id": uid("probe")},
                             {"query": "Verify native text/image capture", "urls": [args.url]},

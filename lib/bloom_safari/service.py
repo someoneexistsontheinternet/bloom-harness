@@ -1,6 +1,7 @@
 """Scoped Safari capture service. Selection and extraction belong to search.py."""
 
 import asyncio
+from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 import time
@@ -10,6 +11,7 @@ from bloom41.agents import Agents
 from bloom41.store import atomic, digest, encoded, now
 
 from .privacy import clean
+from .pages import PagePool
 from .safari import Safari, NavigationChanged, validate_url
 
 
@@ -25,7 +27,7 @@ def canonical(url):
 
 
 class BrowserService:
-    """One serial ordinary-Safari lease; callers cannot choose output paths or actors."""
+    """Fair page windows; callers cannot choose output paths or actors."""
 
     def __init__(
         self,
@@ -33,6 +35,7 @@ class BrowserService:
         browser_factory=Safari,
         *,
         browser_workspace=None,
+        window_limit=3,
         snapshot_seconds=300,
         clock=time.time,
     ):
@@ -42,10 +45,55 @@ class BrowserService:
         self.browser_workspace = (
             Path(browser_workspace).resolve() if browser_workspace else store.root / "workspace"
         )
-        self.lock = asyncio.Lock()
+        self.pages = PagePool(window_limit)
         self.snapshot_seconds = snapshot_seconds
         self.clock = clock
         self.inflight = {}
+
+    @asynccontextmanager
+    async def window(self, actor, job, operation, page_id, url, *, kind, direct=False):
+        details = {
+            "operation": operation,
+            "job": job["id"],
+            "page": page_id,
+            "url": url,
+            "kind": kind,
+            "direct": direct,
+            "window_limit": self.pages.limit,
+        }
+        queued = time.monotonic()
+        self.store.event("web.page_queued", actor.scope, details, key="web-page-queued:" + page_id)
+        status = "cancelled"
+        try:
+            async with self.pages.slot(operation, page_id, direct=direct):
+                details["queue_seconds"] = round(time.monotonic() - queued, 3)
+                self.store.event(
+                    "web.page_started", actor.scope, details, key="web-page-started:" + page_id
+                )
+                async with self.browser_factory(
+                    self.browser_workspace, operation + "/" + page_id
+                ) as browser:
+                    details["window_id"] = getattr(browser, "window", None)
+                    self.store.event(
+                        "web.page_opened", actor.scope, details, key="web-page-opened:" + page_id
+                    )
+                    yield browser
+                status = "completed"
+        except Exception as exc:
+            status = "failed"
+            details["error"] = type(exc).__name__ + ": " + clean(str(exc))
+            raise
+        finally:
+            self.store.event(
+                "web.page_finished",
+                actor.scope,
+                {
+                    **details,
+                    "status": status,
+                    "elapsed_seconds": round(time.monotonic() - queued, 3),
+                },
+                key="web-page-finished:" + page_id,
+            )
 
     def snapshot_key(self, actor, url, geometry):
         return digest(encoded([actor.agent, canonical(url), geometry]))
@@ -176,13 +224,14 @@ class BrowserService:
         )
         return manifest
 
-    async def discover(self, browser, query, operation):
+    async def discover(self, open_page, query, operation):
         candidates, seen, pages = [], set(), []
         for index in range(4):
             url = "https://www.google.com/search?" + urlencode(
                 {"q": query, "num": 10, "start": index * 10}
             )
-            page = await browser.discover_page(url)
+            async with open_page(f"{operation}_discovery_{index}", url) as browser:
+                page = await browser.discover_page(url)
             pages.append(
                 {
                     "url": page["url"],
@@ -279,14 +328,26 @@ class BrowserService:
             if emit:
                 await emit({"kind": "source", "source": manifest, "source_count": len(candidates)})
 
-        async def reuse(source, *, wait=False):
+        async def reuse(source):
             if refresh:
                 return False
             key = self.snapshot_key(actor, source["url"], geometry)
             prior = self.snapshot(key)
             mode = "recent"
-            if prior is None and wait and key in self.inflight:
-                prior = await asyncio.shield(self.inflight[key])
+            if prior is None and key in self.inflight:
+                shared = self.inflight[key]
+                if urls and self.pages.promote(shared["page"]):
+                    self.store.event(
+                        "web.page_promoted",
+                        actor.scope,
+                        {
+                            "operation": operation,
+                            "page": shared["page"],
+                            "reason": "direct URL join",
+                        },
+                        key="web-page-promoted:" + operation + ":" + shared["page"],
+                    )
+                prior = await asyncio.shield(shared["result"])
                 if prior is None:
                     raise RuntimeError(
                         "Shared capture stopped without a source receipt; no automatic replay"
@@ -308,6 +369,63 @@ class BrowserService:
             )
             return True
 
+        async def capture(source):
+            if await reuse(source):
+                return
+            destination = folder / source["id"]
+            key = self.snapshot_key(actor, source["url"], geometry)
+            shared = {"result": asyncio.get_running_loop().create_future(), "page": source["id"]}
+            # Claim before waiting for a window, so overlapping searches join
+            # queued pages too. An explicit refresh remains an independent capture.
+            if not refresh:
+                self.inflight[key] = shared
+            try:
+                try:
+                    async with self.window(
+                        actor,
+                        job,
+                        operation,
+                        source["id"],
+                        source["url"],
+                        kind="capture",
+                        direct=bool(urls),
+                    ) as browser:
+                        try:
+                            page = await browser.capture(source["url"], destination, **geometry)
+                        except NavigationChanged:
+                            await browser.reset()
+                            page = await browser.capture(
+                                source["url"], destination / "navigation-retry", **geometry
+                            )
+                except Exception as exc:
+                    page = {
+                        "status": "capture_failed",
+                        "url": source["url"],
+                        "text": "",
+                        "images": [],
+                        "error": clean(str(exc)),
+                        "captured_at": now(),
+                        "coverage": {"text": "Not inspected: capture failed"},
+                    }
+                manifest = self.save(
+                    actor, job, operation, source, page, destination, export / source["id"]
+                )
+                if manifest["status"] == "ok":
+                    original = self.store.by_key("web-source:" + source["id"])["data"]["source"]
+                    self.store.event(
+                        "web.snapshot",
+                        key,
+                        {"source": original, "owner": actor.agent, "geometry": geometry},
+                        key="web-snapshot:" + source["id"],
+                    )
+                shared["result"].set_result(manifest)
+                await ready(manifest)
+            finally:
+                if not shared["result"].done():
+                    shared["result"].set_result(None)
+                if self.inflight.get(key) is shared:
+                    del self.inflight[key]
+
         if urls:
             candidates = [
                 {
@@ -326,90 +444,38 @@ class BrowserService:
                 encoded({"candidates": candidates, "pages": pages}),
                 "application/json",
             )
+        tasks = []
         try:
             async with asyncio.timeout(720):
-                # Direct follow-ups can consume a completed/in-flight source
-                # without waiting for another search's entire Safari lease.
-                for source in candidates:
-                    await reuse(source, wait=True)
-                if not urls or len(sources) < len(candidates):
-                    async with self.lock:
-                        async with self.browser_factory(
-                            self.browser_workspace, operation
-                        ) as browser:
-                            if not urls:
-                                candidates, pages = await self.discover(browser, query, operation)
-                                self.retain(
-                                    actor,
-                                    operation,
-                                    None,
-                                    folder / "discovery.json",
-                                    encoded({"candidates": candidates, "pages": pages}),
-                                    "application/json",
-                                )
-                            received = {s["id"] for s in sources}
-                            for source in candidates:
-                                if source["id"] in received or await reuse(source):
-                                    continue
-                                destination = folder / source["id"]
-                                key = self.snapshot_key(actor, source["url"], geometry)
-                                future = asyncio.get_running_loop().create_future()
-                                self.inflight[key] = future
-                                try:
-                                    try:
-                                        try:
-                                            page = await browser.capture(
-                                                source["url"], destination, **geometry
-                                            )
-                                        except NavigationChanged:
-                                            await browser.reset()
-                                            page = await browser.capture(
-                                                source["url"],
-                                                destination / "navigation-retry",
-                                                **geometry,
-                                            )
-                                    except Exception as exc:
-                                        page = {
-                                            "status": "capture_failed",
-                                            "url": source["url"],
-                                            "text": "",
-                                            "images": [],
-                                            "error": clean(str(exc)),
-                                            "captured_at": now(),
-                                            "coverage": {"text": "Not inspected: capture failed"},
-                                        }
-                                    manifest = self.save(
-                                        actor,
-                                        job,
-                                        operation,
-                                        source,
-                                        page,
-                                        destination,
-                                        export / source["id"],
-                                    )
-                                    if manifest["status"] == "ok":
-                                        original = self.store.by_key("web-source:" + source["id"])[
-                                            "data"
-                                        ]["source"]
-                                        self.store.event(
-                                            "web.snapshot",
-                                            key,
-                                            {
-                                                "source": original,
-                                                "owner": actor.agent,
-                                                "geometry": geometry,
-                                            },
-                                            key="web-snapshot:" + source["id"],
-                                        )
-                                    future.set_result(manifest)
-                                    await ready(manifest)
-                                finally:
-                                    if not future.done():
-                                        future.set_result(None)
-                                    if self.inflight.get(key) is future:
-                                        del self.inflight[key]
+                if not urls:
+
+                    def open_page(page_id, url):
+                        return self.window(actor, job, operation, page_id, url, kind="discovery")
+
+                    candidates, pages = await self.discover(open_page, query, operation)
+                    self.retain(
+                        actor,
+                        operation,
+                        None,
+                        folder / "discovery.json",
+                        encoded({"candidates": candidates, "pages": pages}),
+                        "application/json",
+                    )
+                tasks = [asyncio.create_task(capture(source)) for source in candidates]
+                results = await asyncio.gather(*tasks, return_exceptions=True)
+                failures = [r for r in results if isinstance(r, BaseException)]
+                if failures:
+                    error = "; ".join(
+                        dict.fromkeys(type(e).__name__ + ": " + clean(str(e)) for e in failures)
+                    )
         except Exception as exc:
             error = type(exc).__name__ + ": " + clean(str(exc))
+        finally:
+            for task in tasks:
+                if not task.done():
+                    task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+            self.pages.forget(operation)
         self.retain(
             actor,
             operation,

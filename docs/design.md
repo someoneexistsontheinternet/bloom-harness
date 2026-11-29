@@ -64,6 +64,16 @@ model/browser waits release it even inside nested tools. This is not a model slo
 gate or a hard process count: external completions may overlap. An accepted request is never silently
 cancelled or repurchased to obtain priority.
 
+Browser admission is a physical window limit, separate from model scheduling.
+Each page gets a task-owned Safari window and capture directory; short helper RPCs
+remain serial, while page loads and window-specific captures overlap. One service
+admits three windows by default. Searches share admission per page, with direct URL
+preference, round-robin operations within a class and every fourth admission given
+to the oldest page. Same-owner capture claims precede admission, so queued sources
+can be joined and promoted without duplicate navigation. Completion streams sources
+as ready; final results retain rank and original source/image lineage. Cancellation
+drains child page tasks, releases slots and settles in-flight joins without replay.
+
 Only the continuous Astra identity may create persistent Sols. A Sol may fork its
 own exact context into temporary branches. Authorization derives from the
 authenticated execution identity, never a caller-supplied actor. Credentials stay
@@ -109,7 +119,7 @@ Sources, coverage, omissions and failures remain retrievable. Search/extraction
 and sender preparation are tool workflows, not hardcoded scheduler purposes.
 
 Capture produces durable source-ready events; search starts readers immediately
-while the same serial Safari lease captures remaining pages. A narrow service
+while independent Safari page windows capture remaining sources. A narrow service
 event callback and owner-only partial-result publication support this overlap.
 Search publishes at most one provisional useful source while more evidence remains,
 followed by its complete final result. A single-source read only sends the final result.
