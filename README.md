@@ -159,8 +159,11 @@ reads get preference, and every fourth admission serves the oldest waiting page.
 Joining a source already queued by the same owner promotes that capture instead
 of duplicating it. Completed sources stream immediately and the final result keeps
 discovery rank. Page queue, admission, window-open and completion events make queue
-time distinguishable from capture time. Cancellation drains the operation's page
-tasks and releases admission; uncertain accepted navigation is never blindly replayed.
+time distinguishable from capture time. Cancelling the service coroutine drains its
+page tasks and releases admission; uncertain accepted navigation is never blindly replayed.
+Cancelling a tool worker does not yet cancel its accepted browser service operation:
+queued pages can continue until that operation settles. The fresh run below observed
+this boundary explicitly.
 The window setting bounds one CLI service, not multiple independently launched CLIs.
 The native helper still serializes short Apple Event commands. It is unchanged;
 network loading and window-specific screenshot work overlap around those commands.
@@ -173,7 +176,7 @@ All 14 captures passed text/image/coverage checks, three concurrent page loads
 were observed, and every test-owned window closed. Concurrent screenshots were
 visually checked for source identity and scroll order. That checkpoint passed
 137 offline tests. These fixture results exclude model calls and capture reuse;
-full FRMI latency on this change has not yet been measured.
+the later combined FRMI run on `be03faa` is reported below.
 
 The browser shares successful URL/geometry snapshots within one owner and its
 forks for five minutes, including a matching capture already in flight. Original
@@ -248,7 +251,7 @@ without new web/Luna research: the previously missed full result produced a cite
 material note in 5.4s, its incremental equivalent in 4.8s, and already-forwarded
 evidence produced an empty response in 1.9s. All three requests settled; no proposed
 tools executed. These scoped probes do not establish full-run latency or guarantee
-Terra will detect every material addition. A new FRMI e2e has not run on this change.
+Terra will detect every material addition. The later combined FRMI run is reported below.
 
 Portable results and bounded discovery pass 163 offline tests, including explicit
 limits/short discovery, fork→lead→Astra transfer, access denial before grants,
@@ -474,6 +477,39 @@ This run preceded per-page parallel Safari admission; broad/overlapping discover
 remains an optimization target. No sleeps, compactions, permission denials or rejected native calls were
 recorded. One short-file character-range read failed, two shell commands returned
 nonzero, and two cancelled searches settled; final receipts had no uncertain work.
+
+A fresh FRMI-only run on `be03faa`, with the same exact question and default
+**Sol6.1/xhigh**, delivered its substantive answer in **7m48s** and exited naturally
+in **9m40s**, without operator recovery. Its 400-request allowance used **113
+requests**, all completed: Astra 13, Sol 57, Terra five and Luna 38. Against the
+previous run's 21m40s of CLI-active time through its answer, this observed answer
+latency fell **64.0%**. This is one run per revision with different research choices
+and call allowances, not an isolated causal estimate or a general quality claim.
+
+The lead launched price and catalyst forks together, 19.4 seconds after its first
+request, and forwarded a usable synthesis before optional corroboration finished.
+Fourteen discovery searches and two direct-URL operations produced **44 capture
+records** (40 OK, two partial, two unsupported PDFs), with four capture reuses.
+Search-origin Luna purchases fell **132 → 37** and explicit extraction purchases
+**19 → 1**. Existing readings traveled between agents; three `read_result` calls
+retrieved them without inference. No exact reader-purchase cache reuse occurred.
+Luna's median call was 11.45s and maximum 17.04s. Reading workload fell substantially;
+individual call latency was similar to the previous run.
+Total reported input tokens fell 5.47M → 4.81M and output tokens 116,747 → 56,170;
+input tokens are not a dollar-cost calculation.
+
+Local tool queue maximum was 0.877s; browser page admission had a 7.85s median
+and 111.43s maximum. There were no sleeps, compactions, rejected calls or attachment
+access errors. Two shell commands returned nonzero: a PDF download was denied access
+to OpenSSL's configuration, and a later edit used a wrong relative working path.
+All 115 completed jobs and one cancelled job settled. The cancellation exposed a
+remaining boundary: four queued browser pages started after the worker was
+cancelled, and its receipt settled 107s after
+cancellation. The answer also preceded natural shutdown by 112s, with seven new
+model requests after delivery for specialist packaging and closure. These remaining
+costs are recorded separately from answer latency; no runtime fix was applied during
+the benchmark. Original requests, final-field answer, citation attachments and
+terminal receipts were checked, and the activity export contains all 3,935 receipts.
 
 A user-inbox answer does not terminate other agents' outstanding work. `run` may
 therefore reach its allowance and exit with status 2 after delivering an answer;

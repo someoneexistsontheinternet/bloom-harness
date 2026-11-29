@@ -77,8 +77,12 @@ admits three windows by default. Searches share admission per page, with direct 
 preference, round-robin operations within a class and every fourth admission given
 to the oldest page. Same-owner capture claims precede admission, so queued sources
 can be joined and promoted without duplicate navigation. Completion streams sources
-as ready; final results retain rank and original source/image lineage. Cancellation
-drains child page tasks, releases slots and settles in-flight joins without replay.
+as ready; final results retain rank and original source/image lineage. Service
+coroutine cancellation drains child page tasks, releases slots and settles in-flight
+joins without replay. Tool-worker cancellation currently leaves an accepted service
+operation running; its queued captures may continue and the tool stays uncertain
+until those effects settle. Propagating explicit cancellation across that boundary
+remains unfinished.
 
 Only the continuous Astra identity may create persistent Sols. A Sol may fork its
 own exact context into temporary branches. Authorization derives from the
