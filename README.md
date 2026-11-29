@@ -217,6 +217,16 @@ outstanding question, and promptly forwards material corrections or missing fact
 without waiting for the remaining batch or a repeated question. Routine progress
 still does not request a monitoring turn.
 
+Incremental delivery passes 145 offline tests. A real-loop fixture delivered the
+second and third useful sources together while a fourth reader remained blocked;
+unread captures bought no owner turns, and duplicate evidence produced no extra
+update. Three live Terra6.1/medium response probes replayed retained FRMI evidence
+without new web/Luna research: the previously missed full result produced a cited
+material note in 5.4s, its incremental equivalent in 4.8s, and already-forwarded
+evidence produced an empty response in 1.9s. All three requests settled; no proposed
+tools executed. These scoped probes do not establish full-run latency or guarantee
+Terra will detect every material addition. A new FRMI e2e has not run on this change.
+
 Message recipients use exact recorded identities first, then unambiguous
 case-insensitive aliases (for example `Astra` resolves to `astra`). The final-field
 body is unchanged; only the routing metadata is canonicalized. Ambiguous aliases
