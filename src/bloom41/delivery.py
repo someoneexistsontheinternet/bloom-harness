@@ -271,17 +271,23 @@ class Delivery:
             if not row or row["kind"] != "attachment.prepared" or row["subject"] != actor.scope:
                 raise PermissionError("Attachment is outside the sender's prepared evidence")
         if not text.strip():
-            self.store.event(
-                "message.draft",
-                actor.scope,
-                {"job": job["id"], "recipient": recipient, "attachments": attachments},
-                key="draft:" + job["id"],
-            )
+            if attachments:
+                self.store.event(
+                    "message.draft",
+                    actor.scope,
+                    {"job": job["id"], "recipient": recipient, "attachments": attachments},
+                    key="draft:" + job["id"],
+                )
             return {
                 "status": "needs_final_message",
                 "recipient": recipient,
-                "draft": job["id"],
-                "instruction": "Context is prepared. Put the addressed message in your next final response; it will be sent without another send call.",
+                **({"draft": job["id"]} if attachments else {}),
+                "instruction": (
+                    "Selected content is prepared. "
+                    if attachments
+                    else "No message was sent and no additional content was prepared. "
+                )
+                + "Put the addressed message directly in your final response, without another send_message call. Plain text and source citations need no preparation call. If there is nothing useful to say, an empty response parks.",
             }
         drafts = [
             r
@@ -307,6 +313,16 @@ class Delivery:
                         items.append(self.store.by_key(ident)["data"])
             except (FileNotFoundError, PermissionError) as exc:
                 missing.append({"source_id": source_id, "error": str(exc)})
+        metadata = dict(turn.get("message_metadata", {}))
+        if turn.get("message_kind") == "context" and metadata.get("context_for") != recipient:
+            # An explicit addressed escalation goes to its named recipient;
+            # another actor's original inbox inputs must not follow it implicitly.
+            metadata.update(
+                requested_for=metadata.get("context_for"),
+                context_for=recipient,
+                original_ids=[],
+                supplemental=True,
+            )
         result = self.messages.deliver(
             actor.scope,
             recipient,
@@ -320,7 +336,7 @@ class Delivery:
                 "origin": turn.get("origin"),
                 "sender_job": job["id"],
                 **({"unavailable_sources": missing} if missing else {}),
-                **turn.get("message_metadata", {}),
+                **metadata,
             },
         )
         for draft in drafts:

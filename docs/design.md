@@ -19,8 +19,10 @@ a small Tool() client with actor-bound API authority, shared model calling and
 scoped filesystem/source access. The core does not contain a research or report
 acceptance state machine.
 
-Outgoing prose is the exact model final field. send_message(recipient,
-additional_content) can include file revisions, existing result handles and new
+Outgoing prose is the exact model final field. A plain addressed final response,
+including published-source citations, is delivered automatically without a tool
+call. send_message(recipient, additional_content) requires an additional-content
+argument in its model-facing schema and can include file revisions, existing result handles and new
 tool invocations. It resolves those selected dependencies under the sender's
 authority and atomically publishes one complete package. Recipient Terra may
 gather its own extra context; it does not assemble evidence on the sender's behalf.
@@ -31,6 +33,11 @@ the final-field body exists. File reads and plain attachments perform no inferen
 large additions remain readable references. A question alone never triggers a reader.
 A failed extraction retains the original and adds its limitation to the package.
 The exact final-field body remains the only outgoing message content.
+Empty preparations do not create draft state. Missing final text remains an
+explicit recovery outcome, never an invented message or silently lost send intent.
+A complete final body is accepted even if a legacy call omitted the extra-content
+argument. Explicit final targets apply to Terra too; redirected context notes
+retain the original requester but never import another recipient's inbox inputs.
 
 The scheduler launches independent tools concurrently, records one native result
 per call and parks without inference. Later results/messages can wake an agent.

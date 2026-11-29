@@ -24,6 +24,8 @@ latest user corrections over inherited v3/v4 assumptions.
 - Capture outgoing message content from the model's final field. send_message
   prepares sender-selected files, existing outputs and new tool results before
   atomic delivery. Delivery is independent of assignment completion.
+  Plain addressed finals and published-source citations need no send_message call;
+  reserve that tool for actual additional content. Missing bodies remain recoverable.
 - Wait locally. Wake only for material input/results or explicitly continuing
   independent work. Do not buy model calls to poll jobs or announce receipts.
 - A completed empty response parks cleanly; never manufacture wake-ups with shell

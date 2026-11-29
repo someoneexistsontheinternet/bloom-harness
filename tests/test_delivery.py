@@ -165,7 +165,9 @@ async def test_prepared_context_survives_tool_only_response_and_missing_extracti
         assert store.json(result["result"])["status"] == "needs_final_message"
         assert not Messages(store).pending("user")
         turn(store, actor, "t2", "---\ntarget: user\n---\nThe source was unavailable.")
-        second = jobs.submit(actor, "send_message", {"recipient": "user"}, turn="t2")
+        second = jobs.submit(
+            actor, "send_message", {"recipient": "user", "additional_content": {}}, turn="t2"
+        )
         result = await done(jobs, second["id"])
         assert result["status"] == "completed", result
         (package,) = Messages(store).pending("user")
@@ -224,7 +226,9 @@ async def test_large_sender_evidence_never_uses_an_empty_question_or_blocks_deli
         (root / "work/source.txt").write_text("Later unselected source revision")
         text = "---\ntarget: user\n---\nMy exact final message."
         turn(store, actor, "final", text)
-        send = jobs.submit(actor, "send_message", {"recipient": "user"}, turn="final")
+        send = jobs.submit(
+            actor, "send_message", {"recipient": "user", "additional_content": {}}, turn="final"
+        )
         assert (await done(jobs, send["id"]))["status"] == "completed"
         (package,) = Messages(store).pending("user")
         assert store.read(package["body"]).decode() == text

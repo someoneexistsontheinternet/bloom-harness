@@ -5,9 +5,9 @@ NOTIFY_ON_SUCCESS = False
 INTERACTIVE = True
 
 
-async def run(tool, recipient: str, additional_content: dict | None = None):
-    """Send your exact final-field message. additional_content supports files (paths), references (paths to retain without reading), results (existing job IDs), tools ({name,args}), and question (the evidence purpose). Plain files/results are copied without model calls. To read evidence, explicitly include extract in tools with its actual question. Published source IDs cited in final text are forwarded automatically. Preparation without final text is retained for your next addressed final response. Delivery does not wait for a reply."""
-    content = additional_content or {}
+async def run(tool, recipient: str, additional_content: dict):
+    """Prepare EXTRA CONTENT for your exact final-field message: files (paths), references (paths to retain without reading), results (job IDs), or tools ({name,args}). Do NOT call merely to name a recipient, send plain text/source citations, acknowledge progress or obtain a receipt. Instead put --- / target: recipient / --- and the body directly in your FINAL response; it is sent automatically, including cited source IDs. Use this tool only for actual additional content. Plain files/results require no model calls; reading requires an explicit extract tool with its actual question. Prepared attachments survive until your addressed final response; no second send call is needed. The final field is always the message body."""
+    content = additional_content
     if set(content) - {"files", "references", "results", "tools", "question"}:
         raise ValueError(
             "Additional content supports files, references, results, tools and question"

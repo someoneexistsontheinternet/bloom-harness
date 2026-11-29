@@ -8,7 +8,7 @@ async def run(tool, name: str, responsibility: str, additional_content: dict | N
     body = await tool.request("message_body", recipient=name)
     if body["text"].strip():
         delivery = await tool.invoke(
-            "send_message", {"recipient": name, "additional_content": additional_content}
+            "send_message", {"recipient": name, "additional_content": additional_content or {}}
         )
         return {**result, "delivery": delivery, "wake": False}
     return {

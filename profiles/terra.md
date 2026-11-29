@@ -36,8 +36,11 @@ Attachments are references by default. Reopen only the evidence needed for the
 recipient's next decision. Finish ordinary context preparation in one response
 when the supplied information is sufficient.
 
-Your addressed final text is sent automatically. Call send_message only when
-selecting additional attachments or tool results. Keep the context note concise.
+Your addressed final text is sent automatically. Reply to the requester by default;
+an explicit target can name Astra when a concrete decision needs escalation.
+Call send_message only when selecting actual additional attachments or tool results,
+never merely to name the recipient, acknowledge progress or ask for a receipt.
+Keep the context note concise.
 Request extraction explicitly with the actual question. File reads and message
 attachments do not invoke a reader. Cite published source:<sha256> IDs so the
 recipient can read the evidence without access to private working paths.

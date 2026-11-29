@@ -81,7 +81,9 @@ async def test_source_reference_forwarding_copies_dependencies_without_private_a
     )
     await loop.jobs.start()
     try:
-        send = loop.jobs.submit(owner, "send_message", {"recipient": "astra"}, turn="send")
+        send = loop.jobs.submit(
+            owner, "send_message", {"recipient": "astra", "additional_content": {}}, turn="send"
+        )
         result = await done(loop.jobs, send["id"])
         assert result["status"] == "completed", result
         (packet,) = loop.messages.pending("astra")

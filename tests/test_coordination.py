@@ -3,7 +3,7 @@
 import json
 import sys
 
-from bloom41.agents import Actor
+from bloom41.agents import Actor, resource_directory
 from bloom41.loop import Loop
 from test_delivery import done
 from test_loop import call, final
@@ -194,6 +194,97 @@ async def test_ordinary_failure_returns_to_owner_but_uncertainty_wakes_monitor(t
         )
         assert len(loop.messages.pending(actor)) == 2
         assert not loop.store.events("model.started")
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_plain_final_delivers_once_without_preparation_or_sender_acknowledgement(tmp_path):
+    body = "---\ntarget: Astra\n---\nThe checked result is ready."
+    provider = Scripted({"status": "completed", "output": [final(body)]})
+    loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
+    actor = worker(loop)
+    loop.models.grant(1)
+    loop.messages.deliver("astra", actor.scope, "Report the checked result", message_id="report")
+    await loop.jobs.start()
+    try:
+        await loop.advance(actor, loop.ready(actor))
+        (job,) = loop.jobs.states()
+        assert job["name"] == "send_message" and not job["wake"]
+        assert (await done(loop.jobs, job["id"]))["status"] == "completed"
+        await loop.notify_jobs()
+        assert not loop.ready(actor) and not loop.store.events("message.draft")
+        (packet,) = loop.messages.pending("astra")
+        assert loop.store.read(packet["body"]).decode() == body
+        loop.dispatch(actor, loop.turns(actor)[0])
+        assert len(loop.messages.pending("astra")) == 1
+        assert len(provider.requests) == 1
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_frozen_empty_send_recovers_without_fabricating_a_body_or_empty_draft(tmp_path):
+    provider = Scripted(
+        {"status": "completed", "output": [call("send_message", {"recipient": "astra"}, "legacy")]}
+    )
+    loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
+    actor = worker(loop)
+    path = loop.agents.path(actor) / "tools/send_message.py"
+    current = (resource_directory("bundled") / "send_message.py").read_bytes()
+    path.write_text('''HANDLES_MESSAGE = True
+NOTIFY_ON_SUCCESS = False
+INTERACTIVE = True
+async def run(tool, recipient: str, additional_content: dict | None = None):
+    """Legacy recipient-only call fixture."""
+    return await tool.request("publish_message", recipient=recipient, attachments=[])
+''')
+    loop.models.grant(2)
+    loop.messages.deliver("astra", actor.scope, "Return useful findings", message_id="assignment")
+    await loop.advance(actor, loop.ready(actor))
+    (job,) = loop.jobs.states()
+    path.write_bytes(current)
+    await loop.jobs.start()
+    try:
+        state = await done(loop.jobs, job["id"])
+        assert state["status"] == "completed"
+        result = loop.store.json(state["result"])
+        assert result["status"] == "needs_final_message" and "draft" not in result
+        assert not loop.store.events("message.draft") and not loop.messages.pending("astra")
+        await loop.notify_jobs()
+        body = "---\ntarget: astra\n---\nThe checked finding."
+        provider.result = {"status": "completed", "output": [final(body)]}
+        await loop.advance(actor, loop.ready(actor))
+        send = next(j for j in loop.jobs.states() if j["id"] != job["id"])
+        assert (await done(loop.jobs, send["id"]))["status"] == "completed"
+        await loop.notify_jobs()
+        assert not loop.ready(actor) and len(provider.requests) == 2
+        assert loop.store.read(loop.messages.pending("astra")[0]["body"]).decode() == body
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_terra_final_escalation_honors_target_without_forwarding_another_inbox(tmp_path):
+    body = "---\ntarget: astra\ndisposition: deliver\n---\nA concrete decision is needed."
+    provider = Scripted({"status": "completed", "output": [final(body)]})
+    loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
+    actor = worker(loop)
+    loop.models.grant(1)
+    loop.messages.deliver("user", actor.scope, "Private assignment", message_id="original")
+    loop.request_contexts()
+    await loop.jobs.start()
+    try:
+        await loop.advance(Actor("terra-worker"), loop.ready(Actor("terra-worker")))
+        (send,) = loop.jobs.states()
+        assert (await done(loop.jobs, send["id"]))["status"] == "completed"
+        (packet,) = loop.ready(Actor("astra"))
+        assert loop.store.read(packet["body"]).decode() == body
+        assert packet["metadata"]["context_for"] == "astra"
+        assert packet["metadata"]["requested_for"] == actor.scope
+        assert packet["metadata"]["original_ids"] == []
+        assert [p["id"] for p in loop.ready(actor)] == ["original"]
+        assert len(provider.requests) == 1
     finally:
         await loop.jobs.close()
         loop.store.close()

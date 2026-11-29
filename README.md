@@ -35,9 +35,18 @@ request's exact native history. That prefix stays frozen across asynchronous
 tools. Full packets and responses remain in the audit history. Attachments are
 references in Terra's input; their original owner-facing package is preserved.
 
-`send_message` takes the exact final-field text, freezes selected file revisions,
+Plain addressed final text is sent automatically, including cited published
+source IDs; it needs no `send_message` call or receipt acknowledgement.
+The model-facing `send_message` signature requires `additional_content` for
+selected files, references, results or tool preparation. It takes the exact final-field text, freezes selected file revisions,
 waits on named existing jobs or new contextual tools, and publishes one complete
-package. Delivery does not end the agent's assignment. Only continuous Astra can
+package. Prepared attachments survive until the next addressed final response;
+no second send call is needed. A missing final body still produces an explicit
+recovery result, and empty preparations no longer create draft records. Frozen
+old tool versions remain executable; complete final messages are never rejected
+merely for omitting an unnecessary preparation payload. Terra's explicit final
+target also overrides the default requester, without forwarding that requester's
+original inbox inputs. Delivery does not end the agent's assignment. Only continuous Astra can
 create persistent Sols. Self-forks pin the exact parent request and retain the
 owner's identity, with separate history and writable files.
 

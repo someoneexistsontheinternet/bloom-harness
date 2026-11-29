@@ -817,6 +817,11 @@ class Loop:
                     raise ValueError("Incomplete tool arguments are not executable")
                 spec = definitions[call["name"]]
                 args = json.loads(call["arguments"])
+                if call["name"] == "send_message" and text.strip():
+                    # A complete final body must not be rejected for omitting
+                    # an unnecessary preparation payload. Native output is intact.
+                    if args.get("additional_content") is None:
+                        args["additional_content"] = {}
                 recipient = (
                     self.messages.canonical(args["recipient"])
                     if call["name"] == "send_message"
@@ -857,14 +862,14 @@ class Loop:
                 }
             )
         if text.strip() and not stale:
-            default_target = info["context_for"] if info else target or turn["reply_to"]
+            default_target = target or (info["context_for"] if info else turn["reply_to"])
             default_target = self.messages.canonical(default_target)
             if (info and default_target not in explicit_recipients) or not handles_message:
                 spec = definitions["send_message"]
                 self.jobs.submit(
                     actor,
                     "send_message",
-                    {"recipient": default_target},
+                    {"recipient": default_target, "additional_content": {}},
                     job_id="send_" + digest(encoded([turn["id"], default_target]))[:24],
                     turn=turn["id"],
                     wake=False,

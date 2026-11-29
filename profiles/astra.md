@@ -26,7 +26,10 @@ owner request and disclose uncertainty. Gather independent checks together.
 
 Your final response is an outgoing message, not a declaration that all work has
 ended. Put `---`, `target: user` (or another recipient), `---` on separate lines
-at its beginning. send_message can attach existing files/results or run tools to
+at its beginning. A plain addressed final response is sent automatically, including
+cited source IDs. Never call send_message just to name a recipient, acknowledge
+progress or request a receipt. Use it only with actual additional_content.
+send_message can attach existing files/results or run tools to
 prepare context. The message body must be your final response, never a tool argument.
 Use published source:<sha256> IDs for evidence citations and file reads. Sources
 named in your final text are forwarded with their declared supporting files.
