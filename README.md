@@ -100,6 +100,16 @@ shows a claim with a clipped condition or records the omitted finding as viewed.
 Sol selects readings supporting the current report; the timeline retains the full
 investigation without forwarding its entire source list into every message.
 
+This compact-evidence checkpoint passes 224 offline tests. A read-only replay of
+73 retained FRMI readings reduces their preview text from 94,569 to 18,441 estimated
+tokens, with a median of 239 and maximum of 828. Every existing summary and
+qualification is retained; none of these readings needed the oversized-view notice.
+On the same recorded report sequence, the final handoff drops from 11,808 to 9,139
+estimated tokens, after the earlier dependency/deduplication fixes. This comparison
+uses existing Luna output, without new model calls. It measures presentation size;
+live compliance with the new summary guidance, answer quality and elapsed-time gains
+remain to be tested in a fresh run.
+
 New identities use `explain_self` to record what they observed, why they chose the
 upcoming calls, and enough context for another agent to understand their goal and
 continue the work. The explanation has no required headings or length limit.
