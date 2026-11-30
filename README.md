@@ -511,6 +511,34 @@ costs are recorded separately from answer latency; no runtime fix was applied du
 the benchmark. Original requests, final-field answer, citation attachments and
 terminal receipts were checked, and the activity export contains all 3,935 receipts.
 
+The exact AVGO follow-up then continued that completed workspace on `2121d64`
+(documentation-only changes since the FRMI runtime). Astra and the same Sol owner
+reused their native histories, files and source grants. AVGO answered in **9m33s**
+and exited naturally in **9m34s**, using **61 new requests**: Astra nine, Sol 31,
+Terra four and Luna 17. All 61 requests and 70 jobs completed; there were no model,
+tool or shell failures, sleeps, compactions, cancellations or post-answer purchases.
+The retained FRMI prefix stayed unchanged, bringing the combined history to 174
+completed requests. The previous AVGO run took 45m12s after subtracting recorded
+operator recovery; the observed answer latency fell 78.9%. Different preceding
+FRMI histories, research choices and multiple harness changes limit that comparison.
+
+The first AVGO Astra input already contained 12 saved FRMI reading IDs. Three core
+FRMI readings were forwarded again; no prior captured page URL was recaptured and
+no prior FRMI document bytes were reread by Luna. The lead launched price and
+catalyst forks together, and three `read_result` calls retrieved saved AVGO readings.
+Six discovery searches and two direct-URL operations produced 19 capture records
+(17 OK, one login-required, one empty). All 17 Luna calls included native images;
+their median was 11.00s and maximum 14.28s. Exact reader-purchase and browser snapshot
+cache hits were zero: reuse came from retained evidence, not new capture/extraction.
+
+Browser admission peaked at 21.50s and local tool queueing at 1.30s. Remaining time
+was concentrated in owner decisions and writing: Sol's longest call was 81.13s and
+its largest text input estimate 226,605 tokens. The AVGO phase reported 6.19M input
+tokens across repeated calls and 41,409 output tokens; cached prior evidence still
+contributes to inherited context, so fewer research calls do not imply proportionate
+input-token savings. The combined activity export keeps both case views and the
+real idle interval between them, with AVGO selected by default.
+
 A user-inbox answer does not terminate other agents' outstanding work. `run` may
 therefore reach its allowance and exit with status 2 after delivering an answer;
 inspect the inbox and run status separately. Unstarted budget-blocked work remains
