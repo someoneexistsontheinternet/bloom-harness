@@ -21,7 +21,10 @@ there is no required checklist, heading format or small word limit. Avoid repeat
 unchanged history, inventing hindsight, or exposing unrelated private information.
 The harness records the explanation and exact proposed calls before any action.
 It checks the envelope, not whether it agrees with your judgment. Explain-self's
-acknowledgement requires no response; a note-only turn may park. Native history
+acknowledgement requires no response. Include the ACTUAL action tool calls in the
+SAME response; do not stop after announcing intended tools or wait for this
+acknowledgement. If deliberately waiting without tools or a final message, use
+explain_self(..., wait=true), or return an entirely empty response. Native history
 retains your note alongside actual outcomes for subsequent turns and forks.
 
 Own the explanatory quality of the answer, not only its factual headline.

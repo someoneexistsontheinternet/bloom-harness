@@ -8,7 +8,7 @@ from bloom41.evidence import SearchResult
 from bloom41.loop import Loop
 from bloom41.models import final_text
 from bloom41.store import digest, encoded
-from bloom41 import reports
+from bloom41 import reports, turn_notes
 from test_delivery import done
 from test_loop import call, final
 from test_models_context import Scripted
@@ -41,8 +41,12 @@ def dispatch(loop, actor, ident, output, *, origin="question", required=True, in
 
 def note(
     explanation="I will read this specific file to check the original qualification before reporting.",
+    *,
+    wait=False,
 ):
-    return call("explain_self", {"explanation": explanation}, "why")
+    return call(
+        "explain_self", {"explanation": explanation, **({"wait": True} if wait else {})}, "why"
+    )
 
 
 @pytest.mark.parametrize(
@@ -105,6 +109,59 @@ def test_note_must_precede_actions_and_declares_exact_arguments(tmp_path):
     loop.store.close()
 
 
+def test_note_announcing_work_without_actions_is_repaired_and_visible_in_trail(tmp_path):
+    loop = Loop(tmp_path, Scripted())
+    owner = actor(loop)
+    turn = dispatch(loop, owner, "intent-only", [note("I will inspect the source next.")])
+    assert "Include the actual tool calls" in turn["protocol_error"]
+    assert not loop.jobs.states()
+    assert len(loop.messages.pending(owner)) == 1
+    report = dispatch(
+        loop,
+        owner,
+        "report",
+        [final("---\ntarget: astra\nkind: report\n---\nNo source was inspected.")],
+    )
+    trace = reports.build(loop.store, owner, report, "astra", "send")
+    assert trace["counts"]["protocol_repairs"] == 1
+    repair = next(s for s in trace["steps"] if s["kind"] == "protocol_repair")
+    assert repair["actions_executed"] is False
+    loop.store.close()
+
+
+def test_frozen_note_tool_without_wait_retains_original_note_only_contract(tmp_path):
+    loop = Loop(tmp_path, Scripted())
+    owner = Actor("astra")
+    path = loop.agents.path(owner) / "tools/explain_self.py"
+    path.write_text(
+        'NOTIFY_ON_SUCCESS = False\nasync def run(tool, explanation: str):\n    return await tool.request("explain_self", explanation=explanation)\n'
+    )
+    turn = dispatch(loop, owner, "old-note", [note("An old contract permits this note alone.")])
+    assert "protocol_error" not in turn and turn["idle"]
+    assert [j["name"] for j in loop.jobs.states()] == ["explain_self"]
+    declaration = loop.store.by_key("turn-explained:old-note")["data"]
+    recovered = {**turn, "id": "old-recorded-note"}
+    old_data = {k: v for k, v in declaration.items() if k != "wait"}
+    old_data["turn"] = recovered["id"]
+    loop.store.event(
+        "turn.explained", owner.scope, old_data, key="turn-explained:old-recorded-note"
+    )
+    saved = loop.store.by_key("turn-explained:old-recorded-note")
+    assert (
+        turn_notes.prepare(
+            loop.store,
+            owner,
+            recovered,
+            [note("An old contract permits this note alone.")],
+            loop.agents.path(owner),
+            lambda text: text,
+        )
+        is None
+    )
+    assert loop.store.by_key("turn-explained:old-recorded-note") == saved
+    loop.store.close()
+
+
 async def test_note_only_parks_and_acknowledges_without_model_or_owner_wake(tmp_path):
     loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
     actor = Actor("astra")
@@ -112,7 +169,7 @@ async def test_note_only_parks_and_acknowledges_without_model_or_owner_wake(tmp_
         loop,
         actor,
         "wait",
-        [note("All useful work is pending; no further tool action is justified now.")],
+        [note("All useful work is pending; no further tool action is justified now.", wait=True)],
     )
     assert turn["idle"]
     job = loop.jobs.states()[0]
@@ -244,7 +301,17 @@ def test_trace_freezes_pending_status_and_excludes_other_tasks_and_private_edits
 async def test_parent_report_links_child_trace_with_its_existing_grants(tmp_path):
     loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
     owner = actor(loop)
-    dispatch(loop, owner, "parent", [note("Delegate the independent evidence question.")])
+    dispatch(
+        loop,
+        owner,
+        "parent",
+        [
+            note(
+                "The independent evidence question is being delegated by the test fixture.",
+                wait=True,
+            )
+        ],
+    )
     child = loop.agents.fork(
         owner,
         "branch-child",
@@ -295,14 +362,20 @@ async def test_parent_report_links_child_trace_with_its_existing_grants(tmp_path
     loop.store.close()
 
 
-async def test_actual_turn_repairs_envelope_once_without_replaying_actions(tmp_path):
+@pytest.mark.parametrize("intent_only", [False, True])
+async def test_actual_turn_repairs_envelope_once_without_replaying_actions(tmp_path, intent_only):
     class RawProvider(Scripted):
         async def generate(self, request):
             self.requests.append(request)
             return self.result, []
 
     action = call("edit_file", {"path": "work/once.txt", "text": "one execution"}, "write")
-    provider = RawProvider({"status": "completed", "output": [action]})
+    provider = RawProvider(
+        {
+            "status": "completed",
+            "output": [note("I will write the file next.")] if intent_only else [action],
+        }
+    )
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     loop.models.grant(3)
     owner = Actor("astra")
@@ -368,7 +441,7 @@ async def test_reader_receives_broader_objective_and_preserves_it_with_reading(t
         loop,
         owner,
         "read",
-        [note("Read the condition for the broader financing question.")],
+        [note("The fixture will supply a scoped reader next.", wait=True)],
         inputs=["question"],
     )
     path = loop.agents.path(owner) / "work/source.txt"

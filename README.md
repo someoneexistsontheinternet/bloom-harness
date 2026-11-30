@@ -81,7 +81,10 @@ harness persists the declaration and exact proposed calls before submitting jobs
 Validation checks presence, ordering and a nonempty string, not the quality of a
 conclusion. An invalid batch executes no tools and receives one explicit repair
 input for the whole batch. Valid explanations buy no additional model turn, their
-acknowledgements do not wake the owner, and a note-only turn can park. Native
+acknowledgements do not wake the owner. Include the actual actions in that same
+response; a declaration of intended work alone receives a repair input. To
+deliberately park with an explanation, set `wait=true`; an entirely empty response
+also parks. Native
 outputs and `outbound/<turn>/explanation.txt` preserve the declaration. Existing
 frozen turns/identities retain their recorded contract; new profiles and tools are
 seeded into fresh identities rather than rewriting old benchmark histories.

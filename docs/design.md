@@ -40,14 +40,17 @@ argument. Explicit final targets apply to Terra too; redirected context notes
 retain the original requester but never import another recipient's inbox inputs.
 
 Tool-calling turns for new identities start with a native explain_self call. Its
-single explanation argument is open-ended public rationale for the selected tools
+explanation argument is open-ended public rationale for the selected tools
 and their specific arguments; it has no mandatory headings or small length limit.
 The loop structurally validates and durably binds that declaration to the exact
 proposed batch before preparing any jobs. Invalid envelopes receive one repair
 input for the unexecuted batch. No semantic reviewer approves the explanation.
 The standalone tool acknowledges its own recorded declaration through the scoped
-broker; acknowledgements never request another model turn. A note-only response
-can park, and native final-field content remains the sole outgoing prose.
+broker; acknowledgements never request another model turn. Actual action calls
+must accompany their explanation in the same response. A note alone requires
+explicit wait=true to park; otherwise it receives a repair input instead of
+silently stopping. Empty responses also park. Native final-field content remains
+the sole outgoing prose.
 Old saved turns and identities keep their frozen contract; no accepted purchase or
 historical output is rewritten to insert a fabricated rationale.
 

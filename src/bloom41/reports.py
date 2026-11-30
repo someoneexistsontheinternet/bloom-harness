@@ -117,6 +117,18 @@ def build(store, actor, turn, recipient, current_job):
                     "kind": "decision",
                     "turn": d["turn"],
                     "explanation": store.read(d["explanation"]).decode(),
+                    "waiting": d.get("wait", False),
+                }
+            )
+        elif e["kind"] == "turn.explanation_rejected" and d["turn"] in selected:
+            steps.append(
+                {
+                    "seq": e["seq"],
+                    "at": e["at"],
+                    "kind": "protocol_repair",
+                    "turn": d["turn"],
+                    "error": d["error"],
+                    "actions_executed": False,
                 }
             )
         elif e["kind"] == "attachment.value" and d.get("job") in jobs:
@@ -204,6 +216,7 @@ def build(store, actor, turn, recipient, current_job):
             "readings": len(findings),
             "forks": len(children),
             "private_readings_excluded": len(excluded),
+            "protocol_repairs": sum(s["kind"] == "protocol_repair" for s in steps),
             "failures": sum(s.get("status") == "failed" or bool(s.get("exit_code")) for s in steps),
             "cancelled": sum(s.get("status") == "cancelled" for s in steps),
             "uncertain": sum(s.get("status") == "uncertain" for s in steps),
