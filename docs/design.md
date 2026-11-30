@@ -39,23 +39,29 @@ A complete final body is accepted even if a legacy call omitted the extra-conten
 argument. Explicit final targets apply to Terra too; redirected context notes
 retain the original requester but never import another recipient's inbox inputs.
 
-Tool-calling turns for new identities start with a native explain_self call. Its
-explanation argument is an open-ended note about what the agent noticed and what
-led to its next actions; it has no mandatory headings or small length limit.
-tools_calling is a list of intended tool names, kept alongside the actual calls.
-It encourages same-response calls without duplicating their arguments or dispatching
-from the list. Differences from the actual batch are recorded, not gated.
-The loop structurally validates and durably binds that declaration to the exact
-proposed batch before preparing any jobs. Invalid envelopes receive one repair
-input for the unexecuted batch. No semantic reviewer approves the explanation.
-The standalone tool acknowledges its own recorded declaration through the scoped
-broker; acknowledgements never request another model turn. Actual action calls
-must accompany their explanation in the same response. A note alone requires
-explicit wait=true to park; otherwise it receives a repair input instead of
-silently stopping. Empty responses also park. Native final-field content remains
-the sole outgoing prose.
-Old saved turns and identities keep their frozen contract; no accepted purchase or
-historical output is rewritten to insert a fabricated rationale.
+Tool work for new identities can be one native explain_self call containing the
+explanation and tools_calling entries of {name, arguments}. The explanation should
+capture observations and why the attempted calls serve the task, in enough detail
+for another agent to understand the turn and continue the work. It has no required
+headings or length limit.
+
+Preflight records the exact declared payload. Dispatch expands entries into normal,
+independent jobs, with deterministic identities, frozen tool definitions and a link
+to the native batch call. No job starts before the turn's dispatch is complete.
+Re-entering an interrupted dispatch reuses existing jobs and prepares missing ones;
+accepted effects are not replayed. The native history contains only the actual
+explain_self call and one corresponding function output listing its entry receipts.
+Results and incremental evidence use the normal per-job inbox path, so there is no
+aggregate completion barrier. Entries keep normal role, memory, fork and message
+capabilities. Memory edits must match the owning model's exact declared arguments.
+
+The standalone explanation tool acknowledges its recorded declaration through the
+scoped broker. Its acknowledgement does not buy a model turn; useful entry results
+do. A nonempty executable batch cannot also contain separate native calls, avoiding
+duplicate effects. Waiting uses an empty response or tools_calling=[] with wait=true.
+Final text and send_message attachment preparation keep their existing behavior.
+Old frozen schemas keep their recorded semantics, including the earlier name-only
+list. No original response or historical tool version is rewritten.
 
 A final-field header may explicitly mark kind: report. Reports remain ordinary
 messages, independent of assignment completion. Sender preparation automatically

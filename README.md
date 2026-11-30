@@ -72,27 +72,42 @@ never replaces the requested range with an LLM summary. Generic result delivery
 and large shell output likewise perform no inference. Large results retain their
 full bytes and source references; a tool-provided summary may accompany them.
 
-New identities require `explain_self(explanation=..., tools_calling=[...])` as the
-first native call of a tool-calling response, followed by its independent actions
-in the same response.
-The explanation is an open-ended note about what the agent noticed and what led to
-its next actions, so the recipient can follow the work without the full rollout.
-There is no fixed checklist or small word limit. The harness persists the declaration
-and exact proposed calls before submitting jobs.
-`tools_calling` lists intended tool names as a cue to emit the actual calls in
-that response. It is recorded alongside the operations that ran; its order,
-duplicates or differences from those calls are not another execution gate.
-The list itself never executes tools.
-Validation checks presence, ordering and a nonempty string, not the quality of a
-conclusion. An invalid batch executes no tools and receives one explicit repair
-input for the whole batch. Valid explanations buy no additional model turn, their
-acknowledgements do not wake the owner. Include the actual actions in that same
-response; a declaration of intended work alone receives a repair input. To
-deliberately park with an explanation, use `tools_calling=[]` and `wait=true`;
-an entirely empty response also parks. Native outputs and
-`outbound/<turn>/explanation.txt` preserve the declaration. Existing
-frozen turns/identities retain their recorded contract; new profiles and tools are
-seeded into fresh identities rather than rewriting old benchmark histories.
+New identities use `explain_self` to record what they observed, why they chose the
+upcoming calls, and enough context for another agent to understand their goal and
+continue the work. The explanation has no required headings or length limit.
+`tools_calling` contains executable tool names and argument objects:
+
+```python
+explain_self(
+    explanation="The two inputs describe different dates; inspect both originals before comparing their claims.",
+    tools_calling=[
+        {"name": "read_file", "arguments": {"path": "work/source.txt"}},
+        {"name": "read_file", "arguments": {"path": "work/notes.txt"}},
+    ],
+)
+```
+
+That single native call launches the entries through the ordinary job scheduler.
+Each uses the frozen tool definition and the actor's usual permissions, source
+grants, result delivery and cancellation. A finished read can reach the actor
+while another entry is still running. Calls that depend on a result belong in a
+later turn. Do not also emit the listed calls separately; mixed forms are rejected
+before effects to avoid duplicate execution. `functions.`-qualified names are
+accepted, but prose is never interpreted as an executable request.
+
+The harness persists the explanation and exact action payload before submitting
+jobs. The native response remains intact; the one native acknowledgement lists
+entry job handles. Derived actions have explicit batch links rather than fabricated
+native calls or outputs. Interrupted dispatch resumes idempotently from the recorded
+response and frozen sources. Memory approval recognizes the owner's exact declared
+edit, while identity and memory ownership rules remain the same.
+
+An empty response parks. An explanation with `tools_calling=[]` and `wait=true`
+leaves a waiting note without buying an acknowledgement turn. Final-field text
+remains the outgoing message; a listed send_message performs its usual attachment
+preparation before delivery. Empty-batch notes can still accompany separate native
+calls for compatibility. Old frozen explanation schemas, including informational
+name lists, retain their original semantics; they are not reinterpreted as effects.
 
 A substantive Sol/fork report uses `kind: report` alongside `target:` in its final
 YAML header. Delivery automatically attaches a frozen investigation timeline for

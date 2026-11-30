@@ -89,7 +89,17 @@ class Jobs:
         return Actor(job["agent"], job.get("branch"))
 
     def submit(
-        self, actor, name, arguments, *, job_id=None, turn=None, wake=True, parent=None, frozen=None
+        self,
+        actor,
+        name,
+        arguments,
+        *,
+        job_id=None,
+        turn=None,
+        wake=True,
+        parent=None,
+        frozen=None,
+        batch=None,
     ):
         identifier(name)
         identity = self.agents.get(actor)
@@ -106,14 +116,29 @@ class Jobs:
         existing = self.store.latest("job.state", job_id)
         if existing:
             old = existing["data"]
-            if (old["agent"], old.get("branch"), old["name"], old["arguments"]) != (
+            if (
+                old["agent"],
+                old.get("branch"),
+                old["name"],
+                old["arguments"],
+                old.get("batch"),
+            ) != (
                 actor.agent,
                 actor.branch,
                 name,
                 arguments,
+                batch,
             ):
                 raise ValueError("Job identity was reused for a different invocation")
             return old
+        if batch is not None:
+            envelope = self.get(batch)
+            if (
+                self.actor(envelope) != actor
+                or envelope["turn"] != turn
+                or envelope["name"] != "explain_self"
+            ):
+                raise PermissionError("Batch envelope belongs to another decision")
         path = self.agents.path(actor) / "tools" / (name + ".py")
         if path.is_symlink() or not path.resolve().is_relative_to(
             self.agents.path(actor).resolve()
@@ -137,6 +162,7 @@ class Jobs:
             "turn": turn,
             "wake": wake,
             "parent": parent,
+            **({"batch": batch} if batch is not None else {}),
         }
         self.store.event("job.state", job_id, data, key="job:" + job_id)
         directory = self.directory(job_id)

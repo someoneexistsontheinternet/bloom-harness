@@ -349,19 +349,18 @@ class Loop:
         if not turn or turn["scope"] != actor.scope or not completed:
             raise PermissionError("Memory changes need the owning model's completed decision")
         response = self.store.json(completed["data"]["response"])
+        native = [c for c in response.get("output", []) if c.get("type") == "function_call"]
         approvals = [
             c
-            for c in response.get("output", [])
-            if c.get("type") == "function_call"
-            and c.get("name") == "edit_file"
-            and c.get("status", "completed") == "completed"
+            for c in turn_notes.action_calls(self.store, turn, native)
+            if c.get("name") == "edit_file" and c.get("status", "completed") == "completed"
         ]
         if not any(
-            "job_" + digest(encoded([turn["id"], c["call_id"]]))[:24] == job["id"]
+            turn_notes.job_id(turn, c) == job["id"]
             and json.loads(c["arguments"]) == job["arguments"]
             for c in approvals
         ):
-            raise PermissionError("Memory approval is not the owner's exact native edit call")
+            raise PermissionError("Memory approval is not the owner's exact declared edit call")
         return self.context.publish_memory(actor, job, args)
 
     def package(self, ident):
@@ -854,8 +853,12 @@ class Loop:
                 self.store, actor, turn, calls, self.agents.path(actor), self.jobs.clean
             )
         )
+        native_calls = calls
         actions = [c for c in calls if c["name"] != "explain_self"]
-        outputs = []
+        if not stale and not protocol_error:
+            actions = turn_notes.action_calls(self.store, turn, native_calls)
+            calls = [c for c in native_calls if c["name"] == "explain_self"] + actions
+        values = {}
         handles_message = False
         explicit_recipients = set()
         for call in calls:
@@ -886,10 +889,13 @@ class Loop:
                     actor,
                     call["name"],
                     args,
-                    job_id="job_" + digest(encoded([turn["id"], call["call_id"]]))[:24],
+                    job_id=turn_notes.job_id(turn, call),
                     turn=turn["id"],
                     wake=spec["notify_on_success"],
                     frozen=spec,
+                    batch=turn_notes.job_id(turn, {"call_id": call["batch_call_id"]})
+                    if call.get("batch_call_id")
+                    else None,
                 )
                 value = {
                     "status": "accepted",
@@ -911,6 +917,18 @@ class Loop:
                         kind="tool_result",
                         metadata={"origin": turn["origin"]},
                     )
+            values[call["call_id"]] = value
+        outputs = []
+        for call in native_calls:
+            value = values[call["call_id"]]
+            children = [c for c in actions if c.get("batch_call_id") == call["call_id"]]
+            if children:
+                value = {
+                    **value,
+                    "tools_calling": [
+                        {"name": c["name"], **values[c["call_id"]]} for c in children
+                    ],
+                }
             outputs.append(
                 {
                     "type": "function_call_output",
@@ -1022,7 +1040,16 @@ class Loop:
                     for n, call in enumerate(actions)
                 ],
                 "accepted_results": [
-                    o for o in outputs if o["call_id"] in {c["call_id"] for c in actions}
+                    *[o for o in outputs if o["call_id"] in {c["call_id"] for c in actions}],
+                    *[
+                        {
+                            "batch_call_id": c["batch_call_id"],
+                            "call_id": c["call_id"],
+                            "result": values[c["call_id"]],
+                        }
+                        for c in actions
+                        if c.get("batch_call_id")
+                    ],
                 ],
             }
             description = (

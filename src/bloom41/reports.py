@@ -118,7 +118,23 @@ def build(store, actor, turn, recipient, current_job):
                     "turn": d["turn"],
                     "explanation": store.read(d["explanation"]).decode(),
                     "waiting": d.get("wait", False),
-                    **({"tools_calling": d["tools_calling"]} if "tools_calling" in d else {}),
+                    **(
+                        {
+                            "tools_calling": [
+                                {
+                                    "name": c["name"],
+                                    "arguments": arguments_view(
+                                        c["name"].removeprefix("functions."), c["arguments"]
+                                    ),
+                                }
+                                for c in d["tools_calling"]
+                            ]
+                            if d.get("executable")
+                            else d["tools_calling"]
+                        }
+                        if "tools_calling" in d
+                        else {}
+                    ),
                 }
             )
         elif e["kind"] == "turn.explanation_rejected" and d["turn"] in selected:
@@ -158,6 +174,7 @@ def build(store, actor, turn, recipient, current_job):
             "turn": job.get("turn"),
             "job": ident,
             "parent": job.get("parent"),
+            **({"batch": job["batch"]} if job.get("batch") else {}),
             "tool": job["name"],
             "arguments": arguments_view(job["name"], job["arguments"]),
             "status": job["status"],

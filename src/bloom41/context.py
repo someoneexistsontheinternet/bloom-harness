@@ -404,7 +404,7 @@ class Context:
         }
         if job["name"] != "edit_file" or job.get("parent") or arguments != approved_arguments:
             raise PermissionError(
-                "Memory approval must match the owner's exact native edit arguments"
+                "Memory approval must match the owner's exact declared edit arguments"
             )
         path = Path(arguments["path"])
         shared = path.parts[:2] == ("shared", "memory")

@@ -43,7 +43,14 @@ def scripted_response(request, response):
                     "explanation": "Scripted test rationale: these fixed calls exercise the asserted scenario: "
                     + ", ".join(c["name"] for c in calls),
                     **(
-                        {"tools_calling": list(dict.fromkeys(c["name"] for c in calls))}
+                        {
+                            "tools_calling": []
+                            if explanation_tool["parameters"]["properties"]["tools_calling"]
+                            .get("items", {})
+                            .get("type")
+                            == "object"
+                            else list(dict.fromkeys(c["name"] for c in calls))
+                        }
                         if "tools_calling" in explanation_tool["parameters"]["properties"]
                         else {}
                     ),

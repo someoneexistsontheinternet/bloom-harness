@@ -111,11 +111,11 @@ def test_note_must_precede_actions_and_declares_exact_arguments(tmp_path):
         "The qualification is on lines3–8; checking that range preserves the date and condition. "
         * 300
     )
-    dispatch(loop, Actor("astra"), "valid", [note(detailed, tools_calling=["read_file"]), action])
+    dispatch(loop, Actor("astra"), "valid", [note(detailed), action])
     row = loop.store.by_key("turn-explained:valid")
     assert loop.store.read(row["data"]["explanation"]).decode() == detailed
     assert loop.store.json(row["data"]["actions"]) == [action]
-    assert row["data"]["tools_calling"] == ["read_file"]
+    assert row["data"]["tools_calling"] == []
     assert row["seq"] < min(e["seq"] for e in loop.store.events("job.state"))
     assert any(
         json.loads(item["arguments"])["explanation"] == detailed
@@ -133,7 +133,7 @@ def test_note_announcing_work_without_actions_is_repaired_and_visible_in_trail(t
         loop,
         owner,
         "intent-only",
-        [note("I will inspect the source next.", tools_calling=["read_file"])],
+        [note("I will inspect the source next.")],
     )
     assert "Include the actual tool calls" in turn["protocol_error"]
     assert not loop.jobs.states()
@@ -194,6 +194,10 @@ async def test_intended_names_are_a_note_not_an_executable_batch(tmp_path, inten
     loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
     owner = Actor("astra")
     root = loop.agents.path(owner)
+    # This already-published schema remains informational when replayed.
+    (root / "tools/explain_self.py").write_text(
+        'INTERACTIVE = True\nNOTIFY_ON_SUCCESS = False\nasync def run(tool, explanation: str, tools_calling: list[str], wait: bool = False):\n    return await tool.request("explain_self", explanation=explanation, tools_calling=tools_calling, wait=wait)\n'
+    )
     (root / "work/first.txt").write_text("First exact source")
     (root / "work/second.txt").write_text("Second exact source")
     turn = dispatch(
