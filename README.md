@@ -136,6 +136,35 @@ FRMI/AVGO quality benchmark. The earlier informational name list produced no rea
 calls in three first-response samples; executable entries remove that separate
 call-generation step.
 
+A fresh FRMI e2e on `c975489` then completed naturally with the same question,
+models, 400-call ceiling and three Safari windows as the preceding run:
+
+| Measure | Previous FRMI | Executable explanations |
+|---|---:|---:|
+| CLI launch to answer | 7m48s | 10m00s |
+| Natural CLI exit | 9m40s | 14m40s |
+| Model requests | 113 | 177 |
+| Luna requests | 38 | 79 |
+| Capture records | 44 | 80 |
+| Reported input tokens | 4.81M | 10.58M |
+
+All 177 model requests completed, with no unsettled purchases or operator repairs.
+The run recorded 48 executable explanations, 88 batch-entry jobs and 18 report
+trails. Five requests omitted the required explanation and were repaired through
+normal input; three source-access errors arose when Terra named reading IDs but
+forwarded only screenshots, then recovered after Astra requested the readings.
+Both forks launched together. No shell sleeps occurred; Sol compacted twice.
+Luna's longest request was 23.0s, but the broader workload produced a 202.5s maximum
+browser-page queue. Astra's largest text-input estimate reached 423,035 tokens.
+
+The answer added financing scale, the customer-build structure, primary 10-Q
+conditions/capex, attributed Amazon identification, and a QQQ comparison. Selected
+quotes in cited readings matched captured originals and all final citations had
+recipient grants. Precise intraday attribution to the late-Friday FT timestamp
+remains a qualification in the specialist report. The 4m40s post-answer tail was
+mostly Sol's compaction/final synthesis and Astra's context saving. This is one
+observed run, not a controlled quality score or causal speed comparison.
+
 For substantial work, owner instructions call for `work/plan.md`: numbered tasks,
 dependencies, owners, status, expected evidence and stopping conditions. Launch
 all ready independent forks together, do useful lead work, and integrate their
