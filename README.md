@@ -106,6 +106,16 @@ conditions. Explicit readers receive the original task context alongside the foc
 question, and retain it in reading provenance. These changes make decisions and
 coverage inspectable; they do not by themselves establish better answer quality.
 
+This checkpoint passes 186 offline tests and macOS/Linux CI. A bounded live Sol
+report delivered five public explanations, twenty completed operations and its
+available readings into Astra's actual model input with verified source grants.
+A targeted filing check retained native images and the broader question in two
+medium-effort reader requests. These are controlled checks, not a fresh complete
+FRMI/AVGO quality comparison. First-response batching remains a known limitation:
+both Sol and Astra emitted explanation-only responses, and a concrete example did
+not eliminate that behavior. The guard executes no actions and requests repair;
+valid batches then ran, but malformed responses cost additional model turns.
+
 For substantial work, owner instructions call for `work/plan.md`: numbered tasks,
 dependencies, owners, status, expected evidence and stopping conditions. Launch
 all ready independent forks together, do useful lead work, and integrate their
