@@ -513,7 +513,11 @@ class Loop:
                     for p in pending
                 )
             )
-            attachments = [{**a, "expose": "reference"} for p in pending for a in p["attachments"]]
+            attachments = [
+                {**a, "expose": "grant" if a.get("expose") == "grant" else "reference"}
+                for p in pending
+                for a in p["attachments"]
+            ]
             self.messages.deliver(
                 "system",
                 "terra-" + actor.agent,

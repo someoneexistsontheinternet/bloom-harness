@@ -102,17 +102,28 @@ class Context:
                 "through": 0,
                 "window": 1_000_000,
                 "profile": identity["profile"],
+                "readings": self.request_view(seed["request"]).get("readings", [])
+                if branch
+                else [],
             },
             key="initial-context:" + actor.scope,
         )
 
-    def history(self, actor):
+    def request_view(self, request):
+        row = self.store.by_key("context-view:" + request["sha256"])
+        return row["data"] if row else {}
+
+    def history(self, actor, *, readings=None):
         snap = self.snapshot(actor)
         items = list(self.store.json(snap["data"]["prefix"]))
+        if readings is not None:
+            readings.update(snap["data"].get("readings", []))
         for row in self.store.events(
             "history.appended", actor.scope, after=snap["data"]["through"]
         ):
             items.extend(self.store.json(row["data"]["items"]))
+            if readings is not None:
+                readings.update(row["data"].get("readings", []))
         return items
 
     @staticmethod
@@ -124,9 +135,9 @@ class Context:
                 return info["request_id"]
         return next((p.get("metadata", {}).get("origin") or p["id"] for p in packages), None)
 
-    def working_history(self, actor, episode=None):
+    def working_history(self, actor, episode=None, *, readings=None):
         if self.agents.get(actor)["role"] != "terra":
-            return self.history(actor)
+            return self.history(actor, readings=readings)
         snap = self.snapshot(actor)
         prefix = self.store.json(snap["data"]["prefix"])
         items = prefix[:1]
@@ -188,6 +199,8 @@ class Context:
                         ) or turn["data"].get("origin")
                 if owner == episode:
                     items.extend(self.store.json(row["data"]["items"]))
+                    if readings is not None:
+                        readings.update(row["data"].get("readings", []))
         return items
 
     def note_data(self, turn, history):
@@ -222,10 +235,20 @@ class Context:
             ):
                 raise ValueError("History identity reused with different native items or context")
         else:
+            turn = (
+                self.store.latest("turn.state", key.removeprefix("turn-history:"))
+                if key.startswith("turn-history:")
+                else None
+            )
+            view = self.request_view(turn["data"]["request"]) if turn else {}
             row = self.store.event(
                 "history.appended",
                 actor.scope,
-                {"items": ref, **({"episode": episode} if episode else {})},
+                {
+                    "items": ref,
+                    **({"episode": episode} if episode else {}),
+                    **({"readings": view["new_readings"]} if view.get("new_readings") else {}),
+                },
                 key=key,
             )
         atomic(self.agents.path(actor) / "history" / f"{row['seq']:012d}.json", encoded(items))
@@ -268,8 +291,8 @@ class Context:
             selected[package["id"]] = package
         return list(selected.values())
 
-    def content(self, package, *, legacy_paths=False):
-        shown_results = set()
+    def content(self, package, *, legacy_paths=False, shown_readings=None):
+        shown_results = shown_readings if shown_readings is not None else set()
         parts = [
             {
                 "type": "input_text",
@@ -282,6 +305,8 @@ class Context:
             }
         ]
         for item in package["attachments"]:
+            if item.get("expose") == "grant":
+                continue
             media = item["media"]
             attachment = Path("inbox") / package["id"] / "attachments" / item["name"]
             if not legacy_paths:
@@ -314,6 +339,13 @@ class Context:
                         {"type": "input_text", "text": "Tool-provided summary:\n" + preview}
                     )
                     shown_results.add(reference_id)
+                elif reference_id in shown_results:
+                    parts.append(
+                        {
+                            "type": "input_text",
+                            "text": "This reading is already included in the working context. Use read_result to reopen it explicitly.",
+                        }
+                    )
                 parts.append(
                     {
                         "type": "input_text",
@@ -339,6 +371,8 @@ class Context:
                             shown_results.update(SearchResult.embedded_ids(value))
                             reading = SearchResult.maybe(raw)
                             if reading:
+                                if reading.result_id in shown_results:
+                                    continue
                                 shown_results.add("source:" + item["source"]["sha256"])
                             # A derived tool/result view may shorten reference metadata.
                             # A user-supplied JSON file remains exact evidence.
@@ -377,11 +411,10 @@ class Context:
     def request(self, actor, packages, *, extra=(), episode=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
-        items = (
-            self.working_history(actor, episode or self.episode(packages))
-            + [self.content(p) for p in packages]
-            + list(extra)
-        )
+        readings = set()
+        items = self.working_history(actor, episode or self.episode(packages), readings=readings)
+        previous_readings = readings.copy()
+        items += [self.content(p, shown_readings=readings) for p in packages] + list(extra)
         profile = snap["data"]["profile"]
         request = {
             "model": profile["model"],
@@ -394,6 +427,17 @@ class Context:
             "include": ["reasoning.encrypted_content"],
             "parallel_tool_calls": True,
         }
+        request_source = self.store.put(request)
+        self.store.event(
+            "context.view",
+            actor.scope,
+            {
+                "request": request_source,
+                "readings": sorted(readings),
+                "new_readings": sorted(readings - previous_readings),
+            },
+            key="context-view:" + request_source["sha256"],
+        )
         return request, definitions
 
     def publish_memory(self, actor, job, arguments):
@@ -539,7 +583,14 @@ class Context:
         protected = (
             [
                 self.content(
-                    {**p, "attachments": [{**a, "expose": "reference"} for a in p["attachments"]]}
+                    {
+                        **p,
+                        "attachments": [
+                            {**a, "expose": "reference", "preview": None}
+                            for a in p["attachments"]
+                            if a.get("expose") != "grant"
+                        ],
+                    }
                 )
                 for p in self.protected_instructions(actor, through)
             ]
@@ -578,6 +629,7 @@ class Context:
                 "approval": "model-completed:" + call_id,
                 "original": self.store.put(items),
                 "working_tokens": working_tokens,
+                "readings": [],
             },
             key="compaction:" + call_id,
         )

@@ -8,7 +8,7 @@ import re
 from .agents import Agents
 from .evidence import SearchResult
 from .messages import Messages
-from .references import CITATION
+from .references import MENTION
 from . import reports
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
@@ -328,10 +328,11 @@ class Delivery:
             dict.fromkeys([*attachments, *(i for r in drafts for i in r["data"]["attachments"])])
         )
         items = [self.store.by_key(i)["data"] for i in attachments]
-        # A typed published-source citation is a request to share that source,
-        # not a private filesystem path. Missing references never block prose.
+        # Short handles have the same meaning here as in tool arguments. Resolve
+        # only through sender grants; paths/URLs and arbitrary hashes are not IDs.
+        # Missing references never block prose.
         missing = []
-        for source_id in dict.fromkeys(CITATION.findall(text)):
+        for source_id in dict.fromkeys(MENTION.findall(text)):
             try:
                 selected = await self.attach_file(
                     actor, job, {"path": source_id, "reference": True}
@@ -356,6 +357,11 @@ class Delivery:
                     item = self.store.by_key(ident)["data"]
                     if ident == record["id"]:
                         item = {**item, "expose": "reference", "preview": trace["summary"]}
+                    else:
+                        # The trail grants access to its complete evidence tree.
+                        # Only the bounded trail view is automatic context; an
+                        # explicitly selected/cited reading above keeps its view.
+                        item = {**item, "expose": "grant"}
                     items.append(item)
             metadata["investigation_trace"] = record["source_id"]
         if turn.get("message_kind") == "context" and metadata.get("context_for") != recipient:

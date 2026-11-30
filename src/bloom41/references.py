@@ -7,6 +7,9 @@ from urllib.parse import quote, urlsplit
 FULL = re.compile(r"source:([a-f0-9]{64})\Z")
 SHORT = re.compile(r"(?:source:)?([sr][1-9][0-9]*)\Z")
 CITATION = re.compile(r"\bsource:(?:[a-f0-9]{64}|[sr][1-9][0-9]*)\b")
+MENTION = re.compile(
+    r"(?<![\w/.:#?=&%+-])(?:source:(?:[a-f0-9]{64}|[sr][1-9][0-9]*)|[sr][1-9][0-9]*)(?![\w/-]|\.[\w])"
+)
 FIELDS = {
     "source",
     "source_id",
@@ -57,7 +60,7 @@ def project(value, reference, field=None):
 
 def citation_view(store, text, attachments):
     """Readable derived export; the native final body remains authoritative."""
-    if not CITATION.search(text):
+    if not MENTION.search(text):
         return text, {}
     from .evidence import SearchResult
 
@@ -70,7 +73,7 @@ def citation_view(store, text, attachments):
             "title": item["name"],
             "url": "attachments/" + quote(item["name"]),
         }
-        entries[full] = entries["source:" + short] = entry
+        entries[full] = entries["source:" + short] = entries[short] = entry
     for item in attachments:
         if item["media"] != "application/json":
             continue
@@ -96,7 +99,9 @@ def citation_view(store, text, attachments):
         for ref in (reading.result_id, value["source_id"]):
             if ref in entries:
                 entries[ref].update(url=url, title=context.get("title") or url)
-    pattern = re.compile(r"\[([^\]\n]+)\]\((source:(?:[a-f0-9]{64}|[sr][1-9][0-9]*))\)")
+    pattern = re.compile(
+        r"\[([^\]\n]+)\]\((source:(?:[a-f0-9]{64}|[sr][1-9][0-9]*)|[sr][1-9][0-9]*)\)"
+    )
 
     def link(match):
         entry = entries.get(match[2])
@@ -105,6 +110,4 @@ def citation_view(store, text, attachments):
         url = entry["url"].replace("(", "%28").replace(")", "%29").replace(" ", "%20")
         return "[" + match[1] + "](" + url + ")"
 
-    return pattern.sub(link, text), {
-        k: v for k, v in entries.items() if k in CITATION.findall(text)
-    }
+    return pattern.sub(link, text), {k: v for k, v in entries.items() if k in MENTION.findall(text)}

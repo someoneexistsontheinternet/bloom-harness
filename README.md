@@ -63,7 +63,10 @@ New model-facing evidence metadata uses stable workspace-wide `s123` source and
 reindexing and handoffs; tools resolve them only through the actor's existing
 source grants. Full hashes remain internal and old `source:<sha256>` references
 still work. Original files, quotes, native histories and canonical SearchResult
-JSON are unchanged. Cite `[title](source:r456)` in final text. CLI/inbox display
+JSON are unchanged. Standalone `r456`/`s123` mentions, prefixed references and
+`[title](r456)` links all forward through the sender's existing grants; paths,
+URLs and arbitrary bare hashes are not treated as handles. Cite
+`[title](source:r456)` in final text. CLI/inbox display
 and derived `message.view.md`/`citations.json` resolve available reading URLs;
 `message.txt` and the recorded final body remain exact.
 
@@ -116,6 +119,13 @@ outcomes, available reader findings/limitations, and links to child report trail
 This can surface a material reading omitted from the report prose. Evidence in the
 trail receives normal recipient grants. A compact derived view accompanies the full
 JSON attachment; omitted entries are explicit and full explanations are not clipped.
+Transitive trail attachments grant access without inserting their own previews.
+Explicitly selected or cited readings retain their views. Repeated reading previews
+are suppressed only while the earlier view is in the actual working context, with
+exposure receipts carried through native turns and fork seeds. Compaction clears
+discarded previews, so a later transfer can show them again; explicit read_result
+requests still return the selected content. Legacy histories without exposure
+receipts conservatively show readings again. No source or original message is changed.
 The trail never commissions a summarizer, copies private model inputs/memory, or
 marks the identity finished. Ordinary coordination messages stay lightweight.
 A retry reuses the same timeline snapshot, even if other work finishes later.
@@ -158,6 +168,12 @@ Luna's longest request was 23.0s, but the broader workload produced a 202.5s max
 browser-page queue. Astra's largest text-input estimate reached 423,035 tokens.
 The final lead report forwarded 74 reading attachments, 73 already received by
 Astra; repeated reading previews remain an identifiable context-cost issue.
+
+The subsequent handoff fix separates trail access from automatic presentation and
+deduplicates selected readings against the current working view. Focused offline
+checks cover large report trees, original-byte access, repeated transfers,
+compaction, short-handle forwarding and cross-identity denial. The recorded FRMI
+times above precede that fix and are not its performance result.
 
 The answer added financing scale, the customer-build structure, primary 10-Q
 conditions/capex, attributed Amazon identification, and a QQQ comparison. Selected

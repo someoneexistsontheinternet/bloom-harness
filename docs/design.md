@@ -74,6 +74,11 @@ memory contents, and native model inputs are never copied into the trail. The
 initial view is bounded with explicit omission counts; the full frozen trail and
 supporting readings are accessible through normal source grants. It uses no model
 summarization. Retry reuses the accepted snapshot rather than observing later work.
+Granting access to the trail's transitive evidence does not insert every reading
+preview. Explicitly selected/cited readings are displayed once within the working
+context, tracked by derived exposure receipts; discarded compaction evidence can
+be shown again. Exact explicit read_result requests remain unaffected. Bare short
+handles and prefixed citations transfer with the same sender authorization.
 
 The scheduler launches independent tools concurrently, records one native result
 per call and parks without inference. Later results/messages can wake an agent.
