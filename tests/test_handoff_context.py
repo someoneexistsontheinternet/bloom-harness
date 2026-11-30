@@ -73,6 +73,20 @@ async def test_large_report_tree_grants_every_reading_but_only_renders_bounded_t
         selected = await send(loop, owner, "selected", body + " See " + readings[0][1] + ".")
         text = json.dumps(loop.context.content(selected))
         assert text.count("EXACT PASSAGE") == 1
+        # Citing an older trail must not expand its evidence tree either. An
+        # explicitly selected child still gets its view after a grant-only visit.
+        cited = await send(
+            loop,
+            owner,
+            "cited-trail",
+            "---\ntarget: astra\n---\nSee "
+            + package["metadata"]["investigation_trace"]
+            + " and "
+            + readings[0][1]
+            + ".",
+        )
+        text = json.dumps(loop.context.content(cited))
+        assert text.count("EXACT PASSAGE") == 1 and len(text) < 12_000
         assert not loop.store.events("model.started")
     finally:
         loop.store.close()
@@ -125,6 +139,37 @@ async def test_bare_prefixed_and_markdown_handles_forward_under_sender_grants(tm
         with pytest.raises(FileNotFoundError):
             loop.delivery.path(Actor("astra"), secret)
         assert not loop.store.events("model.started")
+    finally:
+        loop.store.close()
+
+
+async def test_partial_result_does_not_mark_the_whole_reading_as_visible(tmp_path):
+    loop, owner = setup(tmp_path)
+    try:
+        value, short = await reading(loop, owner)
+        partial = loop.store.put(
+            {
+                "result_id": value.result_id,
+                "question": "Check condition",
+                "section": "coverage",
+                "items": ["Captured"],
+                "total_items": 1,
+            }
+        )
+        loop.messages.deliver(
+            "tool:read_result",
+            "astra",
+            "Requested coverage",
+            message_id="partial",
+            attachments=[{"name": "coverage.json", "source": partial}],
+        )
+        dispatch(loop, Actor("astra"), "partial-turn", [final("")], inputs=["partial"])
+        package = await send(
+            loop, owner, "full-after-partial", "---\ntarget: astra\n---\nInspect " + short
+        )
+        request, _ = loop.context.request(Actor("astra"), [package])
+        assert "EXACT PASSAGE" in json.dumps(request["input"][-1])
+        assert not loop.models.provider.requests
     finally:
         loop.store.close()
 

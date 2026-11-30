@@ -33,13 +33,20 @@ latest user corrections over inherited v3/v4 assumptions.
   ordinary independent jobs. Persist the payload before effects; preserve frozen
   tool definitions, role checks, per-job results/cancellation and native history.
   Never infer executable calls from prose or turn the note into semantic approval.
+  Executable batch requests advertise only explain_self; discovered action schemas
+  stay in its scoped catalog. Preserve old frozen calling interfaces.
 - Reports explicitly marked kind: report include a deterministic assignment-scoped
   timeline, reader findings/limitations and child trails. Keep the exact final body,
   existing access grants, private memory boundaries and independent identity lifetime.
+  Transitive evidence grants do not imply inline previews. Deduplicate views only
+  against evidence actually present in the current working context.
 - Short s/r references are durable workspace-local names over full internal hashes.
   Never rewrite original evidence or native history merely to shorten display IDs.
 - Wait locally. Wake only for material input/results or explicitly continuing
   independent work. Do not buy model calls to poll jobs or announce receipts.
+  Deliver ready reports before optional cleanup. Explicit kind: answer on a
+  delivered Astra answer selects a small continuation view; fresh user directions
+  restore normal context. Late corrections and pending work remain deliverable.
 - A completed empty response parks cleanly; never manufacture wake-ups with shell
   sleeps. Each identity has one active turn, with no global actor cap. Remote
   model/browser waits release the local tool launch budget, including nested calls.

@@ -158,7 +158,10 @@ class Delivery:
     async def attach_file(self, actor, job, args, _trail=None):
         path = self.path(actor, args["path"])
         reference = args.get("reference", False)
-        key = "file-attachment:" + digest(encoded([job["id"], str(path), reference]))
+        dependency = _trail is not None
+        key = "file-attachment:" + digest(
+            encoded([job["id"], str(path), reference, *(["dependency"] if dependency else [])])
+        )
         old = self.store.by_key(key)
         if old:
             return old["data"]
@@ -187,7 +190,7 @@ class Delivery:
             job,
             path.name,
             source,
-            expose="reference" if large or reference else "inline",
+            expose="grant" if dependency else "reference" if large or reference else "inline",
             provenance={"path": str(path), "sha256": source["sha256"]},
             links=published.get("links", []),
             preview=reading.preview() if reading else None,

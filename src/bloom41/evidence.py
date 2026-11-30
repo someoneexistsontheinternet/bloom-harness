@@ -176,21 +176,21 @@ class SearchResult:
         return header + encoded(render(view)).decode()
 
     @staticmethod
-    def embedded_ids(value):
+    def embedded_ids(value, *, complete=False):
         """Avoid rendering a linked preview twice when the inline result already supplies it."""
         found = set()
         if isinstance(value, dict):
             if (
                 isinstance(value.get("result_id"), str)
                 and "question" in value
-                and ("passages" in value or "items" in value)
+                and ("passages" in value or (not complete and "items" in value))
             ):
                 found.add(value["result_id"])
             for part in value.values():
-                found.update(SearchResult.embedded_ids(part))
+                found.update(SearchResult.embedded_ids(part, complete=complete))
         elif isinstance(value, list):
             for part in value:
-                found.update(SearchResult.embedded_ids(part))
+                found.update(SearchResult.embedded_ids(part, complete=complete))
         return found
 
 

@@ -172,8 +172,7 @@ class Context:
                     "native turns. Assess new inputs for material corrections or remaining work; "
                     "send corrections promptly. Routine bookkeeping is optional and must not delay "
                     "delivery. An empty response parks. Full originals remain in inbox/ and history/, "
-                    "including the answer turn at "
-                    + f"history/{history['seq']:012d}.json. "
+                    "including the answer turn at " + f"history/{history['seq']:012d}.json. "
                     "Use source IDs or read_file for specific omitted evidence. Pending jobs remain "
                     "active and memory edits still require your exact approval.",
                 },
@@ -388,7 +387,8 @@ class Context:
         return list(selected.values())
 
     def content(self, package, *, legacy_paths=False, shown_readings=None):
-        shown_results = shown_readings if shown_readings is not None else set()
+        shown_results = set(shown_readings or ())
+        exposed = set()
         parts = [
             {
                 "type": "input_text",
@@ -435,6 +435,7 @@ class Context:
                         {"type": "input_text", "text": "Tool-provided summary:\n" + preview}
                     )
                     shown_results.add(reference_id)
+                    exposed.add(reference_id)
                 elif reference_id in shown_results:
                     parts.append(
                         {
@@ -465,11 +466,13 @@ class Context:
                         try:
                             value = json.loads(raw)
                             shown_results.update(SearchResult.embedded_ids(value))
+                            exposed.update(SearchResult.embedded_ids(value, complete=True))
                             reading = SearchResult.maybe(raw)
                             if reading:
                                 if reading.result_id in shown_results:
                                     continue
                                 shown_results.add("source:" + item["source"]["sha256"])
+                                exposed.add(reading.result_id)
                             # A derived tool/result view may shorten reference metadata.
                             # A user-supplied JSON file remains exact evidence.
                             if not legacy_paths and (
@@ -487,6 +490,8 @@ class Context:
                             "text": "Binary attachment retained; use read_file on the inbox attachment.",
                         }
                     )
+        if shown_readings is not None:
+            shown_readings.update(exposed)
         return {"role": "user", "content": parts}
 
     def tools(self, actor):

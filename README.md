@@ -124,7 +124,8 @@ outcomes, available reader findings/limitations, and links to child report trail
 This can surface a material reading omitted from the report prose. Evidence in the
 trail receives normal recipient grants. A compact derived view accompanies the full
 JSON attachment; omitted entries are explicit and full explanations are not clipped.
-Transitive trail attachments grant access without inserting their own previews.
+Transitive dependencies grant access without inserting their own previews, including
+when an outgoing message explicitly cites an earlier report or other linked object.
 Explicitly selected or cited readings retain their views. Repeated reading previews
 are suppressed only while the earlier view is in the actual working context, with
 exposure receipts carried through native turns and fork seeds. Compaction clears
@@ -186,11 +187,14 @@ browser-page queue. Astra's largest text-input estimate reached 423,035 tokens.
 The final lead report forwarded 74 reading attachments, 73 already received by
 Astra; repeated reading previews remain an identifiable context-cost issue.
 
-The subsequent handoff fix separates trail access from automatic presentation and
-deduplicates selected readings against the current working view. Focused offline
-checks cover large report trees, original-byte access, repeated transfers,
-compaction, short-handle forwarding and cross-identity denial. The recorded FRMI
-times above precede that fix and are not its performance result.
+The subsequent handoff/context fixes pass 217 offline tests, including large report
+trees, original-byte access, repeated transfers, compaction, partial readings,
+short-handle forwarding, cross-identity denial and late corrections. A read-only
+projection of the 18 retained FRMI reports reduces inserted text from 754,874 to
+148,623 estimated tokens; the final lead report falls from 116,761 to 11,808.
+Message bodies and source grants are preserved. This reuses the recorded consumption
+order and compaction boundaries; it is not a fresh model run or an end-to-end speed
+measurement. The recorded FRMI times above precede these fixes.
 
 The answer added financing scale, the customer-build structure, primary 10-Q
 conditions/capex, attributed Amazon identification, and a QQQ comparison. Selected

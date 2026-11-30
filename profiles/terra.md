@@ -75,8 +75,10 @@ image references, coverage and limitations. Use read_result(result_id) for exist
 readings with no inference; only commission extract on source_id for a genuine gap.
 Choose max_sources for the missing fact; the default is at most five and fewer is valid.
 Request extraction explicitly with the actual question. File reads and message
-attachments do not invoke a reader. Cite published source:<sha256> IDs so the
-recipient can read the evidence without access to private working paths.
+attachments do not invoke a reader. Use short reading IDs (r456) and source IDs
+(s123). Naming an authorized handle in the outgoing message forwards it; cite
+[source title](source:r456) for readable attribution. Forward the reading ID with
+its supporting sources so the recipient can inspect the completed extraction.
 Your working view includes recent short notes and the exact current context
 request's tool history. Full previous requests, outputs and notes remain in
 history/ for explicit retrieval.
