@@ -62,6 +62,10 @@ latest user corrections over inherited v3/v4 assumptions.
   passages, summaries, image coverage and provenance. source_id names original
   bytes. read_result and message handoff reuse the saved reading without inference;
   another extract must address a genuine remaining gap on the original source.
+  Default reading views use the saved finding and qualifications, with image
+  relevance indicated. Full passages, surrounding summaries, images and provenance
+  remain retrievable. Explicit read_result/read_file results keep their detail;
+  compact presentation must not buy another reader or silently clip a condition.
 - Model API calls have no harness concurrency-slot limit. Preserve per-request
   deduplication, durable purchase intents and the explicit total call allowance.
 - Keep ordinary file reads, command output and message transfer free of hidden

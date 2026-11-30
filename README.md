@@ -75,6 +75,31 @@ never replaces the requested range with an LLM summary. Generic result delivery
 and large shell output likewise perform no inference. Large results retain their
 full bytes and source references; a tool-provided summary may accompany them.
 
+Completed readings now default to a compact finding: result/source IDs, available
+title/publication date, the saved summary and qualifications, and an image-relevance
+flag. Exact passages, summaries of surrounding sections, visual explanations,
+capture inventories and reader provenance remain in the immutable reading. Use
+`read_result(result_id)` or its paginated sections to inspect them without inference;
+`read_file` still returns the requested original bytes/pages. Explicit retrieval
+results bypass the automatic compact projection. Native images selected by search
+still accompany its result, and Luna still receives the original native images.
+
+The same display applies to selected/cited reading files and complete readings
+embedded in ordinary tool results. A nested view is recognized by reconstructing
+and verifying its canonical ID; projection never opens an arbitrary referenced
+object. Ordinary user JSON and saved tool outputs remain exact. Short views are
+deduplicated only while present in the current working context.
+
+Luna's existing read is instructed to make the summary and qualifications
+self-contained, normally around 100–250 tokens combined, retaining decisive dates,
+amounts, units, conditions and uncertainty. This adds no separate summarizer or
+model request. Display keeps complete existing summaries/qualifications rather
+than enforcing that token target mechanically. If their displayed object exceeds
+4,000 characters, a visible retrieval notice replaces the whole finding; it never
+shows a claim with a clipped condition or records the omitted finding as viewed.
+Sol selects readings supporting the current report; the timeline retains the full
+investigation without forwarding its entire source list into every message.
+
 New identities use `explain_self` to record what they observed, why they chose the
 upcoming calls, and enough context for another agent to understand their goal and
 continue the work. The explanation has no required headings or length limit.

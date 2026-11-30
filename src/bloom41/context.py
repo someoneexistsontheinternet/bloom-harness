@@ -447,7 +447,12 @@ class Context:
                         {"type": "input_text", "text": "Tool-provided summary:\n" + preview}
                     )
                     shown_results.add(reference_id)
-                    exposed.add(reference_id)
+                    if (
+                        not reading
+                        or legacy_paths
+                        or "summary" in json.loads(preview.split("\n", 1)[1])
+                    ):
+                        exposed.add(reference_id)
                 elif reference_id in shown_results:
                     parts.append(
                         {
@@ -458,7 +463,7 @@ class Context:
                 parts.append(
                     {
                         "type": "input_text",
-                        "text": "Full original retained at that path; selected evidence accompanies this message. Use read_file/extract for another passage.",
+                        "text": "Retained source; read_file retrieves exact bytes.",
                     }
                 )
                 continue
@@ -477,21 +482,29 @@ class Context:
                     if media == "application/json":
                         try:
                             value = json.loads(raw)
-                            shown_results.update(SearchResult.embedded_ids(value))
-                            exposed.update(SearchResult.embedded_ids(value, complete=True))
                             reading = SearchResult.maybe(raw)
                             if reading:
                                 if reading.result_id in shown_results:
                                     continue
                                 shown_results.add("source:" + item["source"]["sha256"])
-                                exposed.add(reading.result_id)
+                                if not legacy_paths:
+                                    text = reading.preview(render=render)
+                                if legacy_paths or "summary" in json.loads(text.split("\n", 1)[1]):
+                                    exposed.add(reading.result_id)
                             # A derived tool/result view may shorten reference metadata.
                             # A user-supplied JSON file remains exact evidence.
-                            if not legacy_paths and (
-                                reading
-                                or ("job" in item and not item.get("provenance", {}).get("path"))
-                            ):
-                                text = encoded(render(value)).decode()
+                            elif "job" in item and not item.get("provenance", {}).get("path"):
+                                if not legacy_paths:
+                                    if package["sender"] not in (
+                                        "tool:read_result",
+                                        "tool:read_file",
+                                    ):
+                                        value = SearchResult.compact_views(
+                                            value, shown=shown_results, render=render
+                                        )
+                                    text = encoded(render(value)).decode()
+                                shown_results.update(SearchResult.embedded_ids(value))
+                                exposed.update(SearchResult.embedded_ids(value, complete=True))
                         except (ValueError, TypeError):
                             pass
                     parts.append({"type": "input_text", "text": text})

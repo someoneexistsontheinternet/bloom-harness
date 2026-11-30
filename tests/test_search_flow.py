@@ -44,7 +44,7 @@ class Pages:
         }
 
 
-def read_reply(request):
+def read_reply(request, *, summary="Exact evidence with its qualification."):
     content = request["input"][0]["content"]
     metadata = json.loads(content[1]["text"])
     assert "id" not in metadata["context"]
@@ -56,7 +56,7 @@ def read_reply(request):
             {
                 "relevant": True,
                 "priority": 3,
-                "summary": "Exact evidence with its qualification.",
+                "summary": summary,
                 "passages": [{"start_line": 1, "end_line": metadata["last_line"]}],
                 "summaries": [],
                 "visual_relevant": True,
@@ -119,7 +119,13 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
                     },
                 ), []
             assert not release_capture.is_set()
-            assert "Exact source evidence." in json.dumps(request["input"])
+            assert "Exact evidence with its qualification." in json.dumps(request["input"])
+            assert "visual_relevant" in json.dumps(request["input"])
+            assert any(
+                isinstance(i.get("content"), list)
+                and any(p.get("type") == "input_image" for p in i["content"])
+                for i in request["input"]
+            )
             assert any(
                 p.get("type") == "function_call_output"
                 and json.loads(p["output"])["status"] == "accepted"

@@ -69,6 +69,9 @@ an explicit target can name Astra when a concrete decision needs escalation.
 Call send_message only when selecting actual additional attachments or tool results,
 never merely to name the recipient, acknowledge progress or ask for a receipt.
 Keep the context note concise.
+Forward only readings supporting the new fact or material qualification in this note.
+Default reading views are compact findings; read_result retrieves exact excerpts,
+surrounding-section summaries, image references and provenance without new inference.
 Forward result_id for a completed SearchResult, not just the original document's
 source_id. The recipient then receives the existing question, excerpts, summaries,
 image references, coverage and limitations. Use read_result(result_id) for existing

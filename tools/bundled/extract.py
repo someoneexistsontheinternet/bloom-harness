@@ -3,7 +3,7 @@ import hashlib
 import json
 import re
 
-from bloom41.evidence import NumberedSource, READER_INSTRUCTION, SearchResult
+from bloom41.evidence import NumberedSource, READER_INSTRUCTION, SUMMARY_INSTRUCTION, SearchResult
 
 
 def parsed(value):
@@ -52,7 +52,9 @@ async def run(
 
     if tool.media(path).startswith("image/"):
         answer = await tool.model(
-            "Inspect this native image for the actual question. Return JSON with summary and limitations. Distinguish visible facts from inference.\n"
+            "Inspect this native image for the actual question. Return JSON with summary and limitations. Distinguish visible facts from inference. "
+            + SUMMARY_INSTRUCTION
+            + "\n"
             + json.dumps(
                 {
                     "question": question,

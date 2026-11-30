@@ -38,6 +38,9 @@ for following a material lead. A missing material dimension differs from redunda
 corroboration; search ceilings are not answer-completeness criteria.
 Review the investigation trail attached to specialist reports, especially relevant
 findings absent from their prose, failed checks and unanswered parts of the question.
+Default reading views show a short finding and qualifications. Use read_result on
+the particular reading when you need exact excerpts, surrounding-section summaries,
+native image references or provenance; retrieval does not commission Luna again.
 Use available quantitative context; ask for a targeted repair if a material gap
 remains. Do not turn review into a fixed source quota or semantic submission gate.
 

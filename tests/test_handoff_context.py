@@ -72,7 +72,8 @@ async def test_large_report_tree_grants_every_reading_but_only_renders_bounded_t
         # A specifically selected reading still accompanies a subsequent report.
         selected = await send(loop, owner, "selected", body + " See " + readings[0][1] + ".")
         text = json.dumps(loop.context.content(selected))
-        assert text.count("EXACT PASSAGE") == 1
+        assert text.count("Reading summary:") == 1
+        assert "EXACT PASSAGE" not in text
         # Citing an older trail must not expand its evidence tree either. An
         # explicitly selected child still gets its view after a grant-only visit.
         cited = await send(
@@ -86,7 +87,7 @@ async def test_large_report_tree_grants_every_reading_but_only_renders_bounded_t
             + ".",
         )
         text = json.dumps(loop.context.content(cited))
-        assert text.count("EXACT PASSAGE") == 1 and len(text) < 12_000
+        assert text.count("Reading summary:") == 1 and len(text) < 12_000
         assert not loop.store.events("model.started")
     finally:
         loop.store.close()
@@ -102,15 +103,15 @@ async def test_reading_dedup_uses_actual_working_view_and_resets_after_compactio
         dispatch(loop, astra, "consume", [final("")], inputs=[first["id"]])
         second = await send(loop, owner, "second", body)
         request, _ = loop.context.request(astra, [second])
-        assert json.dumps(request["input"]).count("EXACT PASSAGE") == 1
-        assert "EXACT PASSAGE" not in json.dumps(request["input"][-1])
+        assert json.dumps(request["input"]).count("Reading summary:") == 1
+        assert "Reading summary:" not in json.dumps(request["input"][-1])
         assert "already included" in json.dumps(request["input"][-1])
         other = await send(loop, owner, "same-turn", body)
         # Compaction drops the old preview; a later explicit transfer must show it again.
         loop.models.grant(1)
         assert await loop.context.compact(astra, loop.models, force=True)
         request, _ = loop.context.request(astra, [second, other])
-        assert json.dumps(request["input"]).count("EXACT PASSAGE") == 1
+        assert json.dumps(request["input"]).count("Reading summary:") == 1
         assert loop.delivery.path(astra, short).read_bytes() == value.data
         assert len(loop.models.provider.requests) == 1  # Explicit scripted compaction only.
     finally:
@@ -168,7 +169,7 @@ async def test_partial_result_does_not_mark_the_whole_reading_as_visible(tmp_pat
             loop, owner, "full-after-partial", "---\ntarget: astra\n---\nInspect " + short
         )
         request, _ = loop.context.request(Actor("astra"), [package])
-        assert "EXACT PASSAGE" in json.dumps(request["input"][-1])
+        assert "Reading summary:" in json.dumps(request["input"][-1])
         assert not loop.models.provider.requests
     finally:
         loop.store.close()

@@ -48,6 +48,11 @@ automatically attaches a task-scoped investigation timeline, declared rationale,
 evidence findings and fork-report links. Write your conclusion and material gaps in
 the body as usual; do not manually recreate the tool log. Ordinary coordination
 messages omit this marker. Reporting does not close your identity or cancel work.
+Select the readings that support this report's claims, material counterevidence and
+unresolved conditions. The timeline retains the rest of the investigation; do not
+forward its entire source list again. Default reading views contain a short finding
+and qualifications. Use read_result for the exact excerpts, surrounding-section
+summaries, native image references or provenance when needed; this uses no model call.
 Deliver a ready substantive report before optional plan cleanup or memory/index
 maintenance. Independent bookkeeping may accompany the report in the same response;
 its acknowledgement is not a prerequisite for sending. Update plans as useful work

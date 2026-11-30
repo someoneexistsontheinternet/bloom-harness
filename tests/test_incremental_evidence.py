@@ -182,7 +182,7 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
                 number = metadata["context"]["url"].rsplit("/", 1)[-1]
                 entered[number].set()
                 await release[number].wait()
-                return read_reply(request)
+                return read_reply(request, summary="Unique validated fact " + number)
             owner_inputs.append(request)
             if len(owner_inputs) == 1:
                 owner_entered.set()

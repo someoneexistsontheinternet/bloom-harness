@@ -120,7 +120,8 @@ async def test_reading_handoff_shortens_metadata_preserves_prose_and_originals(t
     content = Context(store).content(package)
     text = "\n".join(p["text"] for p in content["content"] if p["type"] == "input_text")
     assert r in text and s in text and source["sha256"] not in text and ref["sha256"] not in text
-    assert "Original qualification." in text
+    assert "A scoped conclusion" in text
+    assert "Original qualification." not in text
     assert store.read(ref) == canonical
     assert not store.events("model.started")
     # A citation-shaped literal inside evidence is never rewritten.

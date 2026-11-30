@@ -83,6 +83,17 @@ preview. Explicitly selected/cited readings are displayed once within the workin
 context, tracked by derived exposure receipts; discarded compaction evidence can
 be shown again. Exact explicit read_result requests remain unaffected. Bare short
 handles and prefixed citations transfer with the same sender authorization.
+Default reading presentation uses the existing self-contained summary and
+qualifications, source identity/title/date and an image-relevance flag. Full exact
+passages, surrounding-section summaries, images and provenance remain in the
+unchanged SearchResult. Explicit read_result/read_file results retain their detail;
+automatically displayed complete nested readings use the same compact view after
+canonical-identity validation. No additional reader or cross-scope lookup is used.
+The existing Luna pass is prompted to preserve decisive facts/conditions in the
+short summary. Whole findings and qualifications stay together, with an explicit
+retrieval notice for an oversized view. Native image inputs and selected outputs
+remain intact. Report authors select supporting readings instead of resending the
+whole accumulated investigation.
 
 An Astra final explicitly marked kind: answer selects a small continuation view
 only after delivery to the user. It retains exact relevant owner directions, the

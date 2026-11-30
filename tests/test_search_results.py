@@ -46,8 +46,8 @@ def test_search_result_is_immutable_complete_and_has_a_distinct_identity():
     with pytest.raises(FrozenInstanceError):
         result.data = b"changed"
     assert result.view()["reference_files"] == [result.result_id, source]
-    assert "Actual question" in result.preview() and "original" in result.preview()
-    assert "Other context" in result.preview() and "One document" in result.preview()
+    assert "Known finding with a qualification" in result.preview()
+    assert "One document" in result.preview() and "Other context" not in result.preview()
 
 
 def test_compact_preview_marks_omissions_without_changing_original_reading():
@@ -59,10 +59,10 @@ def test_compact_preview_marks_omissions_without_changing_original_reading():
     assert len(preview) <= 1400
     data = json.loads(preview.split("\n", 1)[1])
     assert data["preview"]["complete"] is False
-    assert data["preview"]["total_passages"] == 100
-    assert data["preview"]["passages_shown"] == len(data["passages"])
+    assert data["preview"]["passages"] == 100 and data["preview"]["kind"] == "summary"
+    assert "passages" not in data and "omission_summaries" not in data
     assert len(result.record()["passages"]) == 100 and len(result.record()["sections"]) == 100
-    assert all(p["text"] == "original" for p in data["passages"])
+    assert all(p["text"] == "original" for p in result.view()["passages"])
     assert SearchResult.maybe(b'{"type":"search_result","version":99}') is None
     malformed = result.record()
     malformed["sections"] = ["not a summary record"]
@@ -83,7 +83,7 @@ async def test_completed_reading_moves_fork_lead_astra_with_no_new_model_calls(t
                         {
                             "relevant": True,
                             "priority": 3,
-                            "summary": "Agreement announced; lease not signed.",
+                            "summary": "Agreement announced; lease not signed. Funding remains expected, not received.",
                             "passages": [{"start_line": 2, "end_line": 2}],
                             "summaries": [
                                 {"start_line": 1, "end_line": 1, "summary": "Dated source heading"},
@@ -151,10 +151,8 @@ async def test_completed_reading_moves_fork_lead_astra_with_no_new_model_calls(t
         (work / "source.txt").write_text("Later changed source")
         await loop.notify_jobs()
         (own_result,) = loop.messages.pending(child)
-        # Full inline evidence and its linked compact preview must not be duplicated.
-        assert "Completed SearchResult; existing reading" not in json.dumps(
-            Context(loop.store).content(own_result)
-        )
+        # A compact embedded finding and its linked preview must not be duplicated.
+        assert "Reading summary:" not in json.dumps(Context(loop.store).content(own_result))
         for index, (sender, recipient) in enumerate(((child, owner), (owner, Actor("astra")))):
             text = f"---\ntarget: {recipient.scope}\n---\nUse this completed reading: {result_id}\n"
             ident = f"handoff-{index}"
@@ -184,8 +182,8 @@ async def test_completed_reading_moves_fork_lead_astra_with_no_new_model_calls(t
             assert loop.delivery.path(recipient, view["source_id"]).read_bytes() == raw
             assert loop.delivery.path(recipient, view["image_ids"][0]).read_bytes() == PNG
             content = json.dumps(Context(loop.store).content(packet))
-            assert "Completed SearchResult; existing reading" in content
-            assert question in content and "lease not signed" in content
+            assert "Reading summary:" in content
+            assert "lease not signed" in content
             assert "Funding remains expected" in content and "limited screenshot" in content
             read = loop.jobs.submit(recipient, "read_result", {"result_id": result_id})
             assert (await done(loop.jobs, read["id"]))["status"] == "completed"
