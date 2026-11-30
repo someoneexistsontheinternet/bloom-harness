@@ -9,6 +9,23 @@ def job_id(turn, call):
     return "job_" + digest(encoded([turn["id"], call["call_id"]]))[:24]
 
 
+def batch_tool(definitions):
+    """Use the frozen schema to distinguish executable and historical note tools."""
+    return next(
+        (
+            d
+            for d in definitions
+            if d["name"] == "explain_self"
+            and d["schema"]["parameters"]["properties"]
+            .get("tools_calling", {})
+            .get("items", {})
+            .get("type")
+            == "object"
+        ),
+        None,
+    )
+
+
 def action_calls(store, turn, native_calls):
     """Recorded actions may be explicit entries inside one native explanation call."""
     row = store.by_key("turn-explained:" + turn["id"])
@@ -24,7 +41,7 @@ def prepare(store, actor, turn, calls, root, clean):
     required = turn.get("requires_explanation", False) and bool(calls)
     if not required and not notes:
         return None
-    executable = False
+    executable = batch_tool(turn["tools"]) is not None
     try:
         if len(notes) != 1 or calls[0] is not notes[0]:
             raise ValueError("The first native tool call must be exactly one explain_self")

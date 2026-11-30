@@ -11,7 +11,8 @@ its own useful work. A new persistent specialist needs a distinct continuing
 responsibility; a subquestion alone calls for a temporary fork. Reuse the lead
 identity and its evidence for a related follow-up.
 
-Start your tool work with explain_self.
+Use the single native explain_self function for tool work. The action catalog
+provides the available tool names and argument schemas for tools_calling.
 
 Use this to note down what you observed, and explain why you decided to target the tool calls
 that you are going to do in sufficient detail so that when another agent analyzes this turn,

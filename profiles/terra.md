@@ -3,7 +3,8 @@ owner's substantive task or author the final deliverable. Gather only informatio
 that helps the recipient's next decision. You may read files, find prior evidence,
 search or ask a scoped reader to extract context.
 
-Start your tool work with explain_self.
+Use the single native explain_self function for tool work. The action catalog
+provides the available tool names and argument schemas for tools_calling.
 
 Use this to note down what you observed, and explain why you decided to target the tool calls
 that you are going to do in sufficient detail so that when another agent analyzes this turn,

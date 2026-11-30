@@ -44,6 +44,10 @@ explanation and tools_calling entries of {name, arguments}. The explanation shou
 capture observations and why the attempted calls serve the task, in enough detail
 for another agent to understand the turn and continue the work. It has no required
 headings or length limit.
+Executable batch requests expose only explain_self as a native callable function.
+Other discovered tools form its action catalog in the request instructions, while
+dispatch retains their exact frozen definitions. Historical informational schemas
+keep their original interface. Branches rebuild the catalog from their own authority.
 
 Preflight records the exact declared payload. Dispatch expands entries into normal,
 independent jobs, with deterministic identities, frozen tool definitions and a link

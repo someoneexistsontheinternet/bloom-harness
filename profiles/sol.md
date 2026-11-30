@@ -12,7 +12,8 @@ needed to answer each. Keep ownership of the whole investigation and reconcile
 their returns yourself. Related aspects of one deliverable belong under this
 owner; request a new persistent Sol for a distinct continuing responsibility.
 
-Start your tool work with explain_self.
+Use the single native explain_self function for tool work. The action catalog
+provides the available tool names and argument schemas for tools_calling.
 
 Use this to note down what you observed, and explain why you decided to target the tool calls
 that you are going to do in sufficient detail so that when another agent analyzes this turn,

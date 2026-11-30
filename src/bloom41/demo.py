@@ -98,7 +98,8 @@ class DemoProvider:
             outputs = [
                 i
                 for i in request["input"]
-                if i.get("type") == "function_call_output" and i.get("call_id") == "calculate"
+                if i.get("type") == "function_call_output"
+                and i.get("call_id") == "explain-calculate"
             ]
             if not outputs:
                 output = [invocation("bash", {"command": "printf '%s' \"$((2+2))\""}, "calculate")]
@@ -106,7 +107,7 @@ class DemoProvider:
                 assert any(
                     isinstance(v, dict) and v.get("stdout") == "4" for v in evidence(request)
                 ), "Sol must see the actual result before reporting"
-                handle = json.loads(outputs[0]["output"])["job"]
+                handle = json.loads(outputs[0]["output"])["tools_calling"][0]["job"]
                 output = [
                     invocation(
                         "send_message",
@@ -119,8 +120,7 @@ class DemoProvider:
                 ]
         calls = [item for item in output if item.get("type") == "function_call"]
         if calls:
-            output.insert(
-                0,
+            output = [
                 invocation(
                     "explain_self",
                     {
@@ -128,9 +128,13 @@ class DemoProvider:
                         "and forwards the actual command output so the recipient can check the result. "
                         "The chosen arguments belong to that bounded 2+2 demonstration: "
                         + ", ".join(c["name"] for c in calls),
-                        "tools_calling": [],
+                        "tools_calling": [
+                            {"name": c["name"], "arguments": json.loads(c["arguments"])}
+                            for c in calls
+                        ],
                     },
                     "explain-" + calls[0]["call_id"],
                 ),
-            )
+                *[item for item in output if item.get("type") != "function_call"],
+            ]
         return {"status": "completed", "model": model, "output": output}, []

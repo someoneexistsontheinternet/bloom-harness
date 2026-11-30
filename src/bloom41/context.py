@@ -12,6 +12,7 @@ from .references import project
 from .store import atomic, digest, encoded, uid
 from .tokens import count, limit
 from .tool import discover
+from .turn_notes import batch_tool
 
 
 class Context:
@@ -89,7 +90,9 @@ class Context:
                     + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. Decompose substantial independent subwork into focused forks when useful, then integrate their returns.",
                 }
             ]
-            instructions = request["instructions"]
+            instructions = self.request_view(seed["request"]).get(
+                "base_instructions", request["instructions"]
+            )
         else:
             prefix = [self.identity_prefix(actor)]
             instructions = (root / "instructions.md").read_text()
@@ -416,16 +419,27 @@ class Context:
         previous_readings = readings.copy()
         items += [self.content(p, shown_readings=readings) for p in packages] + list(extra)
         profile = snap["data"]["profile"]
+        batch = batch_tool(definitions)
+        instructions = snap["data"]["instructions"]
+        if batch:
+            catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
+            instructions += (
+                "\n\nAction catalog for explain_self.tools_calling. Each entry supplies an action's "
+                "name, purpose and argument schema. These actions execute only as {name, arguments} "
+                "entries in the single explain_self call; do not emit standalone native calls. "
+                "Independent entries launch together. Plain final messages and empty parking "
+                "responses need no tool call.\n" + encoded(catalog).decode()
+            )
         request = {
             "model": profile["model"],
-            "instructions": snap["data"]["instructions"],
+            "instructions": instructions,
             "input": items,
-            "tools": [d["schema"] for d in definitions],
+            "tools": [batch["schema"]] if batch else [d["schema"] for d in definitions],
             "store": False,
             "stream": True,
             "reasoning": {"effort": profile["effort"], "summary": "auto"},
             "include": ["reasoning.encrypted_content"],
-            "parallel_tool_calls": True,
+            "parallel_tool_calls": not bool(batch),
         }
         request_source = self.store.put(request)
         self.store.event(
@@ -433,6 +447,7 @@ class Context:
             actor.scope,
             {
                 "request": request_source,
+                "base_instructions": snap["data"]["instructions"],
                 "readings": sorted(readings),
                 "new_readings": sorted(readings - previous_readings),
             },

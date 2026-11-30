@@ -91,6 +91,11 @@ explain_self(
 ```
 
 That single native call launches the entries through the ordinary job scheduler.
+For executable batch schemas, explain_self is the only advertised native function.
+The request's action catalog contains the current per-agent tool descriptions and
+argument schemas; the full frozen definitions remain available to dispatch.
+Forks rebuild their own catalog with their actual permissions. Historical note-only
+schemas retain their old native interface, and recorded requests remain unchanged.
 Each uses the frozen tool definition and the actor's usual permissions, source
 grants, result delivery and cancellation. A finished read can reach the actor
 while another entry is still running. Calls that depend on a result belong in a

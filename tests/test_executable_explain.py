@@ -32,6 +32,55 @@ def runner(tmp_path, response=None):
     return Loop(tmp_path, Scripted(response), trusted_tools=sys.platform != "darwin")
 
 
+def test_request_exposes_one_entry_point_and_the_actual_scoped_action_catalog(tmp_path):
+    loop = runner(tmp_path)
+    try:
+        loop.agents.create("lead", "sol", "Own the result", principal=Actor("astra"))
+        for actor in (Actor("astra"), Actor("lead"), Actor("terra-astra")):
+            request, definitions = loop.context.request(actor, [])
+            assert [t["name"] for t in request["tools"]] == ["explain_self"]
+            assert request["parallel_tool_calls"] is False
+            catalog = json.loads(request["instructions"].rsplit("\n", 1)[1])
+            assert catalog == [d["schema"] for d in definitions if d["name"] != "explain_self"]
+            assert ("create_agent" in {d["name"] for d in catalog}) == (actor == Actor("astra"))
+        # A branch gets its current catalog once, with its own reduced authority.
+        request, definitions = loop.context.request(Actor("astra"), [])
+        branch = loop.agents.fork(
+            Actor("astra"),
+            "branch-catalog",
+            {"request": loop.store.put(request), "tools": definitions},
+            "Inspect a source",
+        )
+        request, _ = loop.context.request(branch, [])
+        assert request["instructions"].count("Action catalog for explain_self.tools_calling") == 1
+        assert '"name":"create_agent"' not in request["instructions"]
+        # Historical informational schemas still expose their original calling interface.
+        path = loop.agents.path(Actor("lead")) / "tools/explain_self.py"
+        path.write_text(
+            "async def run(tool, explanation: str, tools_calling: list[str]):\n    return {}\n"
+        )
+        legacy, definitions = loop.context.request(Actor("lead"), [])
+        assert legacy["tools"] == [d["schema"] for d in definitions]
+    finally:
+        loop.store.close()
+
+
+def test_standalone_call_repair_points_to_executable_entries(tmp_path):
+    loop = runner(tmp_path)
+    try:
+        turn = dispatch(
+            loop,
+            Actor("astra"),
+            "standalone",
+            [call("read_file", {"path": "work/source.txt"}, "read")],
+        )
+        assert "inside explain_self.tools_calling" in turn["protocol_error"]
+        assert "actual tool calls in the same response" not in turn["protocol_error"]
+        assert not loop.jobs.states()
+    finally:
+        loop.store.close()
+
+
 async def test_one_native_call_executes_two_reads_and_returns_each_result(tmp_path):
     output = batch(
         entry("functions.read_file", path="work/a.txt"), entry("read_file", path="work/b.txt")
