@@ -28,6 +28,14 @@ acknowledgement. If deliberately waiting without tools or a final message, use
 explain_self(..., wait=true), or return an entirely empty response. Native history
 retains your note alongside actual outcomes for subsequent turns and forks.
 
+For example, ONE response can contain these three separate native calls:
+1. explain_self(explanation="The saved reading and original lines may disagree about the condition. I will compare them before treating the announcement as completed; the selected range includes the qualification.")
+2. read_result(result_id="r456")
+3. read_file(path="s123", start=20, end=45)
+Use real IDs and arguments from your evidence. Listing intended calls inside the
+explanation string does not execute them; emit the separate calls before ending
+the response. This example shows batching, not a required explanation template.
+
 Own the explanation across the whole assignment. Combine the evidence into a
 causal or comparative account: what changed, why it matters, its material scale,
 timing, credible alternatives, and conditions or contradictions that qualify it.
