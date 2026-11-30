@@ -72,6 +72,37 @@ never replaces the requested range with an LLM summary. Generic result delivery
 and large shell output likewise perform no inference. Large results retain their
 full bytes and source references; a tool-provided summary may accompany them.
 
+New identities require `explain_self(explanation=...)` as the first native call
+of a tool-calling response, followed by its independent actions in the same response.
+The explanation is open-ended public prose about the chosen tools and their specific
+arguments, with the detail needed to understand relevant evidence, uncertainty,
+alternatives and tradeoffs. There is no fixed checklist or small word limit. The
+harness persists the declaration and exact proposed calls before submitting jobs.
+Validation checks presence, ordering and a nonempty string, not the quality of a
+conclusion. An invalid batch executes no tools and receives one explicit repair
+input for the whole batch. Valid explanations buy no additional model turn, their
+acknowledgements do not wake the owner, and a note-only turn can park. Native
+outputs and `outbound/<turn>/explanation.txt` preserve the declaration. Existing
+frozen turns/identities retain their recorded contract; new profiles and tools are
+seeded into fresh identities rather than rewriting old benchmark histories.
+
+A substantive Sol/fork report uses `kind: report` alongside `target:` in its final
+YAML header. Delivery automatically attaches a frozen investigation timeline for
+that actor and recorded assignment: declared rationale, actual tool arguments and
+outcomes, available reader findings/limitations, and links to child report trails.
+This can surface a material reading omitted from the report prose. Evidence in the
+trail receives normal recipient grants. A compact derived view accompanies the full
+JSON attachment; omitted entries are explicit and full explanations are not clipped.
+The trail never commissions a summarizer, copies private model inputs/memory, or
+marks the identity finished. Ordinary coordination messages stay lightweight.
+A retry reuses the same timeline snapshot, even if other work finishes later.
+
+Research guidance distinguishes redundant corroboration from missing material
+analysis: mechanisms, scale, timing, competing explanations and consequential
+conditions. Explicit readers receive the original task context alongside the focused
+question, and retain it in reading provenance. These changes make decisions and
+coverage inspectable; they do not by themselves establish better answer quality.
+
 For substantial work, owner instructions call for `work/plan.md`: numbered tasks,
 dependencies, owners, status, expected evidence and stopping conditions. Launch
 all ready independent forks together, do useful lead work, and integrate their

@@ -1,5 +1,7 @@
 """One lead retains the investigation while its independent forks return evidence."""
 
+from test_models_context import scripted_response
+
 import asyncio
 import json
 import sys
@@ -142,7 +144,7 @@ async def test_lead_progresses_while_a_fork_runs_then_joins_both_under_one_ident
                 else:
                     # Creation handles can arrive before the independent command.
                     output = []
-            return {"status": "completed", "output": output}, []
+            return scripted_response(request, {"status": "completed", "output": output}), []
 
     loop = Loop(tmp_path, Provider(), heartbeat=0.01, trusted_tools=sys.platform != "darwin")
     loop.models.grant(30)

@@ -138,7 +138,7 @@ async def test_direct_terra_request_replies_to_requester_and_preserves_tool_cont
     await loop.jobs.start()
     try:
         await loop.advance(terra, ready)
-        (job,) = loop.jobs.states()
+        (job,) = [j for j in loop.jobs.states() if j["name"] != "explain_self"]
         assert (await done(loop.jobs, job["id"]))["status"] == "completed"
         await loop.notify_jobs()
     finally:
@@ -242,7 +242,7 @@ async def run(tool, recipient: str, additional_content: dict | None = None):
     loop.models.grant(2)
     loop.messages.deliver("astra", actor.scope, "Return useful findings", message_id="assignment")
     await loop.advance(actor, loop.ready(actor))
-    (job,) = loop.jobs.states()
+    (job,) = [j for j in loop.jobs.states() if j["name"] != "explain_self"]
     path.write_bytes(current)
     await loop.jobs.start()
     try:
@@ -255,7 +255,9 @@ async def run(tool, recipient: str, additional_content: dict | None = None):
         body = "---\ntarget: astra\n---\nThe checked finding."
         provider.result = {"status": "completed", "output": [final(body)]}
         await loop.advance(actor, loop.ready(actor))
-        send = next(j for j in loop.jobs.states() if j["id"] != job["id"])
+        send = next(
+            j for j in loop.jobs.states() if j["id"] != job["id"] and j["name"] == "send_message"
+        )
         assert (await done(loop.jobs, send["id"]))["status"] == "completed"
         await loop.notify_jobs()
         assert not loop.ready(actor) and len(provider.requests) == 2

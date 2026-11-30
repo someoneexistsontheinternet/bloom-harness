@@ -1,3 +1,4 @@
+from test_models_context import scripted_response
 import asyncio
 import json
 from pathlib import Path
@@ -101,19 +102,22 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
                 return read_reply(request)
             self.owners += 1
             if self.owners == 1:
-                return {
-                    "status": "completed",
-                    "output": [
-                        call(
-                            "search",
-                            {
-                                "query": "fixture",
-                                "urls": ["https://example.test/1", "https://example.test/2"],
-                            },
-                            "search",
-                        )
-                    ],
-                }, []
+                return scripted_response(
+                    request,
+                    {
+                        "status": "completed",
+                        "output": [
+                            call(
+                                "search",
+                                {
+                                    "query": "fixture",
+                                    "urls": ["https://example.test/1", "https://example.test/2"],
+                                },
+                                "search",
+                            )
+                        ],
+                    },
+                ), []
             assert not release_capture.is_set()
             assert "Exact source evidence." in json.dumps(request["input"])
             assert any(
@@ -121,7 +125,7 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
                 and json.loads(p["output"])["status"] == "accepted"
                 for p in request["input"]
             )
-            return reply(""), []
+            return scripted_response(request, reply("")), []
 
     provider = Provider()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")

@@ -5,6 +5,7 @@ import sys
 from bloom41.agents import Actor
 from bloom41.loop import Loop
 from bloom41.models import final_text
+from test_models_context import scripted_response
 
 
 def final(text):
@@ -83,7 +84,9 @@ class Conversation:
                         "---\ntarget: astra\n---\nThe checked result is 4. The command output is attached."
                     ),
                 ]
-        return {"status": "completed", "model": model, "output": output}, []
+        return scripted_response(
+            request, {"status": "completed", "model": model, "output": output}
+        ), []
 
 
 async def test_common_loop_delivers_real_command_evidence_then_stays_idle(tmp_path):
@@ -212,7 +215,9 @@ async def test_same_identity_fork_uses_exact_seed_and_returns_isolated_work(tmp_
                         "split",
                     )
                 ]
-            return {"status": "completed", "model": request["model"], "output": output}, []
+            return scripted_response(
+                request, {"status": "completed", "model": request["model"], "output": output}
+            ), []
 
     provider = Forks()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
@@ -262,7 +267,7 @@ async def test_new_owner_input_supersedes_unstarted_write(tmp_path):
                 ]
             else:
                 output = [final("---\ntarget: user\n---\nThe obsolete write was not executed.")]
-            return {"status": "completed", "output": output}, []
+            return scripted_response(request, {"status": "completed", "output": output}), []
 
     provider = Steering()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
@@ -370,10 +375,13 @@ async def test_failed_purchase_parks_until_explicit_operator_resume(tmp_path):
             if self.owner_calls == 1:
                 raise ModelFailure("Simulated interrupted stream")
             assert "Original question" in json.dumps(request)
-            return {
-                "status": "completed",
-                "output": [final("---\ntarget: user\n---\nRecovered answer")],
-            }, []
+            return scripted_response(
+                request,
+                {
+                    "status": "completed",
+                    "output": [final("---\ntarget: user\n---\nRecovered answer")],
+                },
+            ), []
 
     provider = Interrupted()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")

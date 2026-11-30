@@ -9,6 +9,7 @@ from .agents import Agents
 from .evidence import SearchResult
 from .messages import Messages
 from .references import CITATION
+from . import reports
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
 
@@ -342,6 +343,21 @@ class Delivery:
             except (FileNotFoundError, PermissionError) as exc:
                 missing.append({"source_id": source_id, "error": str(exc)})
         metadata = dict(turn.get("message_metadata", {}))
+        if metadata.get("report"):
+            trace = reports.build(self.store, actor, turn, recipient, job["id"])
+            record = await self.attach_value(
+                actor, job, {"name": "investigation-timeline.json", "value": trace}
+            )
+            # A compact derived view accompanies the complete frozen timeline.
+            # References in the timeline receive the usual explicit source grants.
+            for ident in [record["id"], *record.get("related", [])]:
+                if ident not in attachments:
+                    attachments.append(ident)
+                    item = self.store.by_key(ident)["data"]
+                    if ident == record["id"]:
+                        item = {**item, "expose": "reference", "preview": trace["summary"]}
+                    items.append(item)
+            metadata["investigation_trace"] = record["source_id"]
         if turn.get("message_kind") == "context" and metadata.get("context_for") != recipient:
             # An explicit addressed escalation goes to its named recipient;
             # another actor's original inbox inputs must not follow it implicitly.

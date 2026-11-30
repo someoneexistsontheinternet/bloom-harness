@@ -1,3 +1,4 @@
+from test_models_context import scripted_response
 import base64
 import json
 from pathlib import Path
@@ -106,19 +107,22 @@ class Reviewer(Scripted):
                     "summary": "Remaining context and repeated evidence",
                 }
             ]
-        return reply(
-            json.dumps(
-                {
-                    "relevant": relevant,
-                    "priority": 3 - number if relevant else 0,
-                    "summary": f"Source {number} assessed for the actual question",
-                    "passages": [{"start_line": first, "end_line": first}] if relevant else [],
-                    "summaries": summaries,
-                    "visual_relevant": number == 1,
-                    "visual_reason": "Only source one adds a chart",
-                    "limitations": [],
-                }
-            )
+        return scripted_response(
+            request,
+            reply(
+                json.dumps(
+                    {
+                        "relevant": relevant,
+                        "priority": 3 - number if relevant else 0,
+                        "summary": f"Source {number} assessed for the actual question",
+                        "passages": [{"start_line": first, "end_line": first}] if relevant else [],
+                        "summaries": summaries,
+                        "visual_relevant": number == 1,
+                        "visual_reason": "Only source one adds a chart",
+                        "limitations": [],
+                    }
+                )
+            ),
         ), []
 
 

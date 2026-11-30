@@ -114,7 +114,22 @@ class DemoProvider:
                         "send",
                     ),
                     message(
-                        "---\ntarget: astra\n---\nThe checked result is 4. The command output is attached."
+                        "---\ntarget: astra\nkind: report\n---\nThe checked result is 4. The command output is attached."
                     ),
                 ]
+        calls = [item for item in output if item.get("type") == "function_call"]
+        if calls:
+            output.insert(
+                0,
+                invocation(
+                    "explain_self",
+                    {
+                        "explanation": "This scripted demonstration delegates arithmetic, computes it with the shell, "
+                        "and forwards the actual command output so the recipient can check the result. "
+                        "The chosen arguments belong to that bounded 2+2 demonstration: "
+                        + ", ".join(c["name"] for c in calls)
+                    },
+                    "explain-" + calls[0]["call_id"],
+                ),
+            )
         return {"status": "completed", "model": model, "output": output}, []

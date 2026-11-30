@@ -1,5 +1,7 @@
 """Owner progress and narrow Terra context preparation share durable messages."""
 
+from test_models_context import scripted_response
+
 import asyncio
 
 from bloom41.agents import Actor
@@ -135,7 +137,7 @@ async def test_original_instruction_starts_while_terra_is_still_preparing_and_id
             else:
                 assert "Do this work now" in encoded(request).decode()
                 owner_started.set()
-            return {"status": "completed", "output": []}, []
+            return scripted_response(request, {"status": "completed", "output": []}), []
 
     loop = Loop(tmp_path, Provider(), heartbeat=0.01)
     loop.models.grant(2)

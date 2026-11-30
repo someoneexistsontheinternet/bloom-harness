@@ -1,5 +1,7 @@
 """Independent identities progress; waiting consumes no extra model decisions."""
 
+from test_models_context import scripted_response
+
 import asyncio
 import sys
 
@@ -23,7 +25,7 @@ async def test_all_ready_actors_start_and_each_identity_has_only_one_active_turn
             if len(requests) == 6:
                 entered.set()
             await release.wait()
-            return {"status": "completed", "output": []}, []
+            return scripted_response(request, {"status": "completed", "output": []}), []
 
     loop = Loop(tmp_path, Provider(), heartbeat=0.01)
     actors = ["astra", *[f"sol-{n}" for n in range(5)]]

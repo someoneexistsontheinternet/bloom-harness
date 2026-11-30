@@ -26,6 +26,14 @@ latest user corrections over inherited v3/v4 assumptions.
   atomic delivery. Delivery is independent of assignment completion.
   Plain addressed finals and published-source citations need no send_message call;
   reserve that tool for actual additional content. Missing bodies remain recoverable.
+- New Bloom tool-calling turns declare open-ended explain_self rationale first, including
+  why their particular tools and arguments were chosen. Persist it before effects;
+  enforce structure, never a semantic approval gate or a normal extra model turn.
+- Reports explicitly marked kind: report include a deterministic assignment-scoped
+  timeline, reader findings/limitations and child trails. Keep the exact final body,
+  existing access grants, private memory boundaries and independent identity lifetime.
+- Short s/r references are durable workspace-local names over full internal hashes.
+  Never rewrite original evidence or native history merely to shorten display IDs.
 - Wait locally. Wake only for material input/results or explicitly continuing
   independent work. Do not buy model calls to poll jobs or announce receipts.
 - A completed empty response parks cleanly; never manufacture wake-ups with shell

@@ -1,5 +1,7 @@
 """Evidence availability is independent of inference wakes and final job settlement."""
 
+from test_models_context import scripted_response
+
 import asyncio
 import json
 import sys
@@ -132,7 +134,7 @@ async def test_updates_arriving_during_a_turn_wait_for_one_followup_turn(tmp_pat
             if len(self.requests) == 1:
                 entered.set()
                 await release.wait()
-            return reply(""), []
+            return scripted_response(request, reply("")), []
 
     provider = Provider()
     loop = Loop(tmp_path, provider)
@@ -185,7 +187,7 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
             if len(owner_inputs) == 1:
                 owner_entered.set()
                 await owner_release.wait()
-            return reply(""), []
+            return scripted_response(request, reply("")), []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
     loop.models.grant(7)  # Four readers, two early owner turns, one final turn.

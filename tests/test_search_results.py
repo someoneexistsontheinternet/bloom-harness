@@ -1,3 +1,4 @@
+from test_models_context import scripted_response
 from dataclasses import FrozenInstanceError
 import hashlib
 import json
@@ -75,26 +76,29 @@ async def test_completed_reading_moves_fork_lead_astra_with_no_new_model_calls(t
             assert request["reasoning"]["effort"] == "medium"
             content = request["input"][0]["content"]
             assert sum(p["type"] == "input_image" for p in content) == 1
-            return reply(
-                json.dumps(
-                    {
-                        "relevant": True,
-                        "priority": 3,
-                        "summary": "Agreement announced; lease not signed.",
-                        "passages": [{"start_line": 2, "end_line": 2}],
-                        "summaries": [
-                            {"start_line": 1, "end_line": 1, "summary": "Dated source heading"},
-                            {
-                                "start_line": 3,
-                                "end_line": 3,
-                                "summary": "Funding remains expected, not received",
-                            },
-                        ],
-                        "visual_relevant": True,
-                        "visual_reason": "Relevant structure",
-                        "limitations": ["One source, limited screenshot"],
-                    }
-                )
+            return scripted_response(
+                request,
+                reply(
+                    json.dumps(
+                        {
+                            "relevant": True,
+                            "priority": 3,
+                            "summary": "Agreement announced; lease not signed.",
+                            "passages": [{"start_line": 2, "end_line": 2}],
+                            "summaries": [
+                                {"start_line": 1, "end_line": 1, "summary": "Dated source heading"},
+                                {
+                                    "start_line": 3,
+                                    "end_line": 3,
+                                    "summary": "Funding remains expected, not received",
+                                },
+                            ],
+                            "visual_relevant": True,
+                            "visual_reason": "Relevant structure",
+                            "limitations": ["One source, limited screenshot"],
+                        }
+                    )
+                ),
             ), []
 
     provider = Provider()
@@ -273,35 +277,41 @@ async def test_image_and_partial_readings_keep_their_actual_coverage(tmp_path, k
             self.requests.append(request)
             if kind == "image":
                 assert any(p["type"] == "input_image" for p in request["input"][0]["content"])
-                return reply(
-                    json.dumps(
-                        {
-                            "summary": "Visible structure",
-                            "limitations": ["Only this image was inspected"],
-                        }
-                    )
+                return scripted_response(
+                    request,
+                    reply(
+                        json.dumps(
+                            {
+                                "summary": "Visible structure",
+                                "limitations": ["Only this image was inspected"],
+                            }
+                        )
+                    ),
                 ), []
             metadata = json.loads(request["input"][0]["content"][1]["text"])
             first, last = metadata["first_line"], metadata["last_line"]
             if first == 1:
-                return reply("Invalid reader JSON"), []
-            return reply(
-                json.dumps(
-                    {
-                        "relevant": True,
-                        "summary": "Later window read",
-                        "passages": [{"start_line": first, "end_line": first}],
-                        "summaries": [
-                            {
-                                "start_line": first + 1,
-                                "end_line": last,
-                                "summary": "Remaining repeated text",
-                            }
-                        ]
-                        if first < last
-                        else [],
-                    }
-                )
+                return scripted_response(request, reply("Invalid reader JSON")), []
+            return scripted_response(
+                request,
+                reply(
+                    json.dumps(
+                        {
+                            "relevant": True,
+                            "summary": "Later window read",
+                            "passages": [{"start_line": first, "end_line": first}],
+                            "summaries": [
+                                {
+                                    "start_line": first + 1,
+                                    "end_line": last,
+                                    "summary": "Remaining repeated text",
+                                }
+                            ]
+                            if first < last
+                            else [],
+                        }
+                    )
+                ),
             ), []
 
     provider = Provider()

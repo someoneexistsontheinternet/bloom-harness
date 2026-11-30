@@ -39,6 +39,30 @@ A complete final body is accepted even if a legacy call omitted the extra-conten
 argument. Explicit final targets apply to Terra too; redirected context notes
 retain the original requester but never import another recipient's inbox inputs.
 
+Tool-calling turns for new identities start with a native explain_self call. Its
+single explanation argument is open-ended public rationale for the selected tools
+and their specific arguments; it has no mandatory headings or small length limit.
+The loop structurally validates and durably binds that declaration to the exact
+proposed batch before preparing any jobs. Invalid envelopes receive one repair
+input for the unexecuted batch. No semantic reviewer approves the explanation.
+The standalone tool acknowledges its own recorded declaration through the scoped
+broker; acknowledgements never request another model turn. A note-only response
+can park, and native final-field content remains the sole outgoing prose.
+Old saved turns and identities keep their frozen contract; no accepted purchase or
+historical output is rewritten to insert a fabricated rationale.
+
+A final-field header may explicitly mark kind: report. Reports remain ordinary
+messages, independent of assignment completion. Sender preparation automatically
+attaches a task-scoped investigation trace assembled from immutable receipts and
+public declarations. It includes actual operations/statuses, material reader
+summaries and limitations even if omitted from prose, and child report references.
+Received evidence is distinguished from a new reading; recorded availability is
+not a claim of verification. Scope excludes unrelated assignments and private
+memory contents, and native model inputs are never copied into the trail. The
+initial view is bounded with explicit omission counts; the full frozen trail and
+supporting readings are accessible through normal source grants. It uses no model
+summarization. Retry reuses the accepted snapshot rather than observing later work.
+
 The scheduler launches independent tools concurrently, records one native result
 per call and parks without inference. Later results/messages can wake an agent.
 Terminal tool results return directly to their owner without purchasing another
@@ -116,7 +140,7 @@ inputs, and temporary branches preserve the parent cutoff. Nonproductive optiona
 compaction is deferred; a paid completed memo is reused across interrupted
 adoption and operator recovery. The full old context remains an immutable source.
 
-Bundled tools: read_file, read_result, edit_file, bash, find, search, extract, fork_self,
+Bundled tools: explain_self, read_file, read_result, edit_file, bash, find, search, extract, fork_self,
 send_message, create_agent (Astra only), cancel_job. Safari search preserves the
 v3 native helper, ordinary signed-in task-owned window, full parsed document and
 native image capture. Luna sees useful source context and extracts exact evidence.

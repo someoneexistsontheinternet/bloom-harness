@@ -16,6 +16,7 @@ PROFILES = {
     "luna": {"model": "gpt-6-luna", "effort": "medium", "window": 1_000_000},
 }
 BASE_TOOLS = [
+    "explain_self",
     "read_file",
     "edit_file",
     "bash",
@@ -28,6 +29,7 @@ BASE_TOOLS = [
     "cancel_job",
 ]
 CONTEXT_TOOLS = [
+    "explain_self",
     "read_file",
     "read_result",
     "find",
@@ -157,6 +159,7 @@ class Agents:
             "role": role,
             "responsibility": responsibility,
             "profile": PROFILES[role],
+            "turn_explanations": True,
         }
         self.store.event("agent.created", name, data, key="agent:" + name)
         self.materialize(Actor(name), data)

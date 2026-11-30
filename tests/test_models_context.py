@@ -24,6 +24,32 @@ def reply(text):
     }
 
 
+def scripted_response(request, response):
+    """Explicit mock-model compliance; production never synthesizes explanations."""
+    if not isinstance(response, dict):
+        return response
+    output = response.get("output", [])
+    calls = [item for item in output if item.get("type") == "function_call"]
+    if (
+        any(t.get("name") == "explain_self" for t in request.get("tools", []))
+        and calls
+        and not any(c.get("name") == "explain_self" for c in calls)
+    ):
+        why = {
+            "type": "function_call",
+            "name": "explain_self",
+            "call_id": "fixture-explanation-" + calls[0]["call_id"],
+            "arguments": json.dumps(
+                {
+                    "explanation": "Scripted test rationale: these fixed calls exercise the asserted scenario: "
+                    + ", ".join(c["name"] for c in calls)
+                }
+            ),
+        }
+        return {**response, "output": [why, *output]}
+    return response
+
+
 class Scripted:
     simulated = True
 
@@ -34,7 +60,7 @@ class Scripted:
     async def generate(self, request):
         self.requests.append(request)
         await asyncio.sleep(0)
-        return self.result, []
+        return scripted_response(request, self.result), []
 
 
 async def test_model_receipt_reuse_concurrency_budget_and_native_phase(tmp_path):

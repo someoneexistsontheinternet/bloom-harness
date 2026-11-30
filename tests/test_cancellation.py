@@ -1,3 +1,4 @@
+from test_models_context import scripted_response
 import asyncio
 import sys
 import pytest
@@ -106,7 +107,7 @@ async def test_cancelled_reader_preserves_pending_purchase_then_reconciles_after
             await release.wait()
             if not settles:
                 raise ModelFailure("Provider outcome is uncertain")
-            return reply("Completed accepted read"), []
+            return scripted_response(request, reply("Completed accepted read")), []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
     loop.models.grant(1)

@@ -18,6 +18,8 @@ FIELDS = {
     "image_ids",
     "files",
     "links",
+    "trace",
+    "investigation_trace",
 }
 
 

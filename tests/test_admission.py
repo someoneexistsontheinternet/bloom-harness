@@ -1,3 +1,4 @@
+from test_models_context import scripted_response
 import asyncio
 
 import pytest
@@ -20,7 +21,7 @@ async def test_distinct_models_overlap_and_cancellation_does_not_hold_other_call
             if request["label"] == "later-owner":
                 later_entered.set()
             await release.wait()
-            return reply(request["label"]), []
+            return scripted_response(request, reply(request["label"])), []
 
     store = Store(tmp_path)
     provider = Provider()
@@ -71,7 +72,7 @@ async def test_overlapping_requests_do_not_overspend_the_call_allowance(tmp_path
             if len(self.requests) == 3:
                 entered.set()
             await release.wait()
-            return reply("finished"), []
+            return scripted_response(request, reply("finished")), []
 
     store = Store(tmp_path)
     provider = Provider()

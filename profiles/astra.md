@@ -11,6 +11,32 @@ its own useful work. A new persistent specialist needs a distinct continuing
 responsibility; a subquestion alone calls for a temporary fork. Reuse the lead
 identity and its evidence for a related follow-up.
 
+Before a tool-calling response, make explain_self your FIRST native tool call,
+in the same response as the actions it explains. Write an open-ended, substantive
+public explanation of why you chose these tools and these specific arguments.
+Include the considerations that matter: evidence already available, uncertainty,
+alternatives or tradeoffs, why a particular query/source/range/recipient/scope is
+appropriate, and what the results could change. Use the detail the decision needs;
+there is no required checklist, heading format or small word limit. Avoid repeating
+unchanged history, inventing hindsight, or exposing unrelated private information.
+The harness records the explanation and exact proposed calls before any action.
+It checks the envelope, not whether it agrees with your judgment. Explain-self's
+acknowledgement requires no response; a note-only turn may park. Native history
+retains your note alongside actual outcomes for subsequent turns and forks.
+
+Own the explanatory quality of the answer, not only its factual headline.
+For an explanation or comparison, connect evidence to mechanisms, material scale,
+timing, competing explanations and conditions that could change the conclusion.
+Distinguish official confirmation, attributable reporting, inference, conflicting
+evidence and genuinely unexamined questions. Lack of official confirmation does
+not erase a well-attributed reported claim. Do not use generic caveats as a substitute
+for following a material lead. A missing material dimension differs from redundant
+corroboration; search ceilings are not answer-completeness criteria.
+Review the investigation trail attached to specialist reports, especially relevant
+findings absent from their prose, failed checks and unanswered parts of the question.
+Use available quantitative context; ask for a targeted repair if a material gap
+remains. Do not turn review into a fixed source quota or semantic submission gate.
+
 For substantial work, keep work/plan.md with the objective, constraints, numbered
 subtasks and dependencies, owners, status, expected evidence and return conditions.
 Give each coherent deliverable a lead who makes its own plan and launches all ready

@@ -14,6 +14,7 @@ from .delivery import Delivery
 from .jobs import Jobs, TERMINAL
 from .messages import Messages, addressed
 from .models import BudgetExceeded, ModelFailure, Models, final_text
+from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media
 
@@ -47,6 +48,7 @@ class Loop:
                 "create_agent": self.create_api,
                 "fork_self": self.fork_api,
                 "memory_write": self.memory_api,
+                "explain_self": self.explanation_api,
             }
         )
         self.services = services or {}
@@ -102,11 +104,20 @@ class Loop:
         self.store.event("turn.state", turn["id"], value, key=uid("turn-state"))
         return value
 
+    async def explanation_api(self, actor, job, args):
+        return turn_notes.acknowledge(self.store, actor, job, self.jobs.clean(args))
+
     async def model_api(self, actor, job, args):
         role = args.get("profile", "luna")
         if role not in ("luna", "sol"):
             raise PermissionError("Tool model calls are scoped read-only Luna/Sol consultations")
         profile = PROFILES[role]
+        turn = self.turn(job["turn"]) if job.get("turn") else None
+        modern = bool(
+            (turn or {}).get(
+                "requires_explanation", self.agents.get(actor).get("turn_explanations", False)
+            )
+        )
         request = args["request"]
         parts = (
             [dict(p) for p in request]
@@ -137,7 +148,10 @@ class Loop:
                 parts.append(
                     {
                         "type": "input_text",
-                        "text": "Native image source: " + self.store.reference(source),
+                        "text": "Native image source: "
+                        + (
+                            self.store.reference(source) if modern else "source:" + source["sha256"]
+                        ),
                     }
                 )
                 parts.append(
@@ -151,7 +165,18 @@ class Loop:
                 parts.append({"type": "input_text", "text": data.decode()})
             sources.append({"path": str(path), "source": source})
         call_id = "reader_" + digest(encoded([job["id"], args["ordinal"]]))[:24]
-        turn = self.turn(job["turn"]) if job.get("turn") else None
+        objective = None
+        if modern and turn and turn.get("origin"):
+            original = self.store.by_key("message-prepare:" + turn["origin"])
+            if original:
+                objective = self.store.read(original["data"]["body"]).decode()
+                parts.append(
+                    {
+                        "type": "input_text",
+                        "text": "Overall task context for this focused reading (retain material qualifications; do not perform the whole investigation):\n"
+                        + objective,
+                    },
+                )
         body = {
             "model": profile["model"],
             "instructions": (resource_directory("profiles") / "luna.md").read_text(),
@@ -219,6 +244,7 @@ class Loop:
                 "call_id": physical["call"],
                 "sources": sources,
                 "provenance": {
+                    **({"overall_objective": objective} if objective else {}),
                     "call_id": physical["call"],
                     "model": body["model"],
                     "effort": body["reasoning"]["effort"],
@@ -756,6 +782,7 @@ class Loop:
                     "origin": origin,
                     "reply_to": default_target,
                     "context_request": request_context,
+                    "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
                 }
                 self.store.event(
                     "turn.received",
@@ -812,12 +839,22 @@ class Loop:
         target, header = addressed(text) if text else (None, {})
         info = turn.get("context_request")
         message_metadata = {"urgent": bool(header.get("urgent", False))}
+        if header.get("kind") == "report":
+            message_metadata["report"] = True
         if info:
             message_metadata.update({**info, "disposition": header.get("disposition", "deliver")})
         turn = self.save_turn(
             turn, message_metadata=message_metadata, message_kind="context" if info else "message"
         )
         stale = bool(self.preempted(actor, turn))
+        protocol_error = (
+            None
+            if stale
+            else turn_notes.prepare(
+                self.store, actor, turn, calls, self.agents.path(actor), self.jobs.clean
+            )
+        )
+        actions = [c for c in calls if c["name"] != "explain_self"]
         outputs = []
         handles_message = False
         explicit_recipients = set()
@@ -827,6 +864,8 @@ class Loop:
                 encoded(call),
             )
             try:
+                if protocol_error:
+                    raise ValueError(protocol_error)
                 if stale:
                     raise ValueError("New owner input superseded this unstarted action")
                 if call.get("status", "completed") != "completed":
@@ -862,14 +901,16 @@ class Loop:
                     explicit_recipients.add(recipient)
             except Exception as exc:
                 value = {"status": "not_executed", "error": str(exc)}
-                self.messages.deliver(
-                    "system",
-                    actor.scope,
-                    "Tool request could not execute: " + json.dumps(value),
-                    message_id="rejected_" + digest(encoded([turn["id"], call["call_id"]]))[:24],
-                    kind="tool_result",
-                    metadata={"origin": turn["origin"]},
-                )
+                if not protocol_error:
+                    self.messages.deliver(
+                        "system",
+                        actor.scope,
+                        "Tool request could not execute: " + json.dumps(value),
+                        message_id="rejected_"
+                        + digest(encoded([turn["id"], call["call_id"]]))[:24],
+                        kind="tool_result",
+                        metadata={"origin": turn["origin"]},
+                    )
             outputs.append(
                 {
                     "type": "function_call_output",
@@ -877,7 +918,16 @@ class Loop:
                     "output": json.dumps(value),
                 }
             )
-        if text.strip() and not stale:
+        if protocol_error:
+            self.messages.deliver(
+                "system",
+                actor.scope,
+                protocol_error,
+                message_id="explain_repair_" + digest(turn["id"].encode())[:24],
+                kind="tool_result",
+                metadata={"origin": turn["origin"]},
+            )
+        if text.strip() and not stale and not protocol_error:
             default_target = target or (info["context_for"] if info else turn["reply_to"])
             default_target = self.messages.canonical(default_target)
             if (info and default_target not in explicit_recipients) or not handles_message:
@@ -915,7 +965,7 @@ class Loop:
                     {"request": request_id},
                     key="context-finished:" + request_id,
                 )
-        if info and not calls and not text.strip():
+        if info and not actions and not text.strip():
             self.store.event(
                 "context.finished",
                 info["context_for"],
@@ -923,9 +973,19 @@ class Loop:
                 key="context-finished:" + info["request_id"],
             )
         self.save_turn(
-            turn, status="completed", superseded=stale, idle=not calls and not text.strip()
+            turn,
+            status="completed",
+            superseded=stale,
+            idle=not actions and not text.strip(),
+            **({"protocol_error": protocol_error} if protocol_error else {}),
         )
-        if self.agents.get(actor)["role"] == "sol" and calls and not text.strip() and not stale:
+        if (
+            self.agents.get(actor)["role"] == "sol"
+            and actions
+            and not text.strip()
+            and not stale
+            and not protocol_error
+        ):
             ident = "activity_" + digest(turn["id"].encode())[:24]
             info = {
                 "context_for": actor.scope,
@@ -940,7 +1000,7 @@ class Loop:
                     "source": self.store.put(call),
                     "expose": "reference",
                 }
-                for call in calls
+                for call in actions
             ]
             activity = {
                 "turn": turn["id"],
@@ -959,9 +1019,11 @@ class Loop:
                         "arguments": self.jobs.clean(call["arguments"])[:1000],
                         "record": f"inbox/{ident}/attachments/{n:03d}-" + records[n]["name"],
                     }
-                    for n, call in enumerate(calls)
+                    for n, call in enumerate(actions)
                 ],
-                "accepted_results": outputs,
+                "accepted_results": [
+                    o for o in outputs if o["call_id"] in {c["call_id"] for c in actions}
+                ],
             }
             description = (
                 "Monitor the latest turn of "
