@@ -135,6 +135,18 @@ The trail never commissions a summarizer, copies private model inputs/memory, or
 marks the identity finished. Ordinary coordination messages stay lightweight.
 A retry reuses the same timeline snapshot, even if other work finishes later.
 
+Astra marks an actual user answer with `kind: answer` in its final-field header.
+After verified delivery, later inputs for that same task use a frozen working view
+of the exact owner directions, delivered answer and subsequent native tool history.
+The full audit history and source grants stay intact, and late findings can produce
+corrections. Progress messages and undelivered answers do not select this view;
+new user directions or another task use the normal context. This selection needs
+no model-generated compaction and does not close identities or cancel jobs.
+Sol and Astra are instructed to deliver ready reports/answers before optional plan
+cleanup and memory/index maintenance. Independent cleanup can share the response.
+Memory edits still require exact owner approval. These prompts guide priorities;
+there is no semantic report-completion gate.
+
 Research guidance distinguishes redundant corroboration from missing material
 analysis: mechanisms, scale, timing, competing explanations and consequential
 conditions. Explicit readers receive the original task context alongside the focused

@@ -84,6 +84,14 @@ context, tracked by derived exposure receipts; discarded compaction evidence can
 be shown again. Exact explicit read_result requests remain unaffected. Bare short
 handles and prefixed citations transfer with the same sender authorization.
 
+An Astra final explicitly marked kind: answer selects a small continuation view
+only after delivery to the user. It retains exact relevant owner directions, the
+delivered answer, same-response native tool pairs and all subsequent native turns.
+New inputs remain complete and may require a correction. A new user instruction
+or another task restores normal history selection. This is a deliberate working
+view, not compaction, task completion, cancellation or memory approval. Report and
+answer delivery takes precedence over optional bookkeeping in the agent guidance.
+
 The scheduler launches independent tools concurrently, records one native result
 per call and parks without inference. Later results/messages can wake an agent.
 Terminal tool results return directly to their owner without purchasing another

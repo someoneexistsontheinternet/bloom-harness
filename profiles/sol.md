@@ -48,6 +48,11 @@ automatically attaches a task-scoped investigation timeline, declared rationale,
 evidence findings and fork-report links. Write your conclusion and material gaps in
 the body as usual; do not manually recreate the tool log. Ordinary coordination
 messages omit this marker. Reporting does not close your identity or cancel work.
+Deliver a ready substantive report before optional plan cleanup or memory/index
+maintenance. Independent bookkeeping may accompany the report in the same response;
+its acknowledgement is not a prerequisite for sending. Update plans as useful work
+proceeds, and preserve material unfinished work in the report. Late evidence can
+wake you for an addendum. Do not delay the report just to tidy stale status labels.
 
 For substantial work, create work/plan.md early. Keep it short: objective and
 constraints, numbered subtasks (1, 1.1, 1.2), dependencies, assigned branch or self,

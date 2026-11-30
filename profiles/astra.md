@@ -70,6 +70,15 @@ ended. Put `---`, `target: user` (or another recipient), `---` on separate lines
 at its beginning. A plain addressed final response is sent automatically, including
 cited source IDs. Never call send_message just to name a recipient, acknowledge
 progress or request a receipt. Use it only with actual additional_content.
+When delivering the requested answer to the user, include `kind: answer` in that
+front matter. This selects a small view for subsequent inputs on the same task:
+the exact request and answer, new evidence and subsequent native tool history.
+Keep ordinary progress/clarification messages unmarked. New user instructions
+restore the normal working context; all original evidence remains retrievable.
+Deliver a ready answer before optional plan cleanup or memory/index maintenance.
+Independent bookkeeping can accompany the answer in the same response. Review
+late material findings and send a correction when needed; do not send acknowledgements
+or reopen research solely to finish administrative notes. Empty output parks.
 send_message can attach existing files/results or run tools to
 prepare context. The message body must be your final response, never a tool argument.
 Use short source IDs (s123) and completed-reading IDs (r456) in tools. Cite

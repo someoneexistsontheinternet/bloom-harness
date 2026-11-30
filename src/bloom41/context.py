@@ -116,6 +116,99 @@ class Context:
         row = self.store.by_key("context-view:" + request["sha256"])
         return row["data"] if row else {}
 
+    def after_answer(self, actor, packages):
+        """An explicit delivered answer selects a view, never closes an identity."""
+        if actor != Actor("astra") or not packages or any(p["sender"] == "user" for p in packages):
+            return None
+        origins = {p.get("metadata", {}).get("origin") for p in packages}
+        if len(origins) != 1 or None in origins:
+            return None
+        for row in reversed(self.store.events("message.prepared")):
+            p = row["data"]
+            meta = p["metadata"]
+            if p["sender"] != actor.scope or p["recipient"] != "user" or not meta.get("answer"):
+                continue
+            history = self.store.by_key("turn-history:" + meta["turn"])
+            if (
+                meta.get("origin") not in origins
+                or not history
+                or not self.store.by_key("message-delivered:" + p["id"])
+                or self.instruction_inputs(actor, after=history["seq"])
+            ):
+                return None
+            return row
+        return None
+
+    def references_only(self, package):
+        return self.content(
+            {
+                **package,
+                "attachments": [
+                    {**a, "expose": "reference", "preview": None}
+                    for a in package["attachments"]
+                    if a.get("expose") != "grant"
+                ],
+            }
+        )
+
+    def answer_history(self, actor, answer, *, readings):
+        package = answer["data"]
+        meta = package["metadata"]
+        history = self.store.by_key("turn-history:" + meta["turn"])
+        key = "answer-working:" + actor.scope + ":" + package["id"]
+        view = self.store.by_key(key)
+        if not view:
+            directions = [
+                p
+                for p in self.instruction_inputs(actor, through=history["seq"])
+                if (p["metadata"].get("origin") or p["id"]) == meta["origin"]
+            ]
+            items = [
+                self.identity_prefix(actor),
+                {
+                    "role": "developer",
+                    "content": "You marked the following delivered message as an answer. "
+                    "This selected view contains its original directions, exact answer and subsequent "
+                    "native turns. Assess new inputs for material corrections or remaining work; "
+                    "send corrections promptly. Routine bookkeeping is optional and must not delay "
+                    "delivery. An empty response parks. Full originals remain in inbox/ and history/, "
+                    "including the answer turn at "
+                    + f"history/{history['seq']:012d}.json. "
+                    "Use source IDs or read_file for specific omitted evidence. Pending jobs remain "
+                    "active and memory edits still require your exact approval.",
+                },
+                *[self.references_only(p) for p in directions],
+                self.references_only(package),
+            ]
+            # A same-response action may still be running. Keep its real native
+            # call/output pair, rather than replacing it with a prose description.
+            turn = self.store.latest("turn.state", meta["turn"])["data"]
+            output = self.store.json(turn["response"])["output"]
+            if any(i.get("type") == "function_call" for i in output):
+                items += output + [
+                    i
+                    for i in self.store.json(history["data"]["items"])
+                    if i.get("type") == "function_call_output"
+                ]
+            view = self.store.event(
+                "context.working",
+                actor.scope,
+                {
+                    "answer": package["id"],
+                    "origin": meta["origin"],
+                    "through": history["seq"],
+                    "prefix": self.store.put(items),
+                },
+                key=key,
+            )
+        items = list(self.store.json(view["data"]["prefix"]))
+        for row in self.store.events(
+            "history.appended", actor.scope, after=view["data"]["through"]
+        ):
+            items.extend(self.store.json(row["data"]["items"]))
+            readings.update(row["data"].get("readings", []))
+        return items
+
     def history(self, actor, *, readings=None):
         snap = self.snapshot(actor)
         items = list(self.store.json(snap["data"]["prefix"]))
@@ -411,11 +504,16 @@ class Context:
             for d in definitions
         ]
 
-    def request(self, actor, packages, *, extra=(), episode=None):
+    def request(self, actor, packages, *, extra=(), episode=None, answer=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
         readings = set()
-        items = self.working_history(actor, episode or self.episode(packages), readings=readings)
+        answer = answer or self.after_answer(actor, packages)
+        items = (
+            self.answer_history(actor, answer, readings=readings)
+            if answer
+            else self.working_history(actor, episode or self.episode(packages), readings=readings)
+        )
         previous_readings = readings.copy()
         items += [self.content(p, shown_readings=readings) for p in packages] + list(extra)
         profile = snap["data"]["profile"]
@@ -450,6 +548,7 @@ class Context:
                 "base_instructions": snap["data"]["instructions"],
                 "readings": sorted(readings),
                 "new_readings": sorted(readings - previous_readings),
+                **({"answer": answer["subject"]} if answer else {}),
             },
             key="context-view:" + request_source["sha256"],
         )
@@ -596,19 +695,7 @@ class Context:
         # Input bodies carry exact instructions. Attachments retain their paths
         # and immutable originals instead of pinning bulk evidence in every memo.
         protected = (
-            [
-                self.content(
-                    {
-                        **p,
-                        "attachments": [
-                            {**a, "expose": "reference", "preview": None}
-                            for a in p["attachments"]
-                            if a.get("expose") != "grant"
-                        ],
-                    }
-                )
-                for p in self.protected_instructions(actor, through)
-            ]
+            [self.references_only(p) for p in self.protected_instructions(actor, through)]
             if role != "terra"
             else []
         )

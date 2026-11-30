@@ -731,7 +731,9 @@ class Loop:
         turn = pending_turn
         try:
             if turn is None:
-                await self.context.compact(actor, self.models)
+                answer = self.context.after_answer(actor, packages)
+                if not answer:
+                    await self.context.compact(actor, self.models)
                 ids = [p["id"] for p in packages]
                 ident = "turn_" + digest(encoded([actor.scope, ids]))[:24]
                 existing = self.turn(ident)
@@ -758,7 +760,10 @@ class Loop:
                     None,
                 )
                 request, definitions = self.context.request(
-                    actor, packages, episode=(request_context or {}).get("request_id")
+                    actor,
+                    packages,
+                    episode=(request_context or {}).get("request_id"),
+                    answer=answer,
                 )
                 origin = next(
                     (p["metadata"].get("origin") for p in packages if p["metadata"].get("origin")),
@@ -844,6 +849,8 @@ class Loop:
         message_metadata = {"urgent": bool(header.get("urgent", False))}
         if header.get("kind") == "report":
             message_metadata["report"] = True
+        if header.get("kind") == "answer" and actor == Actor("astra"):
+            message_metadata["answer"] = True
         if info:
             message_metadata.update({**info, "disposition": header.get("disposition", "deliver")})
         turn = self.save_turn(
