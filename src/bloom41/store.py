@@ -82,6 +82,7 @@ class Store:
             CREATE INDEX IF NOT EXISTS subjects ON events(kind,subject,seq);
         """)
         self.journal_stamp = None
+        self.references = {}
         self.sync()
 
     @contextmanager
@@ -219,6 +220,41 @@ class Store:
     def json(self, ref):
         return json.loads(self.read(ref))
 
+    def reference(self, ref):
+        """Stable workspace-wide name allocated by the authoritative journal sequence."""
+        checksum = ref["sha256"] if isinstance(ref, dict) else ref.removeprefix("source:")
+        if not re.fullmatch(r"[a-f0-9]{64}", checksum):
+            raise ValueError("Expected a complete immutable source identity")
+        if checksum in self.references:
+            return self.references[checksum]
+        self.sync()
+        key = "source-name:" + checksum
+        row = self.by_key(key)
+        if not row:
+            raw = self.read({"sha256": checksum})
+            try:
+                value = json.loads(raw)
+            except (ValueError, UnicodeError):
+                value = None
+            reading = isinstance(value, dict) and value.get("type") == "search_result"
+            row = self.event(
+                "source.named",
+                checksum,
+                {"sha256": checksum, "prefix": "r" if reading else "s"},
+                key=key,
+            )
+        name = row["data"]["prefix"] + str(row["seq"])
+        self.references[checksum] = name
+        return name
+
+    def present_reference(self, value):
+        """Unknown references remain explicit; rendering never invents source bytes."""
+        if not isinstance(value, str) or not re.fullmatch(r"source:[a-f0-9]{64}", value):
+            return value
+        if not (self.objects / value[7:]).is_file():
+            return value
+        return self.reference(value)
+
     def expose(self, ref, root, *, links=()):
         """Materialize an authorized, read-only source view; originals stay private."""
         directory = Path(root) / "sources"
@@ -228,9 +264,26 @@ class Store:
             atomic(path, raw)
         metadata = directory / (ref["sha256"] + ".json")
         previous = json.loads(metadata.read_bytes()) if metadata.exists() else {}
-        value = {**ref, "links": sorted(set(previous.get("links", [])).union(links))}
+        name = self.reference(ref)
+        value = {
+            **ref,
+            "reference": name,
+            "links": sorted(set(previous.get("links", [])).union(links)),
+        }
         if previous != value:
             atomic(metadata, encoded(value))
+        alias = directory / name
+        alias_metadata = directory / (name + ".json")
+        if not alias_metadata.exists() or json.loads(alias_metadata.read_bytes()) != value:
+            atomic(alias_metadata, encoded(value))
+        if not alias.is_symlink() or os.readlink(alias) != ref["sha256"]:
+            pending = directory / ("." + name + "." + uuid.uuid4().hex)
+            try:
+                pending.symlink_to(ref["sha256"])
+                os.replace(pending, alias)
+                sync_directory(directory)
+            finally:
+                pending.unlink(missing_ok=True)
         return path
 
     def close(self):

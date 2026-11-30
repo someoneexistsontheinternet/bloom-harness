@@ -332,7 +332,7 @@ def main():
                 print(json.dumps({"events": len(store.events()), "status": "rebuilt_from_files"}))
             elif args.command == "inbox":
                 for package in Messages(store).pending(args.recipient):
-                    print(store.read(package["body"]).decode())
+                    print(Messages(store).display(package))
             elif args.command == "tools":
                 from .tool import discover
 

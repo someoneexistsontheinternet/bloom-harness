@@ -8,6 +8,7 @@ import re
 from .agents import Agents
 from .evidence import SearchResult
 from .messages import Messages
+from .references import CITATION
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
 
@@ -329,7 +330,7 @@ class Delivery:
         # A typed published-source citation is a request to share that source,
         # not a private filesystem path. Missing references never block prose.
         missing = []
-        for source_id in dict.fromkeys(re.findall(r"\bsource:[a-f0-9]{64}\b", text)):
+        for source_id in dict.fromkeys(CITATION.findall(text)):
             try:
                 selected = await self.attach_file(
                     actor, job, {"path": source_id, "reference": True}

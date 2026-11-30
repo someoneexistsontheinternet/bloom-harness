@@ -117,7 +117,7 @@ class SearchResult:
             "reference_files": [self.result_id, *value["reference_files"]],
         }
 
-    def preview(self, max_chars=12_000):
+    def preview(self, max_chars=12_000, *, render=lambda value: value):
         header = "Completed SearchResult; existing reading, not a new extraction:\n"
         budget = max_chars - len(header) - 64
         value = self.record()
@@ -155,16 +155,16 @@ class SearchResult:
                 "full_result": "read_result(result_id); original bytes via source_id",
             },
         }
-        if len(encoded(view).decode()) > budget:
+        if len(encoded(render(view)).decode()) > budget:
             return (
                 "Completed SearchResult "
-                + self.result_id
+                + render({"result_id": self.result_id})["result_id"]
                 + ": metadata exceeds compact-view size. Use read_result; full reading and originals retained."
             )
         for field, entries in (("passages", passages), ("omission_summaries", summaries)):
             for item in entries:
                 view[field].append(item)
-                if len(encoded(view).decode()) > budget:
+                if len(encoded(render(view)).decode()) > budget:
                     view[field].pop()
                     break
         view["preview"].update(
@@ -173,7 +173,7 @@ class SearchResult:
             complete=len(view["passages"]) == len(passages)
             and len(view["omission_summaries"]) == len(summaries),
         )
-        return header + encoded(view).decode()
+        return header + encoded(render(view)).decode()
 
     @staticmethod
     def embedded_ids(value):

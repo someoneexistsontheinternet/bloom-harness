@@ -137,7 +137,7 @@ class Loop:
                 parts.append(
                     {
                         "type": "input_text",
-                        "text": "Native image source: source:" + source["sha256"],
+                        "text": "Native image source: " + self.store.reference(source),
                     }
                 )
                 parts.append(
@@ -1056,7 +1056,7 @@ class Loop:
                     for package in self.messages.pending("user"):
                         key = "cli-output:" + package["id"]
                         if not self.store.by_key(key):
-                            self.output(self.store.read(package["body"]).decode())
+                            self.output(self.messages.display(package))
                             self.store.event(
                                 "channel.delivered", package["id"], {"channel": "cli"}, key=key
                             )

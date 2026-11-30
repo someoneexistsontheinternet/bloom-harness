@@ -89,7 +89,8 @@ async def test_source_reference_forwarding_copies_dependencies_without_private_a
         (packet,) = loop.messages.pending("astra")
         assert loop.store.read(packet["body"]).decode() == text
         assert loop.delivery.path(Actor("astra"), raw_id).read_bytes() == original.encode()
-        assert artifact in loop.context.content(packet)["content"][1]["text"]
+        assert loop.store.reference(artifact) in loop.context.content(packet)["content"][1]["text"]
+        assert artifact in loop.store.read(packet["body"]).decode()
         published = json.loads(loop.delivery.path(Actor("astra"), artifact).read_bytes())
         assert published["reference_files"] == [raw_id]
         assert not loop.store.events("model.started")

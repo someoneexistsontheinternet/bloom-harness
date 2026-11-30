@@ -10,6 +10,7 @@ import yaml
 
 from .agents import Actor, Agents
 from .store import atomic, digest, encoded, identifier, sync_directory
+from .references import citation_view
 
 
 def addressed(text):
@@ -141,6 +142,9 @@ class Messages:
                     shutil.rmtree(staged)
         for item in items:
             self.store.expose(item["source"], target.parent, links=item.get("links", []))
+        rendered, citations = citation_view(self.store, text, items)
+        atomic(destination / "message.view.md", rendered.encode())
+        atomic(destination / "citations.json", encoded(citations))
         receipt = self.store.event(
             "message.delivered",
             message_id,
@@ -153,6 +157,11 @@ class Messages:
             "status": "delivered",
             "receipt": receipt["key"],
         }
+
+    def display(self, package):
+        return citation_view(
+            self.store, self.store.read(package["body"]).decode(), package["attachments"]
+        )[0]
 
     def pending(self, recipient):
         target = self.inbox(recipient)

@@ -48,8 +48,10 @@ send_message just to specify a recipient or request permission/a receipt for sen
 An empty response parks; no acknowledgement message is required.
 You own the supporting context accompanying your message. send_message can attach
 file revisions, reuse existing results and execute specific contextual tools.
-Use published source:<sha256> IDs for evidence citations and file reads. Sources
-named in your final text are forwarded with their declared supporting files.
+Use short source IDs (s123) and completed-reading IDs (r456) in tools. Cite
+meaningful titles as [source title](source:r456); the reading retains its public
+URL and original capture. Cited IDs are forwarded with their supporting files.
+Full source:<sha256> references remain valid for older history.
 search/extract return result_id for a completed reading and source_id for original
 document bytes. When forwarding a reading, cite or attach result_id so Astra gets
 its question, exact excerpts, summaries, images and limitations together. Use

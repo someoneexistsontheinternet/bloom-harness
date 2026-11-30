@@ -49,7 +49,9 @@ async def test_inherited_attachments_are_readable_in_fork_and_monitor_real_worke
     child = branch(loop, packages=[package])
     path = Path("inbox/source/attachments") / package["attachments"][0]["name"]
     absolute = loop.agents.path("astra") / path
-    assert "Attachment: " + str(absolute) in encoded(loop.context.content(package)).decode()
+    reference = loop.store.reference(package["attachments"][0]["source"])
+    assert "Attachment: " + reference in encoded(loop.context.content(package)).decode()
+    assert loop.delivery.path(child, reference).read_bytes() == absolute.read_bytes()
     parent_input = loop.store.json(
         loop.store.latest("branch.created", child.scope)["data"]["seed"]["request"]
     )["input"]

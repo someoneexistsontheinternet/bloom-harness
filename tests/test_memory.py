@@ -258,7 +258,8 @@ async def test_compaction_counts_real_directions_and_does_not_pin_tool_or_peer_p
         )
     )
     assert evidence not in history and "Peer report" not in history
-    assert "evidence.txt" in history and ref["sha256"] in history
+    assert "evidence.txt" in history and loop.store.reference(ref) in history
+    assert loop.delivery.path(astra, loop.store.reference(ref)).read_text() == evidence
     original = loop.store.json(loop.context.snapshot(astra)["data"]["original"])
     assert evidence in json.dumps(original)
     for n in range(5):

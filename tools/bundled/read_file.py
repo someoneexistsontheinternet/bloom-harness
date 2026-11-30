@@ -13,7 +13,7 @@ async def run(
     start_char: int | None = None,
     end_char: int | None = None,
 ):
-    """Read exact text without inference, list a directory, or expose a native image. Use 1-based inclusive line ranges OR 0-based half-open character ranges. Large ranges return an exact page with next_start_char and requested_end_char; continue with those character bounds. Paths accept published source:<sha256> IDs, work-relative paths, or explicit memory/tools/inbox/history paths."""
+    """Read exact text without inference, list a directory, or expose a native image. Use 1-based inclusive line ranges OR 0-based half-open character ranges. Large ranges return an exact page with next_start_char and requested_end_char; continue with those character bounds. Paths accept granted short s/r references, legacy source:<sha256> IDs, work-relative paths, or explicit memory/tools/inbox/history paths."""
     target = tool.path(path)
     if target.is_dir():
         return {

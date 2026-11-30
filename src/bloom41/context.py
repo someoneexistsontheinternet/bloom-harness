@@ -8,6 +8,7 @@ from .agents import Actor, Agents, PROFILES
 from .evidence import SearchResult
 from .models import final_text, visible
 from .messages import Messages
+from .references import project
 from .store import atomic, digest, encoded, uid
 from .tokens import count, limit
 from .tool import discover
@@ -285,25 +286,32 @@ class Context:
             attachment = Path("inbox") / package["id"] / "attachments" / item["name"]
             if not legacy_paths:
                 attachment = Messages(self.store).inbox(package["recipient"]).parent / attachment
+            short = self.store.reference(item["source"]) if not legacy_paths else None
+            render = lambda value: project(value, self.store.present_reference)
             parts.append(
                 {
                     "type": "input_text",
                     "text": "Attachment: "
-                    + str(attachment)
-                    + "; source "
-                    + item["source"]["sha256"]
                     + (
-                        ""
+                        str(attachment) + "; source " + item["source"]["sha256"]
                         if legacy_paths
-                        else "; portable read/citation: source:" + item["source"]["sha256"]
+                        else short
+                        + " ("
+                        + item["name"].replace(item["source"]["sha256"], short)
+                        + "); cite as source:"
+                        + short
                     ),
                 }
             )
             if item.get("expose") == "reference":
                 reference_id = "source:" + item["source"]["sha256"]
                 if item.get("preview") and reference_id not in shown_results:
+                    preview = item["preview"]
+                    reading = SearchResult.maybe(self.store.read(item["source"]))
+                    if reading and not legacy_paths:
+                        preview = reading.preview(render=render)
                     parts.append(
-                        {"type": "input_text", "text": "Tool-provided summary:\n" + item["preview"]}
+                        {"type": "input_text", "text": "Tool-provided summary:\n" + preview}
                     )
                     shown_results.add(reference_id)
                 parts.append(
@@ -324,14 +332,24 @@ class Context:
                 )
             else:
                 try:
-                    parts.append({"type": "input_text", "text": raw.decode()})
+                    text = raw.decode()
                     if media == "application/json":
                         try:
-                            shown_results.update(SearchResult.embedded_ids(json.loads(raw)))
-                            if SearchResult.maybe(raw):
+                            value = json.loads(raw)
+                            shown_results.update(SearchResult.embedded_ids(value))
+                            reading = SearchResult.maybe(raw)
+                            if reading:
                                 shown_results.add("source:" + item["source"]["sha256"])
+                            # A derived tool/result view may shorten reference metadata.
+                            # A user-supplied JSON file remains exact evidence.
+                            if not legacy_paths and (
+                                reading
+                                or ("job" in item and not item.get("provenance", {}).get("path"))
+                            ):
+                                text = encoded(render(value)).decode()
                         except (ValueError, TypeError):
                             pass
+                    parts.append({"type": "input_text", "text": text})
                 except UnicodeError:
                     parts.append(
                         {

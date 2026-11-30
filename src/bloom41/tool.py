@@ -12,6 +12,7 @@ import types
 import uuid
 
 from .store import digest, identifier
+from .references import SHORT
 
 
 def annotation(node):
@@ -160,6 +161,33 @@ def resolve_path(root, value, *, read_roots=(), shared=None, memory=None, write=
     root = Path(root).resolve()
     grants = [Path(p).resolve() for p in read_roots]
     source = re.fullmatch(r"source:([a-f0-9]{64})", str(value))
+    short = SHORT.fullmatch(str(value))
+    if short:
+        if write:
+            raise PermissionError("Published sources are read-only")
+        for grant in (root, *grants):
+            directory = grant / "sources"
+            metadata = directory / (short[1] + ".json")
+            if not metadata.is_file():
+                continue
+            if not directory.resolve().is_relative_to(
+                grant
+            ) or not metadata.resolve().is_relative_to(directory.resolve()):
+                raise PermissionError("Source reference escapes its read grant")
+            record = json.loads(metadata.read_bytes())
+            checksum = record.get("sha256", "")
+            if record.get("reference") != short[1] or not re.fullmatch(r"[a-f0-9]{64}", checksum):
+                raise ValueError("Invalid published source reference")
+            candidate = (directory / checksum).resolve()
+            if not candidate.is_relative_to(directory.resolve()):
+                raise PermissionError("Published source escapes its read grant")
+            alias = directory / short[1]
+            if alias.exists() and alias.resolve() != candidate:
+                raise ValueError("Published alias differs from its recorded identity")
+            if not candidate.is_file() or digest(candidate.read_bytes()) != checksum:
+                raise ValueError("Published source differs from its immutable identity")
+            return candidate
+        raise FileNotFoundError("Source has not been published to this identity: " + str(value))
     if source:
         if write:
             raise PermissionError("Published sources are read-only")
@@ -239,6 +267,16 @@ class Tool:
         self.shared = (
             Path(specification["shared_root"]) if specification.get("shared_root") else None
         )
+
+    def reference(self, value):
+        """Return the short name from an already granted source, without a broker call."""
+        path = self.path(value)
+        metadata = path.with_name(path.name + ".json")
+        if path.parent.name == "sources" and metadata.is_file():
+            record = json.loads(metadata.read_bytes())
+            if record.get("sha256") == path.name and SHORT.fullmatch(record.get("reference", "")):
+                return record["reference"]
+        return value
 
     def path(self, value, *, write=False):
         return resolve_path(

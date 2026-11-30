@@ -54,7 +54,11 @@ async def run(
         answer = await tool.model(
             "Inspect this native image for the actual question. Return JSON with summary and limitations. Distinguish visible facts from inference.\n"
             + json.dumps(
-                {"question": question, "source_id": source_id, "context": reading_context},
+                {
+                    "question": question,
+                    "source_id": tool.reference(source_id),
+                    "context": reading_context,
+                },
                 sort_keys=True,
             ),
             sources=[source_id],
@@ -93,8 +97,7 @@ async def run(
                     "text": json.dumps(
                         {
                             "question": question,
-                            "source_id": source_id,
-                            "source_sha256": checksum,
+                            "source_id": tool.reference(source_id),
                             "context": reading_context,
                             "range_start_char": window.start,
                             "range_end_char": window.end,

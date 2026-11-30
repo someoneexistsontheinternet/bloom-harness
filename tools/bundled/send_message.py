@@ -1,4 +1,5 @@
 import asyncio
+from bloom41.references import is_reference
 
 HANDLES_MESSAGE = True
 NOTIFY_ON_SUCCESS = False
@@ -31,7 +32,7 @@ async def run(tool, recipient: str, additional_content: dict):
         attachments.extend([record["id"], *record.get("related", [])])
 
     async def existing(handle):
-        if isinstance(handle, str) and handle.startswith("source:"):
+        if is_reference(handle):
             return await tool.request("attach_file", path=handle, reference=True)
         result = await tool.wait_result(handle)
         return await tool.request("attach_value", name=handle + ".json", value=result)

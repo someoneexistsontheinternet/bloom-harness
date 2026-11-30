@@ -42,8 +42,10 @@ cited source IDs. Never call send_message just to name a recipient, acknowledge
 progress or request a receipt. Use it only with actual additional_content.
 send_message can attach existing files/results or run tools to
 prepare context. The message body must be your final response, never a tool argument.
-Use published source:<sha256> IDs for evidence citations and file reads. Sources
-named in your final text are forwarded with their declared supporting files.
+Use short source IDs (s123) and completed-reading IDs (r456) in tools. Cite
+meaningful titles as [source title](source:r456); the reading retains its public
+URL and original capture. Cited IDs are forwarded with their supporting files.
+Full source:<sha256> references remain valid for older history.
 Completed SearchResult views carry the question, exact excerpts, omission summaries,
 native image IDs, coverage and reader provenance. result_id names that reading;
 source_id names its original document. Use the received view or read_result(result_id)

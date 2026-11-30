@@ -58,6 +58,15 @@ text forwards it and its declared supporting sources. Recipients get read-only
 local copies without access to the sender's private directories. Final-field text
 is preserved unchanged. Owners can read their own fork outputs.
 
+New model-facing evidence metadata uses stable workspace-wide `s123` source and
+`r456` completed-reading handles. Their immutable journal registrations survive
+reindexing and handoffs; tools resolve them only through the actor's existing
+source grants. Full hashes remain internal and old `source:<sha256>` references
+still work. Original files, quotes, native histories and canonical SearchResult
+JSON are unchanged. Cite `[title](source:r456)` in final text. CLI/inbox display
+and derived `message.view.md`/`citations.json` resolve available reading URLs;
+`message.txt` and the recorded final body remain exact.
+
 `read_file` returns exact text pages with explicit continuation coordinates; it
 never replaces the requested range with an LLM summary. Generic result delivery
 and large shell output likewise perform no inference. Large results retain their
