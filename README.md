@@ -143,6 +143,8 @@ The full audit history and source grants stay intact, and late findings can prod
 corrections. Progress messages and undelivered answers do not select this view;
 new user directions or another task use the normal context. This selection needs
 no model-generated compaction and does not close identities or cancel jobs.
+Substantial growth of the continuation returns it to normal pressure handling;
+a newer owner-approved compaction supersedes the older selected view.
 Sol and Astra are instructed to deliver ready reports/answers before optional plan
 cleanup and memory/index maintenance. Independent cleanup can share the response.
 Memory edits still require exact owner approval. These prompts guide priorities;
@@ -187,7 +189,7 @@ browser-page queue. Astra's largest text-input estimate reached 423,035 tokens.
 The final lead report forwarded 74 reading attachments, 73 already received by
 Astra; repeated reading previews remain an identifiable context-cost issue.
 
-The subsequent handoff/context fixes pass 217 offline tests, including large report
+The subsequent handoff/context fixes pass 218 offline tests, including large report
 trees, original-byte access, repeated transfers, compaction, partial readings,
 short-handle forwarding, cross-identity denial and late corrections. A read-only
 projection of the 18 retained FRMI reports reduces inserted text from 754,874 to

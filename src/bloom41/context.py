@@ -136,6 +136,18 @@ class Context:
                 or self.instruction_inputs(actor, after=history["seq"])
             ):
                 return None
+            snapshot = self.store.latest("context.snapshot", actor.scope)["data"]
+            if snapshot.get("approval") and snapshot["through"] >= history["seq"]:
+                return None  # A newer owner-approved memo supersedes this view.
+            view = self.store.by_key("answer-working:" + actor.scope + ":" + p["id"])
+            if view:
+                items = self.store.json(view["data"]["prefix"])
+                for later in self.store.events(
+                    "history.appended", actor.scope, after=history["seq"]
+                ):
+                    items += self.store.json(later["data"]["items"])
+                if count(encoded(visible(items)).decode()) > 250_000:
+                    return None  # Substantial new work uses normal pressure/compaction policy.
             return row
         return None
 

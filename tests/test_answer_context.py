@@ -166,3 +166,24 @@ async def test_answer_actions_keep_native_pairs_and_late_correction_can_be_deliv
         )
     finally:
         loop.store.close()
+
+
+async def test_long_continuation_and_new_approved_memo_restore_normal_policy(tmp_path):
+    loop = Loop(tmp_path, Scripted())
+    actor = Actor("astra")
+    try:
+        await answered(loop)
+        package = late(loop)
+        loop.context.request(actor, [package])
+        loop.context.append(
+            actor, [{"role": "user", "content": "later " * 260_000}], key="large-later-work"
+        )
+        assert loop.context.after_answer(actor, [package]) is None
+        loop.models.grant(1)
+        assert await loop.context.compact(actor, loop.models, force=True)
+        assert loop.context.after_answer(actor, [package]) is None
+        request, _ = loop.context.request(actor, [package])
+        assert "Owner-approved working memo" in json.dumps(request["input"])
+        assert "later later later" not in json.dumps(request["input"])
+    finally:
+        loop.store.close()
