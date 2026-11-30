@@ -2,6 +2,8 @@ INTERACTIVE = True
 NOTIFY_ON_SUCCESS = False
 
 
-async def run(tool, explanation: str, wait: bool = False):
-    """Explain your chosen tool actions before they execute. Write an open-ended public account of the considerations behind each tool choice and its specific arguments: relevant evidence and uncertainty, alternatives or tradeoffs that matter, why this scope/query/source/range/recipient is appropriate, and how the results will inform your work. Use as much detail as the decision needs; no fixed template or headings are required. Keep it grounded in available evidence, and distinguish intentions from observed results. Call this FIRST and include the ACTUAL action tool calls in the SAME response; do not stop after declaring what you intend to call or wait for this acknowledgement. If deliberately waiting without tools or a final message, set wait=true (or return an entirely empty response). It records your declared rationale with exact proposed calls, makes no model call, and needs no acknowledgement turn. Final-field text remains the outgoing message."""
-    return await tool.request("explain_self", explanation=explanation, wait=wait)
+async def run(tool, explanation: str, tools_calling: list[str], wait: bool = False):
+    """Leave an open-ended note about what you noticed and what led to your next actions. Put whatever helps the lead follow your work later without reading the full rollout; no required format or length. List the tool names you intend to call in tools_calling, then emit the actual native calls in the SAME response after this one. The list is a note, not an executable batch. No acknowledgement turn is needed. To deliberately wait, use tools_calling=[] and wait=true, or return an empty response. Final-field text remains your outgoing message."""
+    return await tool.request(
+        "explain_self", explanation=explanation, tools_calling=tools_calling, wait=wait
+    )

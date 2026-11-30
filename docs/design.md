@@ -40,8 +40,11 @@ argument. Explicit final targets apply to Terra too; redirected context notes
 retain the original requester but never import another recipient's inbox inputs.
 
 Tool-calling turns for new identities start with a native explain_self call. Its
-explanation argument is open-ended public rationale for the selected tools
-and their specific arguments; it has no mandatory headings or small length limit.
+explanation argument is an open-ended note about what the agent noticed and what
+led to its next actions; it has no mandatory headings or small length limit.
+tools_calling is a list of intended tool names, kept alongside the actual calls.
+It encourages same-response calls without duplicating their arguments or dispatching
+from the list. Differences from the actual batch are recorded, not gated.
 The loop structurally validates and durably binds that declaration to the exact
 proposed batch before preparing any jobs. Invalid envelopes receive one repair
 input for the unexecuted batch. No semantic reviewer approves the explanation.
@@ -57,7 +60,7 @@ historical output is rewritten to insert a fabricated rationale.
 A final-field header may explicitly mark kind: report. Reports remain ordinary
 messages, independent of assignment completion. Sender preparation automatically
 attaches a task-scoped investigation trace assembled from immutable receipts and
-public declarations. It includes actual operations/statuses, material reader
+recorded explanations. It includes actual operations/statuses, material reader
 summaries and limitations even if omitted from prose, and child report references.
 Received evidence is distinguished from a new reading; recorded availability is
 not a claim of verification. Scope excludes unrelated assignments and private

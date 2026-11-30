@@ -72,20 +72,25 @@ never replaces the requested range with an LLM summary. Generic result delivery
 and large shell output likewise perform no inference. Large results retain their
 full bytes and source references; a tool-provided summary may accompany them.
 
-New identities require `explain_self(explanation=...)` as the first native call
-of a tool-calling response, followed by its independent actions in the same response.
-The explanation is open-ended public prose about the chosen tools and their specific
-arguments, with the detail needed to understand relevant evidence, uncertainty,
-alternatives and tradeoffs. There is no fixed checklist or small word limit. The
-harness persists the declaration and exact proposed calls before submitting jobs.
+New identities require `explain_self(explanation=..., tools_calling=[...])` as the
+first native call of a tool-calling response, followed by its independent actions
+in the same response.
+The explanation is an open-ended note about what the agent noticed and what led to
+its next actions, so the recipient can follow the work without the full rollout.
+There is no fixed checklist or small word limit. The harness persists the declaration
+and exact proposed calls before submitting jobs.
+`tools_calling` lists intended tool names as a cue to emit the actual calls in
+that response. It is recorded alongside the operations that ran; its order,
+duplicates or differences from those calls are not another execution gate.
+The list itself never executes tools.
 Validation checks presence, ordering and a nonempty string, not the quality of a
 conclusion. An invalid batch executes no tools and receives one explicit repair
 input for the whole batch. Valid explanations buy no additional model turn, their
 acknowledgements do not wake the owner. Include the actual actions in that same
 response; a declaration of intended work alone receives a repair input. To
-deliberately park with an explanation, set `wait=true`; an entirely empty response
-also parks. Native
-outputs and `outbound/<turn>/explanation.txt` preserve the declaration. Existing
+deliberately park with an explanation, use `tools_calling=[]` and `wait=true`;
+an entirely empty response also parks. Native outputs and
+`outbound/<turn>/explanation.txt` preserve the declaration. Existing
 frozen turns/identities retain their recorded contract; new profiles and tools are
 seeded into fresh identities rather than rewriting old benchmark histories.
 
@@ -107,7 +112,7 @@ question, and retain it in reading provenance. These changes make decisions and
 coverage inspectable; they do not by themselves establish better answer quality.
 
 This checkpoint passes 186 offline tests and macOS/Linux CI. A bounded live Sol
-report delivered five public explanations, twenty completed operations and its
+report delivered five explanations, twenty completed operations and its
 available readings into Astra's actual model input with verified source grants.
 A targeted filing check retained native images and the broader question in two
 medium-effort reader requests. These are controlled checks, not a fresh complete
@@ -641,7 +646,7 @@ To inspect a completed run without starting the harness:
 The exporter checks the read-only index against every journal original and writes
 an interactive operation timeline, a Chrome trace, an overlap-aware timing summary
 and explicit causal links. Optional detail files retain visible requests, responses
-and results while omitting native private reasoning and image bytes. These outputs
+and results in a compact view. These outputs
 can still contain task content; they are local diagnostics, not a public export.
 Original receipts and payloads are unchanged. Outputs must be outside the runtime
 workspace; use a fresh destination for each source run.

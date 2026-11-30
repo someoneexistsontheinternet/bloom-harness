@@ -30,11 +30,10 @@ def scripted_response(request, response):
         return response
     output = response.get("output", [])
     calls = [item for item in output if item.get("type") == "function_call"]
-    if (
-        any(t.get("name") == "explain_self" for t in request.get("tools", []))
-        and calls
-        and not any(c.get("name") == "explain_self" for c in calls)
-    ):
+    explanation_tool = next(
+        (t for t in request.get("tools", []) if t.get("name") == "explain_self"), None
+    )
+    if explanation_tool and calls and not any(c.get("name") == "explain_self" for c in calls):
         why = {
             "type": "function_call",
             "name": "explain_self",
@@ -42,7 +41,12 @@ def scripted_response(request, response):
             "arguments": json.dumps(
                 {
                     "explanation": "Scripted test rationale: these fixed calls exercise the asserted scenario: "
-                    + ", ".join(c["name"] for c in calls)
+                    + ", ".join(c["name"] for c in calls),
+                    **(
+                        {"tools_calling": list(dict.fromkeys(c["name"] for c in calls))}
+                        if "tools_calling" in explanation_tool["parameters"]["properties"]
+                        else {}
+                    ),
                 }
             ),
         }

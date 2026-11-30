@@ -127,7 +127,8 @@ class DemoProvider:
                         "explanation": "This scripted demonstration delegates arithmetic, computes it with the shell, "
                         "and forwards the actual command output so the recipient can check the result. "
                         "The chosen arguments belong to that bounded 2+2 demonstration: "
-                        + ", ".join(c["name"] for c in calls)
+                        + ", ".join(c["name"] for c in calls),
+                        "tools_calling": list(dict.fromkeys(c["name"] for c in calls)),
                     },
                     "explain-" + calls[0]["call_id"],
                 ),

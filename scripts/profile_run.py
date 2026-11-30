@@ -56,12 +56,12 @@ def subtract(intervals, excluded):
 
 
 def public(value, roots=(), depth=0):
-    """A visible projection, never the provider's private reasoning or credentials."""
+    """A compact display projection with credential redaction."""
     if depth > 80:
         return "[deep value omitted; original retained]"
     if isinstance(value, dict):
         if value.get("type") in ("reasoning", "reasoning_summary", "reasoning_text"):
-            return {"type": "private_reasoning_omitted"}
+            return {"type": "provider_block_omitted"}
         if value.get("type") == "message" and value.get("phase") not in (
             None,
             "commentary",

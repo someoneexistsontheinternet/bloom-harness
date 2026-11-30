@@ -43,9 +43,16 @@ def note(
     explanation="I will read this specific file to check the original qualification before reporting.",
     *,
     wait=False,
+    tools_calling=(),
 ):
     return call(
-        "explain_self", {"explanation": explanation, **({"wait": True} if wait else {})}, "why"
+        "explain_self",
+        {
+            "explanation": explanation,
+            **({"wait": True} if wait else {}),
+            **({"tools_calling": list(tools_calling)} if tools_calling is not None else {}),
+        },
+        "why",
     )
 
 
@@ -55,6 +62,15 @@ def note(
         [],
         [call("explain_self", {"explanation": " "}, "why")],
         [call("explain_self", {"extra": "invented field"}, "why")],
+        [call("explain_self", {"explanation": "Inspect the file."}, "why")],
+        [
+            call(
+                "explain_self",
+                {"explanation": "Inspect the file.", "tools_calling": "read_file"},
+                "why",
+            )
+        ],
+        [call("explain_self", {"explanation": "Inspect the file.", "tools_calling": [42]}, "why")],
     ],
 )
 def test_missing_or_invalid_note_rejects_whole_batch_before_effects(tmp_path, prefix):
@@ -95,10 +111,11 @@ def test_note_must_precede_actions_and_declares_exact_arguments(tmp_path):
         "The qualification is on lines3–8; checking that range preserves the date and condition. "
         * 300
     )
-    dispatch(loop, Actor("astra"), "valid", [note(detailed), action])
+    dispatch(loop, Actor("astra"), "valid", [note(detailed, tools_calling=["read_file"]), action])
     row = loop.store.by_key("turn-explained:valid")
     assert loop.store.read(row["data"]["explanation"]).decode() == detailed
     assert loop.store.json(row["data"]["actions"]) == [action]
+    assert row["data"]["tools_calling"] == ["read_file"]
     assert row["seq"] < min(e["seq"] for e in loop.store.events("job.state"))
     assert any(
         json.loads(item["arguments"])["explanation"] == detailed
@@ -112,7 +129,12 @@ def test_note_must_precede_actions_and_declares_exact_arguments(tmp_path):
 def test_note_announcing_work_without_actions_is_repaired_and_visible_in_trail(tmp_path):
     loop = Loop(tmp_path, Scripted())
     owner = actor(loop)
-    turn = dispatch(loop, owner, "intent-only", [note("I will inspect the source next.")])
+    turn = dispatch(
+        loop,
+        owner,
+        "intent-only",
+        [note("I will inspect the source next.", tools_calling=["read_file"])],
+    )
     assert "Include the actual tool calls" in turn["protocol_error"]
     assert not loop.jobs.states()
     assert len(loop.messages.pending(owner)) == 1
@@ -136,7 +158,12 @@ def test_frozen_note_tool_without_wait_retains_original_note_only_contract(tmp_p
     path.write_text(
         'NOTIFY_ON_SUCCESS = False\nasync def run(tool, explanation: str):\n    return await tool.request("explain_self", explanation=explanation)\n'
     )
-    turn = dispatch(loop, owner, "old-note", [note("An old contract permits this note alone.")])
+    turn = dispatch(
+        loop,
+        owner,
+        "old-note",
+        [note("An old contract permits this note alone.", tools_calling=None)],
+    )
     assert "protocol_error" not in turn and turn["idle"]
     assert [j["name"] for j in loop.jobs.states()] == ["explain_self"]
     declaration = loop.store.by_key("turn-explained:old-note")["data"]
@@ -152,7 +179,7 @@ def test_frozen_note_tool_without_wait_retains_original_note_only_contract(tmp_p
             loop.store,
             owner,
             recovered,
-            [note("An old contract permits this note alone.")],
+            [note("An old contract permits this note alone.", tools_calling=None)],
             loop.agents.path(owner),
             lambda text: text,
         )
@@ -160,6 +187,71 @@ def test_frozen_note_tool_without_wait_retains_original_note_only_contract(tmp_p
     )
     assert loop.store.by_key("turn-explained:old-recorded-note") == saved
     loop.store.close()
+
+
+@pytest.mark.parametrize("intended", [["read_file"], ["bash"], []])
+async def test_intended_names_are_a_note_not_an_executable_batch(tmp_path, intended):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    owner = Actor("astra")
+    root = loop.agents.path(owner)
+    (root / "work/first.txt").write_text("First exact source")
+    (root / "work/second.txt").write_text("Second exact source")
+    turn = dispatch(
+        loop,
+        owner,
+        "reads",
+        [
+            note("The files appear to disagree; inspect both originals.", tools_calling=intended),
+            call("read_file", {"path": "work/first.txt"}, "first"),
+            call("read_file", {"path": "work/second.txt"}, "second"),
+        ],
+    )
+    assert not turn.get("protocol_error")
+    jobs = loop.jobs.states()
+    assert [j["name"] for j in jobs] == ["explain_self", "read_file", "read_file"]
+    await loop.jobs.start()
+    try:
+        for job in jobs:
+            settled = await done(loop.jobs, job["id"])
+            assert settled["status"] == "completed", settled
+        texts = {
+            loop.store.json(loop.jobs.get(j["id"])["result"])["text"]
+            for j in jobs
+            if j["name"] == "read_file"
+        }
+        assert texts == {"First exact source", "Second exact source"}
+        trace = reports.build(loop.store, owner, turn, "user", "send")
+        decision = next(s for s in trace["steps"] if s["kind"] == "decision")
+        assert decision["tools_calling"] == intended
+        with pytest.raises(PermissionError):
+            await loop.explanation_api(
+                owner, jobs[0], {**jobs[0]["arguments"], "tools_calling": ["forged"]}
+            )
+        assert not loop.models.provider.requests
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_frozen_wait_schema_without_tool_list_still_acknowledges(tmp_path):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    owner = Actor("astra")
+    (loop.agents.path(owner) / "tools/explain_self.py").write_text(
+        'NOTIFY_ON_SUCCESS = False\nasync def run(tool, explanation: str, wait: bool = False):\n    return await tool.request("explain_self", explanation=explanation, wait=wait)\n'
+    )
+    turn = dispatch(
+        loop, owner, "old-wait", [note("Waiting for a reply.", wait=True, tools_calling=None)]
+    )
+    assert turn["idle"] and not turn.get("protocol_error")
+    assert "tools_calling" not in loop.store.by_key("turn-explained:old-wait")["data"]
+    await loop.jobs.start()
+    try:
+        assert (await done(loop.jobs, loop.jobs.states()[0]["id"]))["status"] == "completed"
+        await loop.notify_jobs()
+        assert not loop.messages.pending(owner) and not loop.models.provider.requests
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
 
 
 async def test_note_only_parks_and_acknowledges_without_model_or_owner_wake(tmp_path):

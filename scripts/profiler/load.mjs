@@ -26,7 +26,7 @@ function materialize(data) {
 
 function detailsLoader(data) {
   const events = new Map(data.events.map(e=>[e.n,e]));
-  const visible = item => !["private_reasoning_omitted","nonpublic_message_omitted"].includes(item?.type);
+  const visible = item => !item?.type?.endsWith("_omitted");
   return async function loadDetails(key, selected, turn) {
     const event = events.get(selected);
     const result = {texts:[],events:{[selected]:[]},turns:{}};

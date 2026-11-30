@@ -118,6 +118,7 @@ def build(store, actor, turn, recipient, current_job):
                     "turn": d["turn"],
                     "explanation": store.read(d["explanation"]).decode(),
                     "waiting": d.get("wait", False),
+                    **({"tools_calling": d["tools_calling"]} if "tools_calling" in d else {}),
                 }
             )
         elif e["kind"] == "turn.explanation_rejected" and d["turn"] in selected:
