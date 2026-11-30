@@ -26,9 +26,11 @@ latest user corrections over inherited v3/v4 assumptions.
   atomic delivery. Delivery is independent of assignment completion.
   Plain addressed finals and published-source citations need no send_message call;
   reserve that tool for actual additional content. Missing bodies remain recoverable.
-- New Bloom tool-calling turns declare open-ended explain_self rationale first, including
-  why their particular tools and arguments were chosen. Persist it before effects;
-  enforce structure, never a semantic approval gate or a normal extra model turn.
+- New Bloom tool-calling turns start with an open-ended explain_self note about
+  what the agent noticed and what led to its next actions, for the recipient's
+  timeline. tools_calling records intended tool names alongside actual calls;
+  differences are not an execution gate. Keep the note free of required checklists.
+  Persist it before effects; never add a semantic reviewer or a normal extra model turn.
 - Reports explicitly marked kind: report include a deterministic assignment-scoped
   timeline, reader findings/limitations and child trails. Keep the exact final body,
   existing access grants, private memory boundaries and independent identity lifetime.
