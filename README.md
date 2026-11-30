@@ -156,6 +156,8 @@ forwarded only screenshots, then recovered after Astra requested the readings.
 Both forks launched together. No shell sleeps occurred; Sol compacted twice.
 Luna's longest request was 23.0s, but the broader workload produced a 202.5s maximum
 browser-page queue. Astra's largest text-input estimate reached 423,035 tokens.
+The final lead report forwarded 74 reading attachments, 73 already received by
+Astra; repeated reading previews remain an identifiable context-cost issue.
 
 The answer added financing scale, the customer-build structure, primary 10-Q
 conditions/capex, attributed Amazon identification, and a QQQ comparison. Selected
