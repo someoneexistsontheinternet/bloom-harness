@@ -97,6 +97,27 @@ class Agents:
     def all(self):
         return [row["data"] for row in self.store.events("agent.created")]
 
+    def terra(self, actor):
+        return Actor("terra-" + actor.scope)
+
+    def create_terra(self, actor):
+        if self.get(actor)["role"] not in ("astra", "sol"):
+            raise PermissionError("Only working owners have inbox controllers")
+        return self.create(
+            self.terra(actor).agent,
+            "terra",
+            "Gather context and monitor " + actor.scope + "; never perform its substantive work.",
+        )
+
+    def monitored(self, terra):
+        if self.get(terra)["role"] != "terra" or not terra.agent.startswith("terra-"):
+            raise PermissionError("Not an owner-scoped Terra")
+        scope = terra.agent.removeprefix("terra-")
+        branch = self.store.latest("branch.created", scope)
+        actor = Actor(branch["data"]["owner"], scope) if branch else Actor(scope)
+        self.get(actor)
+        return actor
+
     def read_roots(self, actor):
         roots = [self.store.root / "workspace/shared"]
         if not actor.branch and self.get(actor)["role"] in ("astra", "sol"):
@@ -106,13 +127,8 @@ class Agents:
                 if row["data"]["owner"] == actor.agent
             )
         if self.get(actor)["role"] == "terra" and actor.agent.startswith("terra-"):
-            owner = actor.agent.removeprefix("terra-")
-            roots.append(self.path(owner))
-            roots.extend(
-                self.path(Actor(owner, row["subject"]))
-                for row in self.store.events("branch.created")
-                if row["data"]["owner"] == owner
-            )
+            owner = self.monitored(actor)
+            roots.extend([self.path(owner), *self.read_roots(owner)])
         seen = set()
         while actor.branch and actor.branch not in seen:
             seen.add(actor.branch)
@@ -146,11 +162,7 @@ class Agents:
                 raise ValueError("Existing identity has a different responsibility")
             self.materialize(Actor(name), old["data"])
             if role in ("astra", "sol"):
-                self.create(
-                    "terra-" + name,
-                    "terra",
-                    "Gather context and monitor " + name + "; never perform its substantive work.",
-                )
+                self.create_terra(Actor(name))
             return old["data"]
         if role not in PROFILES or not responsibility.strip():
             raise ValueError("Give the agent a role and continuing responsibility")
@@ -164,11 +176,7 @@ class Agents:
         self.store.event("agent.created", name, data, key="agent:" + name)
         self.materialize(Actor(name), data)
         if role in ("astra", "sol"):
-            self.create(
-                "terra-" + name,
-                "terra",
-                "Gather context and monitor " + name + "; never perform its substantive work.",
-            )
+            self.create_terra(Actor(name))
         return data
 
     def materialize(self, actor, data, *, source=None):
@@ -239,4 +247,5 @@ class Agents:
                         self.path(actor) / "tools" / (identifier(spec["name"]) + ".py"),
                         self.store.read(spec["source"]),
                     )
+        self.create_terra(actor)
         return actor

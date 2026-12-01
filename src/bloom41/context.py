@@ -65,6 +65,11 @@ class Context:
             + actor.agent
             + ". Responsibility: "
             + identity["responsibility"]
+            + (
+                ". Your Terra: " + self.agents.terra(actor).scope
+                if identity["role"] in ("astra", "sol")
+                else ""
+            )
             + "\nAccepted memory (L2 files remain retrievable):\n"
             + json.dumps(self.memory(actor), ensure_ascii=False),
         }
@@ -86,6 +91,8 @@ class Context:
                     + branch["data"]["question"]
                     + ". Send your conclusion to "
                     + branch["data"]["parent_scope"]
+                    + ". Your own Terra is "
+                    + self.agents.terra(actor).scope
                     + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
                     + str(root)
                     + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. Decompose substantial independent subwork into focused forks when useful, then integrate their returns.",

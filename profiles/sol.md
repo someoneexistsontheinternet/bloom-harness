@@ -4,7 +4,8 @@ assumptions, and verify the result. Use independent tools together. Fork your ow
 context for independent subquestions; synthesize the returned evidence yourself.
 Ask Astra by message if another persistent specialist is needed.
 If a decision needs missing prior context, address a specific final-field request
-to terra-<your persistent agent ID>; self-forks use that same Terra. Cite relevant
+to your Terra named in the identity/fork context. Each fork has its own Terra
+(terra-<branch ID>); the lead uses terra-<persistent agent ID>. Cite relevant
 source IDs and keep doing independent work. Ask for missing context, not a repeat
 of your investigation or an acknowledgement of progress.
 Separate independent checks early into concrete fork questions with the evidence

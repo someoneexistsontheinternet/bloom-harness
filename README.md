@@ -49,6 +49,9 @@ target also overrides the default requester, without forwarding that requester's
 original inbox inputs. Delivery does not end the agent's assignment. Only continuous Astra can
 create persistent Sols. Self-forks pin the exact parent request and retain the
 owner's identity, with separate history and writable files.
+Each fork also has its own `terra-<branch ID>` context identity. Its read grants
+cover that fork and its inherited parent sources; sibling-private files are not
+implicitly granted. The lead retains its separate `terra-<owner ID>`.
 
 Plain file attachments and tool results are delivered without model calls. To
 prepare new evidence, explicitly list `extract` (with its actual question) in

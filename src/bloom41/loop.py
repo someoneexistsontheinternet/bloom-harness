@@ -33,6 +33,8 @@ class Loop:
         self.store = Store(root)
         self.agents = Agents(self.store)
         self.agents.bootstrap()
+        for row in self.store.events("branch.created"):
+            self.agents.create_terra(Actor(row["data"]["owner"], row["subject"]))
         self.context = Context(self.store)
         self.messages = Messages(self.store)
         self.models = Models(self.store, provider)
@@ -520,7 +522,7 @@ class Loop:
             ]
             self.messages.deliver(
                 "system",
-                "terra-" + actor.agent,
+                self.agents.terra(actor).scope,
                 text,
                 message_id=ident,
                 attachments=attachments,
@@ -633,7 +635,7 @@ class Loop:
                     ident = "failure_" + digest(job["id"].encode())[:24]
                     self.messages.deliver(
                         "system",
-                        "terra-" + actor.agent,
+                        self.agents.terra(actor).scope,
                         "A tool failed or has an uncertain effect. Inspect these recorded facts only as needed; do not perform the owner's task. "
                         + json.dumps(
                             {
@@ -1079,7 +1081,7 @@ class Loop:
             )
             self.messages.deliver(
                 "system",
-                "terra-" + actor.agent,
+                self.agents.terra(actor).scope,
                 description,
                 message_id=ident,
                 attachments=records,
