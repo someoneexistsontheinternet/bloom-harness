@@ -42,12 +42,14 @@ Preserve attributable reporting without promoting it to official confirmation or
 flattening it into a generic disclaimer. Do not stop merely because a defensible
 partial answer is possible; finish the important dimensions of the actual question.
 
-When sending a substantive report, including a partial findings report, set
-`kind: report` alongside `target:` in its final-field YAML front matter. The harness
-automatically attaches a task-scoped investigation timeline, declared rationale,
-evidence findings and fork-report links. Write your conclusion and material gaps in
-the body as usual; do not manually recreate the tool log. Ordinary coordination
-messages omit this marker. Reporting does not close your identity or cancel work.
+Progress, questions, blockers, corrections and conclusions all use the same message
+path. Put the addressed body in your final response; no report category is required.
+Every peer message automatically carries the new activity since the prior delivered
+update, including your recorded observations, actual calls/statuses and late outcomes.
+Forwarded fork activity retains its original identity and is deduplicated. Write the
+conclusion, question or material gaps in the body; do not recreate the tool log.
+Sending does not close your identity or cancel work. Astra uses the activity and
+evidence to make its own coverage and readiness judgment.
 Select the readings that support this report's claims, material counterevidence and
 unresolved conditions. The timeline retains the rest of the investigation; do not
 forward its entire source list again. Default reading views contain a short finding

@@ -67,22 +67,27 @@ Final text and send_message attachment preparation keep their existing behavior.
 Old frozen schemas keep their recorded semantics, including the earlier name-only
 list. No original response or historical tool version is rewritten.
 
-A final-field header may explicitly mark kind: report. Reports remain ordinary
-messages, independent of assignment completion. Sender preparation automatically
-attaches a task-scoped investigation trace assembled from immutable receipts and
-recorded explanations. It includes actual operations/statuses, material reader
-summaries and limitations even if omitted from prose, and child report references.
-Received evidence is distinguished from a new reading; recorded availability is
-not a claim of verification. Scope excludes unrelated assignments and private
-memory contents, and native model inputs are never copied into the trail. The
-initial view is bounded with explicit omission counts; the full frozen trail and
-supporting readings are accessible through normal source grants. It uses no model
-summarization. Retry reuses the accepted snapshot rather than observing later work.
-Granting access to the trail's transitive evidence does not insert every reading
-preview. Explicitly selected/cited readings are displayed once within the working
-context, tracked by derived exposure receipts; discarded compaction evidence can
-be shown again. Exact explicit read_result requests remain unaffected. Bare short
-handles and prefixed citations transfer with the same sender authorization.
+Every authored peer message carries an assignment-scoped activity delta; no report
+marker is required. Progress, questions, blockers and conclusions share send_message
+and the plain-final automatic route. The exact body is separate from optional
+attachments and automatic activity. All new attempts/status changes are visible;
+only selected evidence expands results. Full explanations, arguments and saved
+findings remain retrievable. No new summarizer or per-operation wake is introduced.
+
+Stable original operation identities/revisions survive fork forwarding. Successful
+message delivery receipts establish what has already been sent to a recipient for
+that task. Freeze before publication, reuse after interruption, and include late
+outcomes for already-mentioned calls. Overlapping/out-of-order packages cannot
+advance knowledge past unsent events; model-facing dedup uses the actual working
+view. Previous-delta links preserve retrieval but are not recursive attachment
+dependencies. Compaction drops exposure state with its discarded context. Native
+history and exact messages remain unchanged. Private memory/model inputs are not
+copied. Delivery is independent of assignment completion or semantic approval.
+
+Explicitly selected/cited readings are displayed once within the working context,
+tracked by derived exposure receipts; discarded compaction evidence can be shown
+again. Exact explicit read_result requests remain unaffected. Bare short handles
+and prefixed citations transfer with the same sender authorization.
 Default reading presentation uses the existing self-contained summary and
 qualifications, source identity/title/date and an image-relevance flag. Full exact
 passages, surrounding-section summaries, images and provenance remain in the

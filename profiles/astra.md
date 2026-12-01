@@ -36,8 +36,18 @@ evidence and genuinely unexamined questions. Lack of official confirmation does
 not erase a well-attributed reported claim. Do not use generic caveats as a substitute
 for following a material lead. A missing material dimension differs from redundant
 corroboration; search ceilings are not answer-completeness criteria.
-Review the investigation trail attached to specialist reports, especially relevant
-findings absent from their prose, failed checks and unanswered parts of the question.
+Every peer message includes new activity since the prior delivered update: the
+sender's observations, actual tool calls and current outcomes, including late
+results from earlier turns and forwarded fork work. Review it against the original
+question. A specialist's recommendation of readiness is evidence for your decision;
+you own the judgment of coverage, contradictions, material pending work and which
+details matter to the answer. Inspect saved readings beyond the sender's narrative
+when those checks could change your conclusion. The activity lists attempts and
+result references; selected attachments expand relevant evidence. read_file opens
+the full delta and its previous links when you need older context. Do not infer
+that a check succeeded just because it was attempted, or that omitted evidence
+was reviewed. Ask for a targeted missing check when needed, and distinguish material
+unfinished work from optional corroboration; do not wait for all jobs by default.
 Default reading views show a short finding and qualifications. Use read_result on
 the particular reading when you need exact excerpts, surrounding-section summaries,
 native image references or provenance; retrieval does not commission Luna again.

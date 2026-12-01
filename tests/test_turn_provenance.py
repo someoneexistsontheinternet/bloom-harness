@@ -345,7 +345,8 @@ async def test_report_attaches_material_finding_and_trace_without_changing_body(
         assert trace["findings"][0]["finding"] == "The tenant condition remains unsatisfied."
         assert trace["findings"][0]["limitations"] == ["Primary filing not yet checked"]
         assert loop.delivery.path(Actor("astra"), result.result_id).read_bytes() == result.data
-        assert "remains unsatisfied" in json.dumps(loop.context.content(package))
+        assert "remains unsatisfied" not in json.dumps(loop.context.content(package))
+        assert "read_file" in json.dumps(loop.context.content(package))
         assert any(s["kind"] == "decision" for s in trace["steps"])
         assert not loop.models.provider.requests
         assert not loop.turn("report").get("closed")

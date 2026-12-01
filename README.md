@@ -152,24 +152,32 @@ preparation before delivery. Empty-batch notes can still accompany separate nati
 calls for compatibility. Old frozen explanation schemas, including informational
 name lists, retain their original semantics; they are not reinterpreted as effects.
 
-A substantive Sol/fork report uses `kind: report` alongside `target:` in its final
-YAML header. Delivery automatically attaches a frozen investigation timeline for
-that actor and recorded assignment: declared rationale, actual tool arguments and
-outcomes, available reader findings/limitations, and links to child report trails.
-This can surface a material reading omitted from the report prose. Evidence in the
-trail receives normal recipient grants. A compact derived view accompanies the full
-JSON attachment; omitted entries are explicit and full explanations are not clipped.
-Transitive dependencies grant access without inserting their own previews, including
-when an outgoing message explicitly cites an earlier report or other linked object.
-Explicitly selected or cited readings retain their views. Repeated reading previews
-are suppressed only while the earlier view is in the actual working context, with
-exposure receipts carried through native turns and fork seeds. Compaction clears
-discarded previews, so a later transfer can show them again; explicit read_result
-requests still return the selected content. Legacy histories without exposure
-receipts conservatively show readings again. No source or original message is changed.
-The trail never commissions a summarizer, copies private model inputs/memory, or
-marks the identity finished. Ordinary coordination messages stay lightweight.
-A retry reuses the same timeline snapshot, even if other work finishes later.
+Every authored peer message automatically includes a frozen activity delta for its
+sender, recipient and assignment. Progress, questions, blockers and conclusions use
+one path; `kind: report` is no longer required. The exact final-field body remains
+separate. The delta shows recorded explanations, every actual tool attempt and key
+arguments, current outcomes and saved-result references. A late outcome updates the
+original operation even when its turn was already sent. Long explanations/arguments
+remain complete in the attached JSON; its compact preview labels any excerpts.
+Only explicitly selected/cited evidence is expanded. Other saved readings are
+available through granted references, without automatically inlining their results.
+
+Delivery knowledge derives from successful message receipts, never preparation or
+a model's acknowledgement. Retry/restart reuses the frozen package. Concurrent
+packages may overlap; stable operation IDs/revisions suppress repeated or stale
+entries against the recipient's actual working context. Child messages retain
+original IDs when forwarded. Previous-delta links preserve retrieval across
+compaction and out-of-order delivery without recursively reattaching prior bundles.
+A cursor means delivered, not understood. These paths commission no summarizer or
+ordinary-operation monitoring turn.
+
+Transitive evidence grants do not imply inline previews. Selected reading previews
+are deduplicated only while present in the working context, with exposure receipts
+carried through native turns and fork seeds. Compaction clears discarded previews;
+explicit read_result/read_file retrieval remains complete. Private memory/native
+model inputs stay private, and no message declares an identity finished. Astra
+reviews coverage, contradictions and material pending work against the original
+question rather than delegating the sufficiency decision to Sol.
 
 Astra marks an actual user answer with `kind: answer` in its final-field header.
 After verified delivery, later inputs for that same task use a frozen working view

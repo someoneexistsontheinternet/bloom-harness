@@ -1,4 +1,4 @@
-"""Deterministic, task-scoped investigation trails attached to ordinary reports."""
+"""Receipt-derived activity deltas for authored peer messages; no inference."""
 
 from pathlib import Path
 
@@ -31,14 +31,60 @@ def arguments_view(name, args):
     return args
 
 
+def entries(value):
+    return [item for group in ("steps", "findings", "forks") for item in value.get(group, [])]
+
+
+def remember(known, value):
+    for item in entries(value):
+        if "id" in item:
+            known[item["id"]] = max(known.get(item["id"], -1), item["revision"])
+
+
+def merge(known, versions):
+    if known is not None:
+        for ident, revision in versions.items():
+            known[ident] = max(known.get(ident, -1), revision)
+
+
+def unseen(value, known):
+    return {
+        **value,
+        **{
+            group: [i for i in value.get(group, []) if i["revision"] > known.get(i["id"], -1)]
+            for group in ("steps", "findings", "forks")
+        },
+    }
+
+
+def delivered(store, events, recipient, origin, sender):
+    """Knowledge advances only when the exact frozen package was delivered."""
+    known, traces, linked = {}, [], set()
+    prepared = {e["subject"]: e["data"] for e in events if e["kind"] == "message.prepared"}
+    for event in events:
+        if event["kind"] != "message.delivered":
+            continue
+        p = prepared[event["subject"]]
+        meta = p["metadata"]
+        ref = meta.get("activity_trace")
+        if p["recipient"] == recipient and meta.get("origin") == origin and ref:
+            value = store.json({"sha256": ref.removeprefix("source:")})
+            remember(known, value)
+            if p["sender"] == sender:
+                traces.append(ref)
+                linked.update(value.get("previous") or [])
+    return known, [ref for ref in traces if ref not in linked]
+
+
 def build(store, actor, turn, recipient, current_job):
-    key = "report-trace:" + turn["id"] + ":" + recipient
+    key = "activity-trace:" + turn["id"] + ":" + recipient
     previous = store.by_key(key)
     if previous:
         return store.json(previous["data"]["source"])
     events = store.events()
     through = events[-1]["seq"] if events else 0
     origin = turn.get("origin")
+    known, previous_trace = delivered(store, events, recipient, origin, actor.scope)
     turns = {e["subject"]: e["data"] for e in events if e["kind"] == "turn.state"}
     selected = {
         ident: t
@@ -47,13 +93,23 @@ def build(store, actor, turn, recipient, current_job):
         and (t.get("origin") == origin if origin else ident == turn["id"])
     }
     selected[turn["id"]] = turn
+    first_turn = {}
+    for event in events:
+        if event["kind"] == "turn.state" and event["subject"] in selected:
+            first_turn.setdefault(event["subject"], event)
+    numbers = {ident: n + 1 for n, ident in enumerate(first_turn)}
     inputs = {ident for t in selected.values() for ident in t.get("input_ids", [])}
     jobs, first = {}, {}
     for e in events:
         if e["kind"] == "job.state" and e["data"].get("turn") in selected:
-            jobs[e["subject"]] = e
+            old = jobs.get(e["subject"])
+            # PID/lease bookkeeping is not a new tool outcome.
+            if not old or any(
+                old["data"].get(k) != e["data"].get(k) for k in ("status", "result", "error")
+            ):
+                jobs[e["subject"]] = e
             first.setdefault(e["subject"], e)
-    steps, findings, children, references = [], {}, {}, set()
+    steps, findings, children, references, job_readings = [], {}, {}, set(), {}
     private_sources = set()
     for e in events:
         data = e["data"]
@@ -78,7 +134,7 @@ def build(store, actor, turn, recipient, current_job):
                         private_sources.add(data["source"]["sha256"])
     excluded = set()
 
-    def reading(ref, *, seq, obtained):
+    def reading(ref, *, seq, obtained, job=None):
         if ref.get("media") != "application/json":
             return
         value = SearchResult.maybe(store.read(ref))
@@ -88,6 +144,8 @@ def build(store, actor, turn, recipient, current_job):
         if any(ref.removeprefix("source:") in private_sources for ref in record["reference_files"]):
             excluded.add(value.result_id)
             return
+        if job:
+            job_readings.setdefault(job, set()).add(value.result_id)
         if value.result_id in findings:
             findings[value.result_id]["obtained"].add(obtained)
             findings[value.result_id]["last_seen_seq"] = max(
@@ -96,6 +154,8 @@ def build(store, actor, turn, recipient, current_job):
             return
         references.add(value.result_id)
         findings[value.result_id] = {
+            "id": "reading:" + value.result_id,
+            "revision": 0,
             "seq": seq,
             "last_seen_seq": seq,
             "result_id": value.result_id,
@@ -112,6 +172,8 @@ def build(store, actor, turn, recipient, current_job):
         if e["kind"] == "turn.explained" and d["turn"] in selected:
             steps.append(
                 {
+                    "id": "turn:" + d["turn"],
+                    "revision": e["seq"],
                     "seq": e["seq"],
                     "at": e["at"],
                     "kind": "decision",
@@ -140,6 +202,8 @@ def build(store, actor, turn, recipient, current_job):
         elif e["kind"] == "turn.explanation_rejected" and d["turn"] in selected:
             steps.append(
                 {
+                    "id": "repair:" + str(e["seq"]),
+                    "revision": e["seq"],
                     "seq": e["seq"],
                     "at": e["at"],
                     "kind": "protocol_repair",
@@ -149,7 +213,7 @@ def build(store, actor, turn, recipient, current_job):
                 }
             )
         elif e["kind"] == "attachment.value" and d.get("job") in jobs:
-            reading(d["source"], seq=e["seq"], obtained="reader/tool output")
+            reading(d["source"], seq=e["seq"], obtained="reader/tool output", job=d["job"])
         elif e["kind"] == "message.prepared" and e["subject"] in inputs:
             for item in d["attachments"]:
                 reading(item["source"], seq=e["seq"], obtained="received evidence")
@@ -157,6 +221,8 @@ def build(store, actor, turn, recipient, current_job):
             parent_turn = turns.get(d["seed"].get("turn"), {})
             if parent_turn.get("id") in selected:
                 children[e["subject"]] = {
+                    "id": "branch:" + e["subject"],
+                    "revision": e["seq"],
                     "scope": e["subject"],
                     "question": d["question"],
                     "created_at": e["at"],
@@ -168,6 +234,8 @@ def build(store, actor, turn, recipient, current_job):
         if job["name"] == "explain_self" or ident == current_job:
             continue
         step = {
+            "id": "job:" + ident,
+            "revision": row["seq"],
             "seq": first[ident]["seq"],
             "at": first[ident]["at"],
             "kind": "tool",
@@ -195,8 +263,28 @@ def build(store, actor, turn, recipient, current_job):
                         {"sha256": result["result_id"][7:], "media": "application/json"},
                         seq=row["seq"],
                         obtained="retrieved existing reading",
+                        job=ident,
                     )
+        if ident in job_readings:
+            step["result_refs"] = sorted(job_readings[ident])
         steps.append(step)
+
+    explained = {s["turn"] for s in steps if s["kind"] == "decision"}
+    for ident, event in first_turn.items():
+        if ident not in explained:
+            steps.append(
+                {
+                    "id": "turn:" + ident,
+                    "revision": event["seq"],
+                    "seq": event["seq"],
+                    "at": event["at"],
+                    "kind": "turn",
+                    "turn": ident,
+                    "note": "No explanation recorded; authored messages remain separate.",
+                }
+            )
+    for step in steps:
+        step.update(actor=actor.scope, turn_number=numbers.get(step["turn"]))
 
     for e in events:
         d = e["data"]
@@ -205,29 +293,56 @@ def build(store, actor, turn, recipient, current_job):
             and d["sender"] in children
             and d["recipient"] == actor.scope
             and d["metadata"].get("origin") == origin
+            and store.by_key("message-delivered:" + e["subject"])
         ):
-            trace = d["metadata"].get("investigation_trace")
+            trace = d["metadata"].get("activity_trace") or d["metadata"].get("investigation_trace")
+            children[d["sender"]]["revision"] = e["seq"]
             children[d["sender"]]["reports"].append(
-                {"message": e["subject"], "at": e["at"], "trace": trace}
+                {"message": e["subject"], "seq": e["seq"], "at": e["at"], "trace": trace}
             )
             if trace:
                 references.add(trace)
+                child = store.json({"sha256": trace.removeprefix("source:")})
+                # Forward only the activity the child actually sent, preserving
+                # original identities so a direct child message can deduplicate it.
+                if child.get("type") == "activity_delta":
+                    steps.extend(child["steps"])
+                    for finding in child["findings"]:
+                        findings.setdefault(
+                            finding["result_id"], {**finding, "obtained": set(finding["obtained"])}
+                        )
     for finding in findings.values():
         finding["obtained"] = sorted(finding["obtained"])
-    steps.sort(key=lambda s: s["seq"])
+    latest = {}
+    for step in steps:
+        if step["revision"] > latest.get(step["id"], {}).get("revision", -1):
+            latest[step["id"]] = step
+    steps = sorted(latest.values(), key=lambda s: s["seq"])
+    delta = unseen(
+        {"steps": steps, "findings": list(findings.values()), "forks": list(children.values())},
+        known,
+    )
+    steps, findings, children = delta["steps"], delta["findings"], delta["forks"]
+    references = {f["result_id"] for f in findings}
+    for child in children:
+        # Forward only new child packages; previous-delta pointers are retrieval
+        # links, deliberately absent from reference_files to avoid recursive growth.
+        child["reports"] = [p for p in child["reports"] if p["seq"] > known.get(child["id"], -1)]
+        references.update(p["trace"] for p in child["reports"] if p["trace"])
     value = {
-        "type": "investigation_trace",
+        "type": "activity_delta",
         "version": 1,
         "sender": actor.scope,
         "origin": origin,
         "report_turn": turn["id"],
         "through_receipt": through,
+        "previous": previous_trace,
         "scope": "Current recorded assignment"
         if origin
         else "Current turn only; no recorded assignment origin",
         "steps": steps,
-        "findings": list(findings.values()),
-        "forks": list(children.values()),
+        "findings": findings,
+        "forks": children,
         "counts": {
             "decisions": sum(s["kind"] == "decision" for s in steps),
             "tools": sum(s["kind"] == "tool" for s in steps),
@@ -253,7 +368,7 @@ def build(store, actor, turn, recipient, current_job):
     value["summary"] = preview(store, value)
     ref = store.put(value)
     store.event(
-        "report.trace",
+        "activity.trace",
         actor.scope,
         {
             "turn": turn["id"],
@@ -267,45 +382,56 @@ def build(store, actor, turn, recipient, current_job):
     return value
 
 
-def preview(store, value, maximum=16_000):
-    """Bound only the initial view. Full explanations and chronology remain attached."""
+def preview(store, value, maximum=16_000, *, known=None):
+    """Every new operation is visible; long notes/args and outputs remain retrievable."""
+    delta = unseen(value, known or {})
+    render = lambda v: project(v, store.present_reference)
+    # A soft budget for per-operation detail, never an excuse to omit an action.
+    allowance = max(160, min(2400, maximum // max(1, len(delta["steps"]))))
+    operations = []
+    for step in delta["steps"]:
+        item = {
+            k: step[k]
+            for k in (
+                "actor",
+                "turn_number",
+                "kind",
+                "tool",
+                "status",
+                "at",
+                "last_receipt_at",
+                "result_refs",
+                "exit_code",
+            )
+            if k in step
+        }
+        item["operation"] = step.get("job", step["turn"])
+        if step.get("parent"):
+            item["parent"] = step["parent"]
+        for key in ("explanation", "arguments", "error", "note"):
+            if key not in step:
+                continue
+            detail = (
+                step[key] if isinstance(step[key], str) else encoded(render(step[key])).decode()
+            )
+            item[key] = (
+                detail
+                if len(detail) <= allowance
+                else detail[:allowance] + " [continued in attached delta]"
+            )
+        if "waiting" in step:
+            item["waiting"] = step["waiting"]
+        operations.append(item)
     view = {
         "sender": value["sender"],
         "scope": value["scope"],
-        "counts": value["counts"],
-        "findings": [],
-        "recent_decisions": [],
-        "failures": [],
-        "forks": [],
-        "omitted": {},
-        "read_more": "The complete investigation timeline is attached; read_file retrieves it without inference.",
+        "previous_deltas": value.get("previous"),
+        "operations": operations,
+        "available_readings": [f["result_id"] for f in delta["findings"]],
+        "fork_updates": delta["forks"],
+        "read_more": "read_file on this delta retrieves full explanations, action arguments and saved findings. read_result opens a selected reading. Earlier deltas remain accessible through previous links. Only selected evidence is expanded alongside the message.",
     }
-    render = lambda v: project(v, store.present_reference)
-    groups = {
-        "failures": [s for s in value["steps"] if s.get("error")],
-        "forks": value["forks"],
-        "findings": sorted(value["findings"], key=lambda f: f["last_seen_seq"], reverse=True),
-        "recent_decisions": [s for s in reversed(value["steps"]) if s["kind"] == "decision"],
-    }
-    # Reserve space for rationale as well as evidence. Keep whole entries, never
-    # clip a qualification or invent a summary of a model's explanation.
-    for key, items in groups.items():
-        used = 0
-        for item in items:
-            view[key].append(item)
-            limit = (
-                maximum
-                if key == "recent_decisions"
-                else maximum // 4
-                if key in ("failures", "forks")
-                else maximum * 3 // 4
-            )
-            if len(encoded(render(view))) > limit:
-                view[key].pop()
-                continue
-            used += 1
-        view["omitted"][key] = len(items) - used
     return (
-        "Investigation trail (recorded operations; full detail attached):\n"
+        "Activity since prior delivered update (late outcomes retain their original turn):\n"
         + encoded(render(view)).decode()
     )

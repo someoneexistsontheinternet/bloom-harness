@@ -125,7 +125,8 @@ async def run(tool):
         (package,) = Messages(store).pending("astra")
         assert store.read(package["body"]).decode() == text
         assert store.read(package["attachments"][0]["source"]) == b"original\r\n"
-        assert len(package["attachments"]) == 3
+        assert len(package["attachments"]) == 4
+        assert package["metadata"]["activity_trace"] == package["attachments"][-1]["source_id"]
         assert any(b"context for Astra" in store.read(a["source"]) for a in package["attachments"])
         repeat = await delivery.publish_message(
             actor, jobs.get(send["id"]), {"recipient": "astra", "attachments": []}

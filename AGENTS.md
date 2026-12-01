@@ -35,8 +35,11 @@ latest user corrections over inherited v3/v4 assumptions.
   Never infer executable calls from prose or turn the note into semantic approval.
   Executable batch requests advertise only explain_self; discovered action schemas
   stay in its scoped catalog. Preserve old frozen calling interfaces.
-- Reports explicitly marked kind: report include a deterministic assignment-scoped
-  timeline, reader findings/limitations and child trails. Keep the exact final body,
+- Every authored peer message includes a deterministic assignment-scoped activity
+  delta with actual operations, late outcomes and original child operation identities.
+  Derive delivery knowledge from successful receipts and deduplicate presentation
+  against actual working context. Selected attachments expand relevant evidence;
+  full findings and explanations remain retrievable without another model call. Keep the exact final body,
   existing access grants, private memory boundaries and independent identity lifetime.
   Transitive evidence grants do not imply inline previews. Deduplicate views only
   against evidence actually present in the current working context.

@@ -57,7 +57,8 @@ async def test_large_report_tree_grants_every_reading_but_only_renders_bounded_t
         package = await send(loop, owner, "report", body)
         rendered = json.dumps(loop.context.content(package))
         assert len(rendered) < 20_000
-        assert "Finding" in rendered and "Primary condition" in rendered
+        assert "Finding" not in rendered and "Primary condition" not in rendered
+        assert "available_readings" in rendered
         assert "EXACT PASSAGE" not in rendered
         assert loop.store.read(package["body"]).decode() == body
         for value, short in readings:

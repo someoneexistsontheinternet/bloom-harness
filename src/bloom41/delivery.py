@@ -286,16 +286,20 @@ class Delivery:
         turn = self.turn(actor, job)
         text = self.store.read(turn["final"]).decode()
         message_id = "message_" + digest(encoded([turn["id"], recipient]))[:24]
+        prepared = self.store.by_key("message-prepare:" + message_id)
         existing = self.store.by_key("message-delivered:" + message_id)
-        if existing:
-            sent = self.store.by_key("message-prepare:" + message_id)["data"]
+        if prepared:
+            sent = prepared["data"]
             if sent["metadata"].get("sender_job") != job["id"]:
                 raise ValueError("This response already sent a message to that recipient")
+            if not existing:
+                self.messages.finish(sent)
+            self.messages.finish_drafts(sent)
             return {
                 "id": message_id,
                 "recipient": recipient,
                 "status": "delivered",
-                "receipt": existing["key"],
+                "receipt": "message-delivered:" + message_id,
             }
         attachments = list(args.get("attachments", []))
         for ident in attachments:
@@ -347,10 +351,10 @@ class Delivery:
             except (FileNotFoundError, PermissionError) as exc:
                 missing.append({"source_id": source_id, "error": str(exc)})
         metadata = dict(turn.get("message_metadata", {}))
-        if metadata.get("report"):
+        if recipient != "user":
             trace = reports.build(self.store, actor, turn, recipient, job["id"])
             record = await self.attach_value(
-                actor, job, {"name": "investigation-timeline.json", "value": trace}
+                actor, job, {"name": "activity-timeline.json", "value": trace}
             )
             # A compact derived view accompanies the complete frozen timeline.
             # References in the timeline receive the usual explicit source grants.
@@ -367,6 +371,7 @@ class Delivery:
                         item = {**item, "expose": "grant"}
                     items.append(item)
             metadata["investigation_trace"] = record["source_id"]
+            metadata["activity_trace"] = record["source_id"]
         if turn.get("message_kind") == "context" and metadata.get("context_for") != recipient:
             # An explicit addressed escalation goes to its named recipient;
             # another actor's original inbox inputs must not follow it implicitly.
@@ -388,15 +393,9 @@ class Delivery:
                 "turn": turn["id"],
                 "origin": turn.get("origin"),
                 "sender_job": job["id"],
+                **({"draft_jobs": [r["data"]["job"] for r in drafts]} if drafts else {}),
                 **({"unavailable_sources": missing} if missing else {}),
                 **metadata,
             },
         )
-        for draft in drafts:
-            self.store.event(
-                "message.draft_used",
-                actor.scope,
-                {"message": message_id},
-                key="draft-used:" + draft["data"]["job"],
-            )
         return result

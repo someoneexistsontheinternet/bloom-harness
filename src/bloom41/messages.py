@@ -151,6 +151,7 @@ class Messages:
             {"intent": intent["key"], "recipient": package["recipient"]},
             key="message-delivered:" + message_id,
         )
+        self.finish_drafts(package)
         return {
             "id": message_id,
             "recipient": package["recipient"],
@@ -197,9 +198,32 @@ class Messages:
                 key="message-filed:" + package["id"],
             )
 
+    def finish_drafts(self, package):
+        for job in package["metadata"].get("draft_jobs", []):
+            self.store.event(
+                "message.draft_used",
+                package["sender"],
+                {"message": package["id"]},
+                key="draft-used:" + job,
+            )
+
+    def finish(self, package):
+        """Materialize the exact prepared package, without observing new state."""
+        return self.deliver(
+            package["sender"],
+            package["recipient"],
+            self.store.read(package["body"]).decode(),
+            message_id=package["id"],
+            attachments=[{**a, "name": a["name"].split("-", 1)[1]} for a in package["attachments"]],
+            kind=package["kind"],
+            reply_to=package["reply_to"],
+            metadata=package["metadata"],
+        )
+
     def recover(self):
         for row in self.store.events("message.prepared"):
             if self.store.by_key("message-delivered:" + row["subject"]):
+                self.finish_drafts(row["data"])
                 for item in row["data"]["attachments"]:
                     self.store.expose(
                         item["source"],
@@ -207,16 +231,4 @@ class Messages:
                         links=item.get("links", []),
                     )
                 continue
-            p = row["data"]
-            # Stored names already contain a package prefix; restore their original part.
-            attachments = [{**a, "name": a["name"].split("-", 1)[1]} for a in p["attachments"]]
-            self.deliver(
-                p["sender"],
-                p["recipient"],
-                self.store.read(p["body"]).decode(),
-                message_id=p["id"],
-                attachments=attachments,
-                kind=p["kind"],
-                reply_to=p["reply_to"],
-                metadata=p["metadata"],
-            )
+            self.finish(row["data"])

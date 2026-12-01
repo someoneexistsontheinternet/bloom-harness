@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 
 from .agents import Actor, Agents, PROFILES
+from . import reports
 from .evidence import SearchResult
 from .models import final_text, visible
 from .messages import Messages
@@ -105,6 +106,9 @@ class Context:
                 "through": 0,
                 "window": 1_000_000,
                 "profile": identity["profile"],
+                "activity": self.request_view(seed["request"]).get("activity", {})
+                if branch
+                else {},
                 "readings": self.request_view(seed["request"]).get("readings", [])
                 if branch
                 else [],
@@ -163,7 +167,7 @@ class Context:
             }
         )
 
-    def answer_history(self, actor, answer, *, readings):
+    def answer_history(self, actor, answer, *, readings, activity=None):
         package = answer["data"]
         meta = package["metadata"]
         history = self.store.by_key("turn-history:" + meta["turn"])
@@ -218,11 +222,13 @@ class Context:
         ):
             items.extend(self.store.json(row["data"]["items"]))
             readings.update(row["data"].get("readings", []))
+            reports.merge(activity, row["data"].get("activity", {}))
         return items
 
-    def history(self, actor, *, readings=None):
+    def history(self, actor, *, readings=None, activity=None):
         snap = self.snapshot(actor)
         items = list(self.store.json(snap["data"]["prefix"]))
+        reports.merge(activity, snap["data"].get("activity", {}))
         if readings is not None:
             readings.update(snap["data"].get("readings", []))
         for row in self.store.events(
@@ -231,6 +237,7 @@ class Context:
             items.extend(self.store.json(row["data"]["items"]))
             if readings is not None:
                 readings.update(row["data"].get("readings", []))
+            reports.merge(activity, row["data"].get("activity", {}))
         return items
 
     @staticmethod
@@ -242,9 +249,9 @@ class Context:
                 return info["request_id"]
         return next((p.get("metadata", {}).get("origin") or p["id"] for p in packages), None)
 
-    def working_history(self, actor, episode=None, *, readings=None):
+    def working_history(self, actor, episode=None, *, readings=None, activity=None):
         if self.agents.get(actor)["role"] != "terra":
-            return self.history(actor, readings=readings)
+            return self.history(actor, readings=readings, activity=activity)
         snap = self.snapshot(actor)
         prefix = self.store.json(snap["data"]["prefix"])
         items = prefix[:1]
@@ -308,6 +315,7 @@ class Context:
                     items.extend(self.store.json(row["data"]["items"]))
                     if readings is not None:
                         readings.update(row["data"].get("readings", []))
+                    reports.merge(activity, row["data"].get("activity", {}))
         return items
 
     def note_data(self, turn, history):
@@ -355,6 +363,7 @@ class Context:
                     "items": ref,
                     **({"episode": episode} if episode else {}),
                     **({"readings": view["new_readings"]} if view.get("new_readings") else {}),
+                    **({"activity": view["new_activity"]} if view.get("new_activity") else {}),
                 },
                 key=key,
             )
@@ -398,7 +407,8 @@ class Context:
             selected[package["id"]] = package
         return list(selected.values())
 
-    def content(self, package, *, legacy_paths=False, shown_readings=None):
+    def content(self, package, *, legacy_paths=False, shown_readings=None, shown_activity=None):
+        activity = shown_activity if shown_activity is not None else {}
         shown_results = set(shown_readings or ())
         exposed = set()
         parts = [
@@ -436,6 +446,20 @@ class Context:
                     ),
                 }
             )
+            if (
+                item.get("preview")
+                and package.get("metadata", {}).get("activity_trace")
+                == "source:" + item["source"]["sha256"]
+            ):
+                delta = self.store.json(item["source"])
+                parts.append(
+                    {
+                        "type": "input_text",
+                        "text": reports.preview(self.store, delta, known=activity),
+                    }
+                )
+                reports.remember(activity, delta)
+                continue
             if item.get("expose") == "reference":
                 reference_id = "source:" + item["source"]["sha256"]
                 if item.get("preview") and reference_id not in shown_results:
@@ -537,15 +561,19 @@ class Context:
     def request(self, actor, packages, *, extra=(), episode=None, answer=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
-        readings = set()
+        readings, activity = set(), {}
         answer = answer or self.after_answer(actor, packages)
         items = (
-            self.answer_history(actor, answer, readings=readings)
+            self.answer_history(actor, answer, readings=readings, activity=activity)
             if answer
-            else self.working_history(actor, episode or self.episode(packages), readings=readings)
+            else self.working_history(
+                actor, episode or self.episode(packages), readings=readings, activity=activity
+            )
         )
-        previous_readings = readings.copy()
-        items += [self.content(p, shown_readings=readings) for p in packages] + list(extra)
+        previous_readings, previous_activity = readings.copy(), activity.copy()
+        items += [
+            self.content(p, shown_readings=readings, shown_activity=activity) for p in packages
+        ] + list(extra)
         profile = snap["data"]["profile"]
         batch = batch_tool(definitions)
         instructions = snap["data"]["instructions"]
@@ -578,6 +606,10 @@ class Context:
                 "base_instructions": snap["data"]["instructions"],
                 "readings": sorted(readings),
                 "new_readings": sorted(readings - previous_readings),
+                "activity": activity,
+                "new_activity": {
+                    k: v for k, v in activity.items() if v > previous_activity.get(k, -1)
+                },
                 **({"answer": answer["subject"]} if answer else {}),
             },
             key="context-view:" + request_source["sha256"],
@@ -762,6 +794,7 @@ class Context:
                 "original": self.store.put(items),
                 "working_tokens": working_tokens,
                 "readings": [],
+                "activity": {},
             },
             key="compaction:" + call_id,
         )
