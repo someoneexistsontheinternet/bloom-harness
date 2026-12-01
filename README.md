@@ -69,6 +69,14 @@ Explicitly requested Terra context gathering still has its normal tools. Its
 updates. Fork reports use ordinary messages; no fork-completion contract or report
 approval gate is introduced.
 
+The controller implementation (`3302b9a`) passed 265 offline tests and macOS/Linux
+CI, including real asynchronous tools, independent fork controllers, restart,
+urgent bypass, stale decisions and deadline/failure release. Three scoped live
+Terra6.1/medium checks chose the expected deliver/hold/stage decisions in
+3.23s/2.83s/3.07s; all three purchases settled, with no owner model, tool execution
+or browser calls. These are controlled response checks. Full FRMI latency with
+this controller has not been measured; the earlier FRMI recordings below predate it.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected
