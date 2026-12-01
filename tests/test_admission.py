@@ -120,6 +120,11 @@ async def test_ready_owner_runs_ahead_of_ready_older_optional_monitors(tmp_path)
     loop.messages.deliver(
         "tool:read_file", "astra", "Ready evidence", message_id="ready", kind="tool_result"
     )
+    # The owner is ready after its timing decision, before older optional monitors.
+    loop.inbox.prepare(Actor("astra"))
+    review = loop.store.events("inbox.requested")[0]["data"]
+    loop.inbox.record(review, "deliver")
+    loop.messages.consume(loop.messages.pending("terra-astra"), "fixture-review")
     order = []
 
     async def advance(actor, packages=None, pending_turn=None):

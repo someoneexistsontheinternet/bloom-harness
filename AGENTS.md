@@ -51,7 +51,8 @@ latest user corrections over inherited v3/v4 assumptions.
   delivered Astra answer selects a small continuation view; fresh user directions
   restore normal context. Late corrections and pending work remain deliverable.
 - A completed empty response parks cleanly; never manufacture wake-ups with shell
-  sleeps. Each identity has one active turn, with no global actor cap. Remote
+  sleeps. Each identity has one active turn, with no global actor cap. Each fork
+  has its own Terra context identity and authorized read scope. Remote
   model/browser waits release the local tool launch budget, including nested calls.
 - Guide substantial work with work/plan.md: task hierarchy, dependencies, owners,
   expected returns and results. Launch ready independent forks together and keep
@@ -74,14 +75,23 @@ latest user corrections over inherited v3/v4 assumptions.
 - Keep ordinary file reads, command output and message transfer free of hidden
   inference. Only explicit research tools commission readers. Published source
   IDs preserve evidence identity and recipient access; final text stays exact.
-- Return terminal tool results directly to their owner; do not buy a Terra pass
-  for each result. New instructions must not be skipped while processing results.
-- Automatic Terra preparation is for direct user messages. Peer reports and
-  assignments are delivered directly; owners can explicitly message their Terra.
+- Record tool results and peer messages in their recipient's inbox immediately.
+  When that owner is idle, its Terra reviews a compact batch to choose deliver,
+  stage or hold for named owned pending jobs. Timing reviews have no research
+  tools and produce internal scheduling receipts, not extra peer chatter.
+  The core releases holds on dependency settlement/failure/cancellation/deadline;
+  repeated arrivals must not extend an existing held message's deadline.
+  Invalid, empty, failed or stalled reviews fail open. Preserve accepted model
+  purchase receipts; do not replay a failed controller call.
+- Direct user/urgent inputs bypass timing holds. Automatic supplemental context
+  preparation remains available for direct user messages, and owners can explicitly
+  message their own Terra for context. Timing control does not prepare another
+  sender's attachments or approve reports.
   Routine activity/plan changes do not wake monitoring. Keep instruction sender,
   recipient and the actor's assignment distinct from root-request provenance.
-- Capture/reader overlap uses durable service events. Useful partial results go
-  directly to their caller as distinct evidence becomes ready. Captured sources
+- Capture/reader overlap uses durable service events. Useful partial results reach
+  their caller's inbox as distinct evidence becomes ready; the timing controller
+  can wake it for useful independent work before the remaining tools finish. Captured sources
   are immediately available as unread references without an inference wake.
   Batch pending evidence in the consumer's next turn; do not cap useful updates
   at one or wait for final search ranking. Terra promptly flags material additions

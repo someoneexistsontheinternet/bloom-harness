@@ -35,8 +35,9 @@ class Conversation:
             latest = request["input"][-1]["content"][0]["text"]
             match = re.search(r"Gather only context useful to ([\w-]+)", latest)
             activity = re.search(r"Monitor the latest turn of ([\w-]+)", latest)
-            target = (match or activity).group(1)
-            disposition = "stage"
+            timing = re.search(r"Inbox timing review for ([\w-]+)", latest)
+            target = (timing or match or activity).group(1)
+            disposition = "deliver" if timing else "stage"
             output = [
                 final(
                     f"---\ntarget: {target}\ndisposition: {disposition}\n---\nRelevant context is attached; retain the original question."
@@ -104,7 +105,9 @@ async def test_common_loop_delivers_real_command_evidence_then_stays_idle(tmp_pa
     sol = [a for a in loop.agents.all() if a["role"] == "sol"]
     assert [a["id"] for a in sol] == ["calculator"]
     purchases = len(provider.requests)
-    assert sum(r["model"].endswith("terra") for r in provider.requests) == 1
+    assert sum(r["model"].endswith("terra") for r in provider.requests) == 1 + len(
+        loop.store.events("inbox.requested")
+    )
     await loop.run(seconds=0.15)
     assert len(provider.requests) == purchases
     assert all(j["status"] == "completed" for j in loop.jobs.states())

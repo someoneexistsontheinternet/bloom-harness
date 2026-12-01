@@ -3,14 +3,14 @@
 ```mermaid
 flowchart LR
     U[CLI input] --> I[Recipient inbox package]
-    I --> T[Recipient Terra: gather context]
-    I --> C[Context: native history and approved memory]
-    T -. supplemental note .-> C
+    I --> T[Per-scope Terra: batch / stage / hold wake]
+    I -. user / urgent bypass .-> C[Context: native history and approved memory]
+    T --> C
     C --> A[Persistent agent decision]
     A --> O[Outbound: message.txt and call files]
     O --> J[Jobs: isolated asynchronous tools]
     J --> R[Result inbox package]
-    R --> C
+    R --> I
     O --> S[send_message.py: selected files and tool results]
     S --> I
 ```
@@ -30,8 +30,9 @@ message arrives; unchanged waits do not call a model.
 | `Jobs` | Frozen tool execution, process lifecycle, scoped API credentials |
 | `Tool` | Small worker client for filesystem, models, services and authorized actions |
 | `Delivery` | Authenticated attachment and publication primitives |
+| `Inbox` | Frozen timing snapshots, scoped Terra decisions, deadline/dependency release |
 | `Loop` | Readiness, Terra context requests, decisions, output dispatch and recovery |
-| `BrowserService` | Serialized ordinary Safari capture, source retention and scoped exports |
+| `BrowserService` | Parallel ordinary Safari capture, source retention and scoped exports |
 
 Search strategy lives in `tools/bundled/search.py`; sender preparation lives in
 `send_message.py`. The browser library does capture, not relevance judgments.
@@ -67,6 +68,7 @@ scripts/                    maintained verification workflows
       scratch/              private drafts and temporary files
       sources/<sha256>       read-only published originals and dependency sidecars
     branches/<id>/          independent files/history under the same owner
+    agents/terra-<branch>/   each fork's independent context/timing identity
     shared/memory/          readable by owners; only continuous Astra approves edits
     jobs/<scope>/<job>/     frozen code, request, status and executor log
     user/inbox/             final messages for the CLI user

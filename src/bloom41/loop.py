@@ -12,6 +12,7 @@ from .admission import choose
 from .context import Context
 from .delivery import Delivery
 from .jobs import Jobs, TERMINAL
+from .inbox import Inbox, attention
 from .messages import Messages, addressed
 from .models import BudgetExceeded, ModelFailure, Models, final_text
 from . import turn_notes
@@ -40,6 +41,7 @@ class Loop:
         self.models = Models(self.store, provider)
         self.reader_locks = {}
         self.jobs = Jobs(self.store, trusted_tools=trusted_tools)
+        self.inbox = Inbox(self.store, self.jobs)
         self.jobs.admit = self.admit_job
         self.delivery = Delivery(self.store, self.jobs)
         self.jobs.handlers.update(self.delivery.handlers())
@@ -63,15 +65,7 @@ class Loop:
 
     @staticmethod
     def needs_attention(package):
-        if package["kind"] == "tool_result" and package["metadata"].get("attention") is False:
-            return bool(package["metadata"].get("urgent"))
-        # Routine facts stay available for the next requested context pass.
-        # "failure" preserves accepted attention packets from older runners.
-        return (
-            package["kind"] != "activity"
-            or package["metadata"].get("urgent")
-            or package["metadata"].get("attention") in ("uncertain", "failure")
-        )
+        return attention(package)
 
     def scopes(self):
         return [Actor(a["id"]) for a in self.agents.all()] + [
@@ -397,6 +391,8 @@ class Loop:
             first = first or next((p for p in pending if self.needs_attention(p)), None)
             if first is None:
                 return []
+            if first["metadata"].get("inbox_review"):
+                return [first]  # The frozen timing snapshot already has the useful facts.
             selected = destination(first)
             batch = [
                 p for p in pending if p["kind"] == "activity" and destination(p)[0] == selected[0]
@@ -430,7 +426,7 @@ class Loop:
                 and not self.store.by_key("context-finished:" + row["data"]["request_id"])
                 for ident in row["data"]["original_ids"]
             }
-            return [p for p in pending if p["id"] not in covered]
+            return self.inbox.select(actor, [p for p in pending if p["id"] not in covered])
         chosen = contexts[0]
         originals = [
             self.package(i)
@@ -839,6 +835,9 @@ class Loop:
         response = self.store.json(turn["response"])
         text = self.store.read(turn["final"]).decode()
         calls = [i for i in response.get("output", []) if i.get("type") == "function_call"]
+        if (turn.get("context_request") or {}).get("inbox_review"):
+            self.dispatch_review(actor, turn, response, text, calls)
+            return
         # A completed empty response parks this identity until real input arrives.
         # It still consumes its exact inputs and preserves the native response.
         if len({c["call_id"] for c in calls}) != len(calls):
@@ -1093,11 +1092,30 @@ class Loop:
                 },
             )
 
+    def dispatch_review(self, actor, turn, response, text, calls):
+        """Same native turn/history, with a scheduling receipt instead of a peer reply."""
+        atomic(self.agents.path(actor) / "outbound" / turn["id"] / "message.txt", text.encode())
+        decision = self.inbox.decide(actor, turn, text, calls)
+        packages = [self.package(i) for i in turn["input_ids"]]
+        inputs = self.store.json(turn["request"])["input"][turn["input_start"] :]
+        history = self.context.append(
+            actor,
+            inputs + response.get("output", []),
+            key="turn-history:" + turn["id"],
+            episode=turn["context_request"]["request_id"],
+        )
+        self.context.remember_note(actor, turn, history)
+        self.messages.consume(packages, turn["id"])
+        self.save_turn(
+            turn, status="completed", inbox_decision=decision["key"], idle=not text.strip()
+        )
+
     async def run(self, *, watch=False, seconds=None):
         await self.jobs.start()
         self.models.recover()
         self.jobs.reconcile_cancellations()
         self.messages.recover()
+        self.inbox.recover()
         await self.delivery.recover_progress()
         began = time.monotonic()
         try:
@@ -1111,6 +1129,12 @@ class Loop:
                 if time.monotonic() >= self.next_tick:
                     self.request_contexts()
                     self.next_tick = time.monotonic() + self.heartbeat
+                for actor in self.scopes():
+                    if self.agents.get(actor)["role"] in (
+                        "astra",
+                        "sol",
+                    ) and not self.actor_blocked(actor):
+                        self.inbox.prepare(actor, busy=actor.scope in self.active)
                 candidates = []
                 for actor in self.scopes():
                     if actor.scope in self.active:
@@ -1175,7 +1199,11 @@ class Loop:
                     for j in self.jobs.states()
                 )
                 pending_inboxes = any(
-                    any(self.needs_attention(p) for p in self.messages.pending(a))
+                    bool(self.ready(a))
+                    or (
+                        self.agents.get(a)["role"] in ("astra", "sol")
+                        and self.inbox.waiting(a, self.messages.pending(a))
+                    )
                     for a in self.scopes()
                 )
                 blocked = any(t["status"] == "blocked" for t in self.turns()) or any(

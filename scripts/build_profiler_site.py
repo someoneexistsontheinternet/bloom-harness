@@ -45,7 +45,9 @@ def build(trace, out):
 
     def actor_label(actor):
         if actor.startswith("terra-"):
-            return "Terra · " + short_names.get(actor[6:], actor[6:].replace("-", " "))
+            return "Terra · " + branch_names.get(
+                actor[6:], short_names.get(actor[6:], actor[6:].replace("-", " "))
+            )
         return branch_names.get(actor, short_names.get(actor, actor.replace("-", " ").capitalize()))
 
     def actor_lane(actor):

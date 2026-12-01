@@ -9,7 +9,7 @@ from bloom41.agents import Actor, Agents
 from bloom41.jobs import Jobs, TERMINAL
 from bloom41.loop import Loop
 from bloom41.store import Store
-from test_models_context import Scripted
+from test_models_context import Scripted, reply
 from test_tools import settled
 
 
@@ -21,6 +21,8 @@ async def test_all_ready_actors_start_and_each_identity_has_only_one_active_turn
         simulated = True
 
         async def generate(self, request):
+            if request["model"].endswith("terra"):
+                return reply("---\ndisposition: deliver\n---\nThis input enables useful work."), []
             requests.append(request)
             if len(requests) == 6:
                 entered.set()
@@ -46,7 +48,9 @@ async def test_all_ready_actors_start_and_each_identity_has_only_one_active_turn
         release.set()
         await task
         assert len(requests) == 7
-        assert all(t["status"] == "completed" and t["idle"] for t in loop.turns())
+        assert all(
+            t["status"] == "completed" and t["idle"] for t in loop.turns() if t["scope"] in actors
+        )
         assert not loop.messages.pending("astra")
         await loop.run()
         assert len(requests) == 7

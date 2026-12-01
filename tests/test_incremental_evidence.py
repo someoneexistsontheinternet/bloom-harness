@@ -183,6 +183,10 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
                 entered[number].set()
                 await release[number].wait()
                 return read_reply(request, summary="Unique validated fact " + number)
+            if request["model"].endswith("terra"):
+                return reply(
+                    "---\ndisposition: deliver\n---\nUseful partial evidence is ready."
+                ), []
             owner_inputs.append(request)
             if len(owner_inputs) == 1:
                 owner_entered.set()
@@ -190,7 +194,7 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
             return scripted_response(request, reply("")), []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(7)  # Four readers, two early owner turns, one final turn.
+    loop.models.grant(10)  # Four readers, three owner turns and their timing reviews.
     loop.services["safari"] = BrowserService(loop.store, Browser)
     job = loop.jobs.submit(
         Actor("astra"),
@@ -240,7 +244,9 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
         result = loop.store.json(loop.jobs.get(job["id"])["result"])
         assert len(result["selected"]) == 4 and result["capture_complete"]
         assert len(owner_inputs) == 3 and not loop.messages.pending("astra")
-        assert len(loop.store.events("model.started")) == 7
+        starts = loop.store.events("model.started")
+        assert sum(e["data"]["profile"] != "terra" for e in starts) == 7
+        assert sum(e["data"]["profile"] == "terra" for e in starts) == 3
         assert not loop.store.events("context.requested")
     finally:
         for event in release.values():

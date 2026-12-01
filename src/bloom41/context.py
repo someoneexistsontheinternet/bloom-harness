@@ -14,6 +14,7 @@ from .store import atomic, digest, encoded, uid
 from .tokens import count, limit
 from .tool import discover
 from .turn_notes import batch_tool
+from .inbox import REVIEW_INSTRUCTIONS
 
 
 class Context:
@@ -568,6 +569,9 @@ class Context:
     def request(self, actor, packages, *, extra=(), episode=None, answer=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
+        timing = self.agents.get(actor)["role"] == "terra" and any(
+            p["metadata"].get("inbox_review") for p in packages
+        )
         readings, activity = set(), {}
         answer = answer or self.after_answer(actor, packages)
         items = (
@@ -582,8 +586,9 @@ class Context:
             self.content(p, shown_readings=readings, shown_activity=activity) for p in packages
         ] + list(extra)
         profile = snap["data"]["profile"]
-        batch = batch_tool(definitions)
-        instructions = snap["data"]["instructions"]
+        advertised = [] if timing else definitions
+        batch = batch_tool(advertised)
+        instructions = REVIEW_INSTRUCTIONS if timing else snap["data"]["instructions"]
         if batch:
             catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
             instructions += (
@@ -597,12 +602,12 @@ class Context:
             "model": profile["model"],
             "instructions": instructions,
             "input": items,
-            "tools": [batch["schema"]] if batch else [d["schema"] for d in definitions],
+            "tools": [batch["schema"]] if batch else [d["schema"] for d in advertised],
             "store": False,
             "stream": True,
             "reasoning": {"effort": profile["effort"], "summary": "auto"},
             "include": ["reasoning.encrypted_content"],
-            "parallel_tool_calls": not bool(batch),
+            "parallel_tool_calls": not timing and not bool(batch),
         }
         request_source = self.store.put(request)
         self.store.event(

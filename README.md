@@ -35,6 +35,40 @@ request's exact native history. That prefix stays frozen across asynchronous
 tools. Full packets and responses remain in the audit history. Attachments are
 references in Terra's input; their original owner-facing package is preserved.
 
+
+An owner or fork's inbox is durable immediately; starting its next model turn is a
+separate decision. While the owner is busy, new inputs accumulate. Once it is idle,
+its own Terra receives one compact snapshot of eligible updates, result previews,
+its latest explanation/plan and owned pending jobs. This timing pass advertises no
+tools and does no research. It returns final-field YAML with `disposition: deliver`,
+`stage`, or `hold`; a short reason stays in the exact native history and scheduling
+receipt rather than generating an extra peer message.
+
+- `deliver` permits the next owner turn with all pending inputs.
+- `stage` retains updates for the next otherwise-justified turn, across restart;
+  a queue containing only staged background can remain parked.
+- `hold` additionally supplies `wait_for: [job_ID, ...]` and
+  `max_wait_seconds`. These must be owned, pending top-level jobs from the frozen
+  snapshot. All selected jobs succeeding, any failing/cancelling/becoming uncertain,
+  or the deadline releases the wake without another Terra call. Other jobs need not
+  finish. Holds default to 30 seconds and are bounded at 300; reconsidering after a
+  new arrival preserves any earlier deadline on an already-held update.
+
+Direct user and urgent input, and Terra's explicit context notes, bypass this
+review. They can bring staged/held updates into the same turn. New ordinary input
+can trigger reconsideration; unchanged waits do not buy model turns. A timing
+review that is empty, invalid, failed or exceeds 30 seconds falls back to delivery.
+A late decision cannot suppress already-consumed inputs. An accepted model request
+may still finish in the background after its scheduling deadline; it is not
+blindly cancelled/replayed. Failed purchases remain visible for operator recovery.
+Native histories, original bodies and receipt identities remain unchanged.
+
+`send_message` still independently waits for attachments the sender selected.
+Explicitly requested Terra context gathering still has its normal tools. Its
+`disposition: stage` note is distinct from the inbox controller staging original
+updates. Fork reports use ordinary messages; no fork-completion contract or report
+approval gate is introduced.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected

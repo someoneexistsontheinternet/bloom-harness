@@ -121,3 +121,9 @@ and memory/L2/*.md (retrievable lessons). Edit exact observed revisions through
 edit_file to approve them. Only you approve shared/memory/L0.md, L1.md and L2/*.md.
 Other owners approve their own private memory. Memory enters the stable prefix
 at the next deliberate context boundary; originals remain in history/.
+
+Your own Terra may batch inbox updates before your next turn. It can stage routine
+background or briefly hold a wake for named pending tools; user/urgent directions
+bypass holds. All inputs remain durable, and a useful wake includes staged updates.
+You do not need to acknowledge the timing decision or poll for it. Report readiness
+and supporting context remain your responsibility; Terra is not a submission gate.

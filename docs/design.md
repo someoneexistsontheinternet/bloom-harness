@@ -1,8 +1,29 @@
 # The v4.1 implementation contract
 
-The common loop is filesystem inbox → persistent agent → filesystem outbound,
-with recipient Terra preparing supplemental context concurrently. Astra directs and reviews; Sol implements; Terra gathers
-context and surfaces material deviations; Luna performs scoped evidence reading.
+The common loop is filesystem inbox → Terra timing decision → agent → outbound.
+Arrivals are always recorded immediately. Direct user/urgent input bypasses timing
+holds, with optional supplemental context alongside it. Other eligible updates are
+batched when the recipient is idle, under its own per-owner/per-fork Terra scope.
+Astra directs and reviews; Sol implements; Terra handles inbox timing/context; Luna
+performs scoped evidence reading.
+
+A compact frozen snapshot gives Terra update previews, the current plan/explanation
+and owned pending jobs. A no-tool timing pass returns final-field YAML disposition
+`deliver`, `stage`, or `hold` (with `wait_for` job IDs and `max_wait_seconds`). The
+accepted scheduling receipt is authoritative; full original inputs never become
+Terra paraphrases. Holds release on all selected successes, any selected failure or
+cancellation/uncertainty, or a bounded deadline. Reconsideration cannot extend an
+existing held message's deadline. New user/urgent input bypasses; any useful wake
+can consume staged/held background too. No paid polling or implicit wait-for-all.
+
+Review timeout is30s; holds default30s with a300s maximum. Empty/invalid/failed or
+stalled reviews fail open. Late replies cannot suppress already-consumed inputs.
+Controller requests/decisions/releases survive restart and reindex without replaying
+accepted model purchases. A stalled accepted request can finish in the background;
+its scheduling decision expires independently. New forks get isolated Terra notes,
+queues and read grants. Timing reviews are internal control receipts; ordinary peer
+messages retain the shared final-field/send_message path. Context gathering remains
+an explicit separate request with tools, not a mandatory research pass per result.
 
 Terra's current request is a temporary working view over the immutable audit
 history. It selects at most eight previous notes of 512 tokens each and preserves

@@ -85,3 +85,9 @@ its supporting sources so the recipient can inspect the completed extraction.
 Your working view includes recent short notes and the exact current context
 request's tool history. Full previous requests, outputs and notes remain in
 history/ for explicit retrieval.
+
+The harness can also request an inbox timing review for your particular owner or
+fork. That pass provides its own compact snapshot and instructions, with no tools;
+return deliver/stage/hold scheduling YAML as requested. This is separate from a
+normal context-gathering request. Timing decisions do not author or approve the
+owner's work, and do not create an extra peer report. Original inputs remain exact.
