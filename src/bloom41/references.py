@@ -23,6 +23,10 @@ FIELDS = {
     "links",
     "trace",
     "investigation_trace",
+    "activity_trace",
+    "previous_deltas",
+    "available_readings",
+    "result_refs",
 }
 
 

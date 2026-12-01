@@ -191,3 +191,20 @@ def test_untrusted_citation_url_cannot_block_or_inject_delivery(tmp_path, url):
         ).data
     )
     store.close()
+
+
+def test_activity_reference_fields_use_short_handles_without_rewriting_notes():
+    from bloom41.references import project
+
+    full = "source:" + "a" * 64
+    value = {
+        "activity_trace": full,
+        "previous_deltas": [full],
+        "available_readings": [full],
+        "operations": [{"result_refs": [full], "explanation": "Observed " + full}],
+    }
+    shown = project(value, lambda ref: "r42")
+    assert shown["activity_trace"] == "r42"
+    assert shown["previous_deltas"] == shown["available_readings"] == ["r42"]
+    assert shown["operations"][0]["result_refs"] == ["r42"]
+    assert shown["operations"][0]["explanation"] == "Observed " + full
