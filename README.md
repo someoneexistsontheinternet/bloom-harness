@@ -249,6 +249,41 @@ remains a qualification in the specialist report. The 4m40s post-answer tail was
 mostly Sol's compaction/final synthesis and Astra's context saving. This is one
 observed run, not a controlled quality score or causal speed comparison.
 
+A fresh FRMI run on `4090041` exercised generic peer messages and incremental
+activity after the compact-evidence fixes, with the same question, models/efforts,
+400-call ceiling and three Safari windows:
+
+| Measure | Prior executable-explanation run | Incremental messages |
+|---|---:|---:|
+| CLI launch to answer | 10m00s | 8m26s |
+| Natural CLI exit | 14m40s | 8m36s |
+| Model requests | 177 | 134 |
+| Reported input tokens | 10.58M | 4.98M |
+| Compactions | 2 | 0 |
+
+All 134 purchases settled, without manual steering, model failures, protocol
+repairs or shell sleeps. Both forks launched in one batch. All 25 authored peer
+packages included activity; the receipt/native-input audit found no missing deltas
+or repeated activity versions. It recorded 51 late status updates. Astra's actual
+answer request contained the final Sol primary-source update. The answer included
+the customer-build capital model, liquidity scale, conditional lease status and
+the distinction between deferred principal and new financing. This does not
+establish complete research coverage or a causal speedup from the delta alone.
+
+Three file reads/extractions failed because a fork wrote under `work/scratch/`
+through bash, then requested `scratch/` through file tools; it recovered using
+the correct paths. The largest combined peer input was still about 22k tokens,
+including a 15.7k-token activity preview. Every operation remains visible, so
+large batches can exceed the preview's soft detail budget. Browser page queue
+wait peaked at 96s. These remain useful follow-up targets.
+
+The runtime passed 233 offline tests. A subsequent display-only correction
+(`d5f1fa9`) maps the new activity reference fields to short handles; 15 focused
+checks and macOS/Linux CI passed. Replaying the 25 frozen previews reduced their
+aggregate size from 119,911 to 108,285 estimated tokens while preserving all
+operations and explanation text. That correction was not present in the timed
+run, and this replay made no model calls.
+
 For substantial work, owner instructions call for `work/plan.md`: numbered tasks,
 dependencies, owners, status, expected evidence and stopping conditions. Launch
 all ready independent forks together, do useful lead work, and integrate their
