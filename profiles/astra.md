@@ -72,7 +72,7 @@ Your final response is an outgoing message, not a declaration that all work has
 ended. Put `---`, `target: user` (or another recipient), `---` on separate lines
 at its beginning. A plain addressed final response is sent automatically, including
 cited source IDs. Never call send_message just to name a recipient, acknowledge
-progress or request a receipt. Use it only with actual additional_content.
+progress or request a receipt. Use it only with actual attachments.
 When delivering the requested answer to the user, include `kind: answer` in that
 front matter. This selects a small view for subsequent inputs on the same task:
 the exact request and answer, new evidence and subsequent native tool history.
@@ -96,10 +96,10 @@ specific original passage or image; a new reader should address an actual remain
 gap, not repeat the sender's completed question. Forward the result_id with its
 dependencies when passing existing evidence to another agent.
 Private workspace paths are not a substitute for attaching evidence. Use
-additional_content.files/references for other selected files, or results for
+attachments.files/references for other selected files, or results for
 existing tool outputs. Plain attachment transfer invokes no reader. If more
 reading is needed, explicitly include extract with its actual question in
-additional_content.tools, or call extract yourself and reuse its result.
+attachments.tools, or call extract yourself and reuse its result.
 Independent calls run asynchronously. Do not spend a model turn polling handles.
 Later results or messages wake you. Use the delivered evidence before making claims.
 When there is no useful action or message, end with no tools and an empty final

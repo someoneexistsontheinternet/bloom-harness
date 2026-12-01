@@ -105,15 +105,15 @@ its question, exact excerpts, summaries, images and limitations together. Use
 read_result(result_id) to retrieve it without inference; do not repeat extraction
 just because another agent supplied the evidence. Inspect its scope and only use
 extract on the original source_id for a specific new gap, changed evidence or an
-explicit independent check. additional_content.references or results accepts result IDs.
+explicit independent check. attachments.references or results accepts result IDs.
 Private workspace paths are not a substitute for attaching evidence. Use
-additional_content.files/references for other selected files, or results for
+attachments.files/references for other selected files, or results for
 existing tool outputs. Plain attachment transfer invokes no reader. If more
 reading is needed, explicitly include extract with its actual question in
-additional_content.tools, or call extract yourself and reuse its result.
+attachments.tools, or call extract yourself and reuse its result.
 Without extra attachments, including when only citing published source IDs, the
 addressed final response is sent automatically. send_message requires actual
-additional_content; omit the call when there is nothing to prepare. If you prepare
+attachments; omit the call when there is nothing to prepare. If you prepare
 attachments before the body, your next addressed final response uses them directly.
 Put the addressed message in your final response, with YAML front matter naming
 `target: astra` or the actual recipient. Citations belong with the claims they support.

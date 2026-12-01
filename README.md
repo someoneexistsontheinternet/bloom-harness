@@ -37,8 +37,8 @@ references in Terra's input; their original owner-facing package is preserved.
 
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
-The model-facing `send_message` signature requires `additional_content` for
-selected files, references, results or tool preparation. It takes the exact final-field text, freezes selected file revisions,
+The model-facing `send_message(recipient, attachments=None)` accepts selected
+files, references, results or tool preparation. It takes the exact final-field text, freezes selected file revisions,
 waits on named existing jobs or new contextual tools, and publishes one complete
 package. Prepared attachments survive until the next addressed final response;
 no second send call is needed. A missing final body still produces an explicit
@@ -52,7 +52,7 @@ owner's identity, with separate history and writable files.
 
 Plain file attachments and tool results are delivered without model calls. To
 prepare new evidence, explicitly list `extract` (with its actual question) in
-`additional_content.tools`, or attach a previously prepared result. Published
+`attachments.tools`, or attach a previously prepared result. Published
 `source:<sha256>` references identify exact immutable bytes; citing one in final
 text forwards it and its declared supporting sources. Recipients get read-only
 local copies without access to the sender's private directories. Final-field text
@@ -383,7 +383,7 @@ provenance. `source_id` still names the original document bytes. Both use the
 existing `source:<sha256>` namespace and explicit recipient grants.
 
 Forward `result_id` in the final field or through `send_message`'s
-`additional_content.references`/`results`. Its declared source/image dependencies
+`attachments.references`/`results`. Its declared source/image dependencies
 travel with it. The recipient automatically sees a compact view of the existing
 reading; preview counts make omitted passages/summaries explicit, and quotes are
 never cut mid-passage. `read_result(result_id)` retrieves the complete reading

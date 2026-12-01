@@ -6,12 +6,12 @@ NOTIFY_ON_SUCCESS = False
 INTERACTIVE = True
 
 
-async def run(tool, recipient: str, additional_content: dict):
-    """Prepare EXTRA CONTENT for your exact final-field message: files (paths), references (paths or completed SearchResult result_ids), results (job IDs or result_ids), or tools ({name,args}). Forward result_id to carry the existing reading and its original sources without another model call. Do NOT call merely to name a recipient, send plain text/source citations, acknowledge progress or obtain a receipt. Put --- / target: recipient / --- and the body directly in your FINAL response; cited IDs are sent automatically. Use this tool only for actual additional content. Completed result references transfer immediately; only explicitly selected unfinished job IDs wait. New reading requires an explicit extract request. Prepared attachments survive until your final response; no second send call is needed. The final field is always the message body."""
-    content = additional_content
+async def run(tool, recipient: str, attachments: dict | None = None):
+    """Send any addressed message using its exact FINAL-field text as the body. Optional attachments select files (paths), references (paths or saved result_ids), results (job IDs or result_ids), or tools ({name,args}) that prepare evidence. Progress, questions, blockers, corrections and conclusions use this same path; no message category is required. Plain addressed final text and source citations are delivered automatically, so no preparation call or acknowledgement turn is needed for them. Select only evidence useful to this message; full saved readings stay retrievable. Existing result_ids transfer without inference. Only selected unfinished dependencies hold this message; new extraction requires an explicit tool request. Prepared attachments survive until the next addressed final response. The harness adds incremental activity separately; never put the message body in tool arguments."""
+    content = attachments or {}
     if set(content) - {"files", "references", "results", "tools", "question"}:
         raise ValueError(
-            "Additional content supports files, references, results, tools and question"
+            "Attachments support files, references, results and tools (legacy question is ignored)"
         )
     for key in ("files", "references", "results", "tools"):
         if not isinstance(content.get(key, []), list):

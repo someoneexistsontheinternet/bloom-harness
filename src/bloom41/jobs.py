@@ -17,7 +17,7 @@ import jsonschema
 
 from .agents import Actor, Agents
 from .store import atomic, encoded, identifier, now, uid
-from .tool import definition
+from .tool import definition, message_arguments
 
 
 TERMINAL = {"completed", "failed", "cancelled", "uncertain"}
@@ -116,6 +116,8 @@ class Jobs:
         existing = self.store.latest("job.state", job_id)
         if existing:
             old = existing["data"]
+            if name == "send_message":
+                arguments = message_arguments(arguments, old["schema"])
             if (
                 old["agent"],
                 old.get("branch"),
@@ -147,6 +149,8 @@ class Jobs:
         meta = frozen or definition(path)
         if meta["name"] != name:
             raise ValueError("Frozen tool name differs from invocation")
+        if name == "send_message":
+            arguments = message_arguments(arguments, meta["schema"])
         jsonschema.validate(arguments, meta["schema"]["parameters"])
         source = meta.get("source") or self.store.put(path.read_bytes(), "text/x-python")
         data = {
@@ -290,6 +294,7 @@ class Jobs:
                 "job": child["id"],
                 "token": self.token(child["id"]),
                 "script": str(self.directory(child["id"]) / "tool.py"),
+                "arguments": child["arguments"],
             }
         if action in ("result", "cancel"):
             target = self.get(arguments["job_id"])

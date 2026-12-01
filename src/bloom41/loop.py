@@ -16,7 +16,7 @@ from .messages import Messages, addressed
 from .models import BudgetExceeded, ModelFailure, Models, final_text
 from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
-from .tool import file_media
+from .tool import file_media, message_arguments
 
 
 class Loop:
@@ -889,8 +889,14 @@ class Loop:
                 if call["name"] == "send_message" and text.strip():
                     # A complete final body must not be rejected for omitting
                     # an unnecessary preparation payload. Native output is intact.
-                    if args.get("additional_content") is None:
-                        args["additional_content"] = {}
+                    args = message_arguments(args, spec["schema"])
+                    field = (
+                        "attachments"
+                        if "attachments" in spec["schema"]["parameters"]["properties"]
+                        else "additional_content"
+                    )
+                    if args.get(field) is None:
+                        args[field] = {}
                 recipient = (
                     self.messages.canonical(args["recipient"])
                     if call["name"] == "send_message"
@@ -964,7 +970,7 @@ class Loop:
                 self.jobs.submit(
                     actor,
                     "send_message",
-                    {"recipient": default_target, "additional_content": {}},
+                    {"recipient": default_target, "attachments": {}},
                     job_id="send_" + digest(encoded([turn["id"], default_target]))[:24],
                     turn=turn["id"],
                     wake=False,

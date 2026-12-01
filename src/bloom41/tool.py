@@ -127,6 +127,18 @@ def discover(directory):
     ]
 
 
+def message_arguments(arguments, schema):
+    """Adapt only the attachment parameter name to an exact frozen send schema."""
+    properties = schema["parameters"]["properties"]
+    current = "attachments" if "attachments" in properties else "additional_content"
+    old = "additional_content" if current == "attachments" else "attachments"
+    if old in arguments:
+        if current in arguments:
+            raise ValueError("Use one attachment parameter, not both names")
+        return {**{k: v for k, v in arguments.items() if k != old}, current: arguments[old]}
+    return arguments
+
+
 async def execute(path, tool, args):
     name = "bloom_tool_" + uuid.uuid4().hex
     spec = importlib.util.spec_from_file_location(name, path)
@@ -350,7 +362,7 @@ class Tool:
             return child["result"]
         nested = Tool({**self._spec, "job": child["job"], "token": child["token"]})
         try:
-            value = await execute(child["script"], nested, arguments)
+            value = await execute(child["script"], nested, child.get("arguments", arguments))
             await nested.request("finish_child", value=value)
             return value
         except asyncio.CancelledError:

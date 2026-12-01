@@ -111,7 +111,7 @@ class DemoProvider:
                 output = [
                     invocation(
                         "send_message",
-                        {"recipient": "astra", "additional_content": {"results": [handle]}},
+                        {"recipient": "astra", "attachments": {"results": [handle]}},
                         "send",
                     ),
                     message(

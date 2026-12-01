@@ -26,7 +26,7 @@ def arguments_view(name, args):
     if name == "send_message":
         return {
             "recipient": args.get("recipient"),
-            "content_kinds": sorted(args.get("additional_content", {})),
+            "content_kinds": sorted(args.get("attachments", args.get("additional_content")) or {}),
         }
     return args
 

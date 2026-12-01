@@ -21,8 +21,8 @@ acceptance state machine.
 
 Outgoing prose is the exact model final field. A plain addressed final response,
 including published-source citations, is delivered automatically without a tool
-call. send_message(recipient, additional_content) requires an additional-content
-argument in its model-facing schema and can include file revisions, existing result handles and new
+call. send_message(recipient, attachments=None) accepts optional selected
+file revisions, existing result handles and new
 tool invocations. It resolves those selected dependencies under the sender's
 authority and atomically publishes one complete package. Recipient Terra may
 gather its own extra context; it does not assemble evidence on the sender's behalf.
