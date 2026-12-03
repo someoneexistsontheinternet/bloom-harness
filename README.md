@@ -74,8 +74,31 @@ CI, including real asynchronous tools, independent fork controllers, restart,
 urgent bypass, stale decisions and deadline/failure release. Three scoped live
 Terra6.1/medium checks chose the expected deliver/hold/stage decisions in
 3.23s/2.83s/3.07s; all three purchases settled, with no owner model, tool execution
-or browser calls. These are controlled response checks. Full FRMI latency with
-this controller has not been measured; the earlier FRMI recordings below predate it.
+or browser calls. These are controlled response checks.
+
+A fresh FRMI run on `3074687` exercised all four owner/fork Terra scopes. Its
+52 timing reviews chose 45 deliveries, five holds and two stages, with no
+fallbacks or scope/dependency audit violations. Review latency was 3.07 seconds
+at the median and 9.71 seconds at maximum; the largest review input was 7,276
+estimated tokens. One hold expired after 30 seconds, three released on their
+named dependencies, and a later delivery superseded the remaining hold.
+
+The first execution exited 2 after 7m49s without an answer: one Sol fork received
+`server_is_overloaded` and `Retry-After: 309` before any output or tool dispatch.
+The adapter did not retry. After receipt inspection and explicit recovery, the
+same frozen workspace answered in a further 4m52s and exited 0. Across both
+phases, 146 requests have terminal receipts: 145 completed and the retained
+overload failure. The recovery used 16 new requests within the original allowance.
+Elapsed time to answer was 20m46s, including an 8m05s operator gap; this does not
+establish uninterrupted latency or a causal speed comparison. The activity
+export preserves that gap and the failed purchase.
+
+The run had no compactions, explanation repairs, shell sleeps or failed tool
+receipts. One shell invocation returned 127 because `python` was unavailable.
+All 16 authored peer packages passed incremental-activity/source-grant checks,
+with no duplicate activity revisions in actual model inputs. The final-field
+answer was retained exactly. These checks establish receipt and delivery
+behavior, not independent validation of every research claim.
 
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
@@ -375,6 +398,11 @@ Provider requests have a 180-second network inactivity timeout and a separate
 900-second overall deadline. Active streaming can exceed the idle timeout. The
 CLI exposes these as `--idle-timeout` and `--request-deadline`; timeouts retain the
 partial stream and an uncertain terminal receipt instead of retrying a purchase.
+There is currently no automatic model-request retry/backoff loop, including for
+HTTP rate limits and explicit transient SSE overload errors. A provider-supplied
+`Retry-After` is retained in its trace but is not acted on. Explicit overload
+before output can therefore block an owner until inspected recovery; this is a
+known reliability gap, separate from protecting uncertain external tool effects.
 
 `chat` accepts input continuously; `/urgent`, `/status` and `/quit` are available.
 `run --watch` waits for new input. `inbox`, `usage`, `tools` and `reindex` inspect
