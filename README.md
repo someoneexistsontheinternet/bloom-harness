@@ -100,6 +100,18 @@ with no duplicate activity revisions in actual model inputs. The final-field
 answer was retained exactly. These checks establish receipt and delivery
 behavior, not independent validation of every research claim.
 
+A fresh repeat on the same frozen runtime delivered an answer in **14m01s**
+without operator recovery. A nested Sol fork again received `server_is_overloaded`,
+this time with `Retry-After: 352`, and remained blocked. The other agents completed
+the answer; the CLI exited 2 after 14m03s because of that blocked fork. All 207
+requests settled: 206 completed and one failed. Four forks were created, including
+an Astra verification fork. The 75 timing reviews had a median of 5.21 seconds
+and a maximum of 14.67 seconds, with no fallback or mechanical audit violation.
+The final Sol handoff was present in Astra's answer input; all 23 authored peer
+packages passed activity/grant checks. This reproduces the missing-retry problem
+while showing that the main answer can finish without the failed nested report;
+it is not an error-free latency sample.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected
@@ -399,10 +411,11 @@ Provider requests have a 180-second network inactivity timeout and a separate
 CLI exposes these as `--idle-timeout` and `--request-deadline`; timeouts retain the
 partial stream and an uncertain terminal receipt instead of retrying a purchase.
 There is currently no automatic model-request retry/backoff loop, including for
-HTTP rate limits and explicit transient SSE overload errors. A provider-supplied
-`Retry-After` is retained in its trace but is not acted on. Explicit overload
-before output can therefore block an owner until inspected recovery; this is a
-known reliability gap, separate from protecting uncertain external tool effects.
+HTTP rate limits and explicit transient SSE overload errors. A `Retry-After`
+included in an SSE overload error is retained in its trace but is not acted on.
+Explicit overload before output can therefore block an owner until inspected
+recovery; this is a known reliability gap, separate from protecting uncertain
+external tool effects.
 
 `chat` accepts input continuously; `/urgent`, `/status` and `/quit` are available.
 `run --watch` waits for new input. `inbox`, `usage`, `tools` and `reindex` inspect
