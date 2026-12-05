@@ -370,3 +370,37 @@ def test_viewer_epoch_round_trip_is_exact_at_microsecond_boundaries(monkeypatch)
 
     for value in (1795666525723571, 1795672612934696, 1795672703476259):
         assert profiler.micros(iso(value)) == value
+
+
+@pytest.mark.parametrize("kind", ["model.progress", "model.retry_skipped", "model.retry"])
+def test_viewer_links_reader_progress_and_retains_unstarted_retry(tmp_path, monkeypatch, kind):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from build_profiler_site import build
+
+    workspace, run, reader = fixture_trace(tmp_path, monkeypatch)
+    store = Store(workspace)
+    monkeypatch.setattr("bloom41.store.now", lambda: "2026-11-26T00:00:06+00:00")
+    payload = {
+        "model.progress": {"call": reader, "logical_call": reader, "output_characters": 100},
+        "model.retry_skipped": {"previous": reader, "reason": "cancelled during backoff"},
+        "model.retry": {"id": "unstarted-retry", "previous": reader, "delay": 2},
+    }[kind]
+    receipt = store.event(kind, "astra", payload, key="fixture:" + kind)
+    store.close()
+    before = hashlib.sha256((workspace / "index.sqlite3").read_bytes()).hexdigest()
+    trace = profiler.Trace(workspace, run).build()
+    output = tmp_path / "site"
+    data, report = build(trace, output)
+    event = next(e for e in data["events"] if e["n"] == receipt["seq"])
+    assert report["model_requests"] == 2
+    assert len([s for s in data["spans"] if s["k"] == "model"]) == 2
+    if kind == "model.retry":
+        assert event["l"] == "runtime" and event["model"] is None
+        assert event["t"] == "unstarted-retry" and not event["details"]
+    else:
+        assert event["l"] == "luna"
+        assert event["model"] == trace.keys["model-started:" + reader]["seq"]
+        assert event["t"] == reader and event["details"]
+    original = json.loads((output / event["record"]).read_text())[str(receipt["seq"])]
+    assert original["data"] == payload
+    assert hashlib.sha256((workspace / "index.sqlite3").read_bytes()).hexdigest() == before

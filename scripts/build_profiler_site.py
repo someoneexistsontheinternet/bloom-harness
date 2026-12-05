@@ -113,7 +113,7 @@ def build(trace, out):
         )
         turn = d.get("turn") or metadata.get("turn") or job.get("turn")
         call = (
-            d.get("id")
+            d.get("id") or d.get("call") or d.get("previous")
             if kind.startswith("model.")
             else d.get("call")
             if kind == "reader.sources"
@@ -135,18 +135,21 @@ def build(trace, out):
             else "runtime"
         )
         who = actor_label(actor) if actor in lanes else actor
-        if kind.startswith("model."):
-            source = models[d["id"]]["data"]
+        if kind.startswith("model.") and model:
+            source = model["data"]
             if source["purpose"] == "tool_reader":
                 lane = "luna"
             purpose = {"agent": "decision", "compact": "compaction", "tool_reader": "reader"}.get(
                 source["purpose"], source["purpose"]
             )
             label = source["profile"].title() + " " + purpose + " · " + kind.split(".")[1]
-            scope = d["id"]
-            detail.append(
-                ["Native request and eventual response", detail_paths["model:" + d["id"]]]
-            )
+            scope = call
+            detail.append(["Native request and eventual response", detail_paths["model:" + call]])
+        elif kind.startswith("model."):
+            # A retry intent may never reach model.started (for example cancellation
+            # during backoff). Retain the receipt without inventing a purchase.
+            lane = "runtime"
+            scope = call or subject
         elif kind.startswith("job."):
             label = (
                 job.get("name", "tool").replace("_", " ")

@@ -193,6 +193,33 @@ screenshot in 10.74 seconds; Terra cancelled an explicitly hypothetical obsolete
 reader in 2.24 seconds. Both purchases completed. No fresh FRMI answer or live
 overload/runaway was exercised. The source distribution and wheel also build offline.
 
+A subsequent fresh FRMI trial on `dc6db33` exercised intermediate collaboration.
+Sol requested Astra's existing price work; Astra supplied it and emphasized the
+need to explain the opening session separately from the later announcement.
+After reviewing Sol's developing economics evidence, Astra corrected a debt
+definition and Sol explicitly adopted the correction while research continued.
+The actual answer input contained Sol's substantive readiness update. Its polished
+report arrived later, adding an original FT headline/publication-metadata citation;
+the FT body remained paywalled. The answer included both the AI-sector backdrop
+and the customer-built data centers' lower capital requirements.
+
+The answer arrived in **13m29s**, versus **10m42s** in the preceding full trial and
+**8m26s** in the earlier comparison. Natural CLI exit was **15m37s**, with all
+**276 model requests completed**: Astra 12, Sol 68, Luna 93 and Terra 103. The run
+created two Sol forks and captured 98 pages; three failed file reads and three
+nonzero shell results were recovered. All 23 peer packages passed activity/access
+audits, with no duplicated activity in native inputs. This is useful evidence of
+discussion and restored coverage in one trial, not a controlled speedup or general
+answer-quality guarantee. Reader safeguards also changed since the preceding run.
+
+An earlier attempt was separately interrupted by exhausted local storage before
+an answer. Its 106 purchases and uncertain effects were retained and reconciled
+without replay; no evidence from that workspace was imported into the successful
+repeat. The original 400-call total allowance covered both attempts. The profiler
+now links reader progress and skipped-retry receipts to their actual purchases,
+and retains unstarted retry intents without inventing model calls. Twelve focused
+profiler tests and the complete successful-trial export passed.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected
