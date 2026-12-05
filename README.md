@@ -118,8 +118,26 @@ within their stated scope. Leads reconcile and integrate; Astra judges coverage
 and the final explanation. New inferences and concrete gaps/conflicts still need
 checking. Forwarding does not require every parent to reopen the same evidence;
 handoffs should include the support and limitations needed to use their findings.
-This changes instructions, not message acceptance or the timing controller. Live
-behavior under this clarification has not yet been measured.
+This changes instructions, not message acceptance or the timing controller.
+Eleven focused offline checks passed, along with actual request-construction
+checks for Astra, Sol and their forks. All 56 owner/fork requests in a fresh run
+on `e13784c` received the updated guidance.
+
+That run answered in **10m42s**, compared with 14m01s in the preceding trial.
+Astra made no explicit source-opening calls (11 previously); the lead made eight,
+mostly for its own economics investigation, including one initial scope check of
+received price context. The observed reuse matches the guidance, but source
+selection, coverage and provider conditions differ; this is not a controlled
+speedup or an answer-quality guarantee.
+
+All 186 model requests have terminal receipts: 181 completed and five failed.
+Four Luna requests received explicit overload errors. A separate small reader
+request emitted 195,798 characters, including a repeated 79-character fragment,
+before reaching the 900-second deadline. Its incomplete response was not accepted
+as a reading. The answer arrived before that timeout; the CLI exited 0 after
+20m47s, with the optional extraction's tool receipt still uncertain. No operator
+recovery or in-run source changes occurred. Model retry/output bounding and that
+uncertain tool receipt remain separate reliability issues.
 
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
