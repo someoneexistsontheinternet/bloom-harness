@@ -72,6 +72,8 @@ class Context:
                 if identity["role"] in ("astra", "sol")
                 else ""
             )
+            + "\n"
+            + self.agents.delegation_guidance(actor)
             + "\nAccepted memory (L2 files remain retrievable):\n"
             + json.dumps(self.memory(actor), ensure_ascii=False),
         }
@@ -97,7 +99,8 @@ class Context:
                     + self.agents.terra(actor).scope
                     + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
                     + str(root)
-                    + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. Decompose substantial independent subwork into focused forks when useful, then integrate their returns.",
+                    + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. "
+                    + self.agents.delegation_guidance(actor),
                 }
             ]
             instructions = self.request_view(seed["request"]).get(
@@ -556,6 +559,8 @@ class Context:
         definitions = discover(self.agents.path(actor) / "tools")
         if actor != Actor("astra"):
             definitions = [d for d in definitions if d["name"] != "create_agent"]
+        if not self.agents.can_fork(actor):
+            definitions = [d for d in definitions if d["name"] != "fork_self"]
         return [
             {
                 **d,

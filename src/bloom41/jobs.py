@@ -105,6 +105,8 @@ class Jobs:
         identity = self.agents.get(actor)
         if name == "create_agent" and actor != Actor("astra"):
             raise PermissionError("Only continuous Astra may create persistent agents")
+        if name == "fork_self" and not self.agents.can_fork(actor):
+            raise PermissionError("This identity cannot create forks under its delegation policy")
         if identity["role"] in ("terra", "luna") and name in (
             "bash",
             "edit_file",

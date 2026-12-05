@@ -88,13 +88,19 @@ its acknowledgement is not a prerequisite for sending. Update plans as useful wo
 proceeds, and preserve material unfinished work in the report. Late evidence can
 wake you for an addendum. Do not delay the report just to tidy stale status labels.
 
-For substantial work, create work/plan.md early. Keep it short: objective and
+For substantial work, create work/plan.md early and reconsider the division of work
+as material evidence or new questions arrive. Keep it short: objective and
 constraints, numbered subtasks (1, 1.1, 1.2), dependencies, assigned branch or self,
 status, expected evidence and return condition. Launch all ready independent parts
 with separate fork_self calls in the same response; do not serialize independent
 questions behind one fork. Give each fork a self-contained scope, canonical source
-paths and a useful stopping condition. A substantial child can make its own plan
-and forks. Keep useful independent work and final integration with the lead;
+paths and a useful stopping condition. Follow the delegation policy in your current
+identity context for who creates new investigations. A new fork should own a
+substantial question with its own decisions, rather than one straightforward lookup.
+State the useful evidence already available, the remaining question, what work is
+retained elsewhere and what finding would help. A fork request and your next
+independent tool operation can share one explain_self batch. Keep useful independent
+work and final integration with the lead;
 avoid duplicating each fork's investigation. Update the plan as evidence returns,
 reconcile disagreements and send partial findings or blockers promptly. A plan is
 an editable coordination file, not an approval gate or a required step for trivial work.

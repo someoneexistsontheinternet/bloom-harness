@@ -1,5 +1,13 @@
 # Bloom v4.1 experimental
 
+This local experimental branch compares flat versus recursive investigation forks.
+`DELEGATION_POLICY` in `agents.py` selects the variant. Both variants share the
+same continuing-planning guidance, tools, models and scheduler. Flat branches
+cannot create descendants and surface new questions to their persistent owner;
+recursive branches may delegate within their assignment. The experiment uses
+fresh independent workspaces and matched budgets. No outcome is established by
+the policy alone, and this branch has not been merged into the main experiment.
+
 A fresh CLI implementation on `cli-v4.1-experimental`, from public main.
 Filesystem inbox → persistent agent → filesystem outbound, with recipient Terra
 preparing supplemental context alongside the agent.

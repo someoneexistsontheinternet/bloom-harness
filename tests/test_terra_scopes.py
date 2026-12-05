@@ -5,7 +5,8 @@ from bloom41.store import Store
 from bloom41.tool import resolve_path
 
 
-def test_forks_have_distinct_terra_identities_and_read_grants(tmp_path):
+def test_forks_have_distinct_terra_identities_and_read_grants(tmp_path, monkeypatch):
+    monkeypatch.setattr("bloom41.agents.DELEGATION_POLICY", "recursive")
     store = Store(tmp_path)
     try:
         agents = Agents(store)

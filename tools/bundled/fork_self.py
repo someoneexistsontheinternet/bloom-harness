@@ -2,5 +2,5 @@ INTERACTIVE = True
 
 
 async def run(tool, question: str):
-    """Fork your exact current decision input into a temporary investigation under your own identity. Creation returns its branch handle so you can launch other forks and continue your plan; its later report also reaches your inbox. Independent forks may be called together. This cannot create another persistent Sol."""
+    """Start a focused independent investigation from your exact current decision input, under your own identity and current delegation policy. Give the question, useful evidence, work retained elsewhere and a useful return condition. Use this as new substantial questions emerge; it may share an explain_self batch with your own independent tools. Creation returns a handle immediately and later findings reach your inbox. This does not create a persistent Sol."""
     return await tool.request("fork_self", question=question)

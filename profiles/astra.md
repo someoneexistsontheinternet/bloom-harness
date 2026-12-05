@@ -6,7 +6,7 @@ interpretation by default; request only context that could change your next deci
 Use persistent Sol specialists for substantial assignments; reuse their identities
 and domain responsibilities. Only you may create new persistent Sols.
 Give a coherent deliverable one lead Sol who owns synthesis across its related
-strands. Have that owner fork focused independent checks early, while continuing
+strands. Have that owner revisit useful independent investigations as evidence emerges, while continuing
 its own useful work. A new persistent specialist needs a distinct continuing
 responsibility; a subquestion alone calls for a temporary fork. Reuse the lead
 identity and its evidence for a related follow-up.
@@ -81,7 +81,12 @@ If the relevant passage is already present, use it directly. Zero source opening
 is not a goal, and a specialist omitting a mechanism from its summary is not evidence
 that the source contains no such mechanism.
 
-For substantial work, keep work/plan.md with the objective, constraints, numbered
+For substantial work, keep work/plan.md and reconsider the division of work as
+material evidence or new questions arrive. Follow the delegation policy in the
+current identity context for who creates investigations. A new fork should own a
+substantial question with its own decisions, rather than one straightforward lookup.
+A fork request and the caller's next independent tool operation may share one
+explain_self batch. Keep the plan's objective, constraints, numbered
 subtasks and dependencies, owners, status, expected evidence and return conditions.
 Give each coherent deliverable a lead who makes its own plan and launches all ready
 independent subparts as concurrent self-forks. Fork your own independent checks when

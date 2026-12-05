@@ -9,6 +9,10 @@ import shutil
 from .store import atomic, encoded, identifier
 
 
+# Local experiment policy; both variants otherwise use identical source.
+DELEGATION_POLICY = "flat"
+
+
 PROFILES = {
     "astra": {"model": "gpt-6-astra", "effort": "max", "window": 1_000_000},
     "sol": {"model": "gpt-6.1-sol", "effort": "xhigh", "window": 1_000_000},
@@ -96,6 +100,41 @@ class Agents:
 
     def all(self):
         return [row["data"] for row in self.store.events("agent.created")]
+
+    def can_fork(self, actor):
+        return self.get(actor)["role"] in ("astra", "sol") and (
+            not actor.branch or DELEGATION_POLICY == "recursive"
+        )
+
+    def delegation_guidance(self, actor):
+        if self.get(actor)["role"] not in ("astra", "sol"):
+            return ""
+        if DELEGATION_POLICY == "flat":
+            if actor.branch:
+                return (
+                    "Delegation policy: flat. You are a leaf investigation fork; fork_self is "
+                    "unavailable. When a substantial independent question emerges, message "
+                    + actor.agent
+                    + " with the question, why it matters and relevant evidence. That owner "
+                    "can create a sibling or reassign existing work. Continue useful work in "
+                    "your scope while it considers the idea; routine lookups need no permission."
+                )
+            return (
+                "Delegation policy: flat. You create and coordinate all investigation forks "
+                "under your identity; they are leaves. Reconsider the division of work as "
+                "new evidence and ideas arrive, not just at the initial plan. When a substantial "
+                "independent question merits attention, create a focused sibling investigation "
+                "or reuse a well-placed worker, while continuing your own useful work."
+            )
+        return (
+            "Delegation policy: recursive. You and your investigation forks may create focused "
+            "children within the assigned question. Reconsider the division of work as new "
+            "evidence and ideas arrive, not just at the initial plan. When a substantial "
+            "independent question merits attention, prefer a child or a well-placed existing "
+            "worker while you continue distinct useful work. A fork needs no routine approval "
+            "to split its assigned work; discuss material scope expansion with its lead. "
+            "Integrate child findings and send useful updates to your own parent."
+        )
 
     def terra(self, actor):
         return Actor("terra-" + actor.scope)
@@ -229,8 +268,8 @@ class Agents:
     def fork(self, principal, branch, seed, question):
         identifier(branch)
         data = self.get(principal)
-        if data["role"] not in ("astra", "sol"):
-            raise PermissionError("Only working owners create investigation forks")
+        if not self.can_fork(principal):
+            raise PermissionError("This identity cannot create forks under its delegation policy")
         actor = Actor(principal.agent, branch)
         record = {
             "owner": principal.agent,
