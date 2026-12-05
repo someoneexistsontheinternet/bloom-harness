@@ -112,6 +112,15 @@ packages passed activity/grant checks. This reproduces the missing-retry problem
 while showing that the main answer can finish without the failed nested report;
 it is not an error-free latency sample.
 
+Owner/fork guidance now makes verification responsibility explicit: each agent
+verifies its own contributions, and parents normally reuse supported findings
+within their stated scope. Leads reconcile and integrate; Astra judges coverage
+and the final explanation. New inferences and concrete gaps/conflicts still need
+checking. Forwarding does not require every parent to reopen the same evidence;
+handoffs should include the support and limitations needed to use their findings.
+This changes instructions, not message acceptance or the timing controller. Live
+behavior under this clarification has not yet been measured.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected

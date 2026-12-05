@@ -58,6 +58,12 @@ latest user corrections over inherited v3/v4 assumptions.
   expected returns and results. Launch ready independent forks together and keep
   integration with the lead. Plans are files, not submission contracts. Each fork
   has private work/scratch and read-only access to its owner's filesystem memory.
+- Each agent/fork verifies its own contributions within its assigned scope. Parents
+  normally reuse supported findings with their evidence, attribution and limits;
+  forwarding does not reset verification. Leads integrate and reconcile; Astra
+  judges original-question coverage and the final explanation. New inferences
+  need support, and source reopening should address a concrete gap, conflict or
+  explicit audit. Do not impose parent certification or a verified-flag contract.
 - Distinguish required facts from optional corroboration. Sol consults Astra when
   secondary work expands scope or delays delivery; routine work remains autonomous.
   Use ordinary messages, not another approval workflow. Discovery has an explicit

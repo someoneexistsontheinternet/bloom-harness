@@ -7,6 +7,14 @@ batched when the recipient is idle, under its own per-owner/per-fork Terra scope
 Astra directs and reviews; Sol implements; Terra handles inbox timing/context; Luna
 performs scoped evidence reading.
 
+Verification belongs to the agent or fork contributing a finding within its
+assigned scope. Parents normally reuse supported findings with their attribution,
+evidence and limitations. Leads integrate and reconcile; Astra judges coverage of
+the owner's question and the final explanation. Each author supports new inferences
+it introduces. Reopening a source addresses a concrete ambiguity, conflict, missing
+support, scope/date mismatch, changed evidence or an explicit audit. These are role
+instructions, not a verified flag, parent certification or delivery prerequisite.
+
 A compact frozen snapshot gives Terra update previews, the current plan/explanation
 and owned pending jobs. A no-tool timing pass returns final-field YAML disposition
 `deliver`, `stage`, or `hold` (with `wait_for` job IDs and `max_wait_seconds`). The
