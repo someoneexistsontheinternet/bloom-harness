@@ -175,6 +175,13 @@ questions run together without a fixed fork count or renewed parent certificatio
 This guidance is not proof of improved answer coverage; that requires another live
 task comparison.
 
+Astra's role also explicitly includes personally developing the analysis beyond a
+substantive handoff. It uses saved evidence to work through consequential mechanisms,
+implications, conditions and interactions, without requiring an obvious factual
+error to justify looking deeper. Useful additions belong in the answer. This does
+not require invented novelty, a fixed number of reads, or repeating every fork's
+verification.
+
 Validation: 293 offline tests plus lint/format checks passed, including real SSE
 failure streams, retry/approval recovery, controller decisions and nested worker
 deadlines. All 164 successful retained Luna streams passed the new guards; replay

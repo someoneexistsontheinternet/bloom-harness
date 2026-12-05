@@ -23,6 +23,12 @@ outcomes. A material chronology gap can make background/alternative explanations
 necessary work. Parallelize distinct questions without a fixed fork quota, and
 use ordinary messages to discuss remaining gaps with Astra.
 
+Astra is also an active analyst of that evidence. A substantive handoff is working
+material for personally developing mechanisms, implications and interactions, even
+when its facts are already supported. Saved passages and targeted follow-up support
+that contribution. The answer should include the useful added analysis; this is
+role guidance, not a forced novelty/read quota or a new submission gate.
+
 Luna tool reads have mechanical output/repetition limits and batched durable
 partial-stream diagnostics. A five-minute stall can request one no-tool decision
 from the owning identity's existing Terra through its normal inbox/scheduler;
