@@ -175,6 +175,16 @@ questions run together without a fixed fork count or renewed parent certificatio
 This guidance is not proof of improved answer coverage; that requires another live
 task comparison.
 
+Validation: 293 offline tests plus lint/format checks passed, including real SSE
+failure streams, retry/approval recovery, controller decisions and nested worker
+deadlines. All 164 successful retained Luna streams passed the new guards; replay
+of the observed runaway stopped at 5,414 characters, versus 195,798 originally.
+That is a guard replay, not a measured wall-time speedup. A small live check on
+committed source returned valid extraction JSON/ranges with the original native
+screenshot in 10.74 seconds; Terra cancelled an explicitly hypothetical obsolete
+reader in 2.24 seconds. Both purchases completed. No fresh FRMI answer or live
+overload/runaway was exercised. The source distribution and wheel also build offline.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected
