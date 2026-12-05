@@ -73,6 +73,11 @@ latest user corrections over inherited v3/v4 assumptions.
   secondary work expands scope or delays delivery; routine work remains autonomous.
   Use ordinary messages, not another approval workflow. Discovery has an explicit
   maximum (default five, selectable one through twenty), not a minimum coverage quota.
+- Sol shares developing evidence, interpretations and questions with Astra while
+  feedback can still shape the work. Astra engages during the investigation, and
+  Sol continues independent work while awaiting useful feedback. Use ordinary
+  messages/activity/evidence, with no fixed check-in quota, acknowledgement loop,
+  routine approval dependency or separate mandatory post-handoff analysis pass.
 - Forward completed SearchResult result_id values with their question, exact
   passages, summaries, image coverage and provenance. source_id names original
   bytes. read_result and message handoff reuse the saved reading without inference;

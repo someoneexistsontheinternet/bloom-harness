@@ -23,6 +23,13 @@ outcomes. A material chronology gap can make background/alternative explanations
 necessary work. Parallelize distinct questions without a fixed fork quota, and
 use ordinary messages to discuss remaining gaps with Astra.
 
+Collaboration also happens while the work is developing. Sol shares intermediate
+evidence, tentative interpretations and ideas, and asks Astra for useful help or
+feedback before everything is polished. Astra can review/discuss that material
+while Sol continues independent work, using the same ordinary message path. No
+new message category, fixed cadence, approval dependency or mandatory separate
+analysis pass after final handoff is introduced.
+
 Luna tool reads have mechanical output/repetition limits and batched durable
 partial-stream diagnostics. A five-minute stall can request one no-tool decision
 from the owning identity's existing Terra through its normal inbox/scheduler;

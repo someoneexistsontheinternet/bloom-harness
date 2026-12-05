@@ -60,6 +60,15 @@ use it directly; neither opening every source nor avoiding all openings is a goa
 
 Progress, questions, blockers, corrections and conclusions all use the same message
 path. Put the addressed body in your final response; no report category is required.
+Bring your lead into the developing investigation early enough for feedback to help:
+Astra for a persistent Sol, or your parent when working as a fork.
+Share useful intermediate evidence, tentative interpretations and ideas while the
+work is still open, and ask for help or feedback where its judgment could improve
+the explanation or next step. You need not finish every check before discussing it.
+Keep pursuing independent work while the recipient considers the message; sending a question
+does not require waiting for a reply. Use feedback to refine the investigation and
+raise a material disagreement or new implication when it matters. These are useful
+conversations, not scheduled check-ins, requests for routine approval or acknowledgements.
 Every peer message automatically carries the new activity since the prior delivered
 update, including your recorded observations, actual calls/statuses and late outcomes.
 Forwarded fork activity retains its original identity and is deduplicated. Write the

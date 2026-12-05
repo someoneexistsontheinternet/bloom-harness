@@ -175,6 +175,14 @@ questions run together without a fixed fork count or renewed parent certificatio
 This guidance is not proof of improved answer coverage; that requires another live
 task comparison.
 
+Sol is encouraged to share developing evidence, tentative interpretations and
+questions with Astra early enough for feedback to shape the investigation. Astra
+engages with those ideas while Sol continues independent work. Ordinary final-field
+messages, selected evidence and automatic activity deltas carry the exchange;
+there is no fixed check-in quota, acknowledgement loop or approval gate. This
+replaces the reverted directive for a separate personal analysis beyond each
+handoff; quality is assessed through useful exchanges and the resulting answer.
+
 Validation: 293 offline tests plus lint/format checks passed, including real SSE
 failure streams, retry/approval recovery, controller decisions and nested worker
 deadlines. All 164 successful retained Luna streams passed the new guards; replay
