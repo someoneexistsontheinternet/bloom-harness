@@ -355,8 +355,10 @@ async def test_slow_reader_uses_own_fork_terra_once_without_tools_or_peer_chatte
         return httpx.Response(200, headers={"content-type": "text/event-stream"}, stream=stream)
 
     loop = Loop(tmp_path, provider_for(handle))
-    loop.models.reader_limits = quick_limits()
-    loop.reader_reviews.timeout = 0.15
+    # Exercise controller ordering, not subsecond request construction/fsync speed.
+    # In particular, the stale case must finish the read before releasing Terra.
+    loop.models.reader_limits = replace(quick_limits(), max_seconds=3, total_seconds=5)
+    loop.reader_reviews.timeout = 0.15 if decision == "unavailable" else 2
     actor = loop.agents.fork(Actor("astra"), "fork", {"input": []}, "Check a specific source")
     job = loop.jobs.submit(
         actor, "extract", {"path": "memory/L1.md", "question": "Preserve material conditions"}
