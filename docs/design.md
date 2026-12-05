@@ -15,6 +15,14 @@ it introduces. Reopening a source addresses a concrete ambiguity, conflict, miss
 support, scope/date mismatch, changed evidence or an explicit audit. These are role
 instructions, not a verified flag, parent certification or delivery prerequisite.
 
+Reusing verified facts does not delegate the lead's judgment of importance. Use
+saved passages for decisive details absent from compact views; zero source openings
+is not a target. For substantial causal work the plan names owners for event facts
+and mechanisms, surrounding context and an independent challenge of unexplained
+outcomes. A material chronology gap can make background/alternative explanations
+necessary work. Parallelize distinct questions without a fixed fork quota, and
+use ordinary messages to discuss remaining gaps with Astra.
+
 Luna tool reads have mechanical output/repetition limits and batched durable
 partial-stream diagnostics. A five-minute stall can request one no-tool decision
 from the owning identity's existing Terra through its normal inbox/scheduler;

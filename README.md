@@ -166,6 +166,15 @@ failed Terra decisions are not automatically replayed. Each attempt consumes a
 separate allowance and receipt; successful retries remain reusable after restart.
 No global model slot limit is introduced.
 
+Astra/Sol guidance also separates factual reuse from independent judgment of
+importance. Leads inspect saved passages for decisive conditions or mechanisms
+missing from compact findings; zero reads is not an objective. Substantial causal
+plans assign event/mechanism research, surrounding context and an independent
+challenge of what the current explanation leaves unresolved. Useful independent
+questions run together without a fixed fork count or renewed parent certification.
+This guidance is not proof of improved answer coverage; that requires another live
+task comparison.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected
