@@ -15,6 +15,7 @@ from .tokens import count, limit
 from .tool import discover
 from .turn_notes import batch_tool
 from .inbox import REVIEW_INSTRUCTIONS
+from .reader_watch import READER_REVIEW_INSTRUCTIONS
 
 
 class Context:
@@ -569,8 +570,9 @@ class Context:
     def request(self, actor, packages, *, extra=(), episode=None, answer=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
-        timing = self.agents.get(actor)["role"] == "terra" and any(
-            p["metadata"].get("inbox_review") for p in packages
+        reader_review = any(p.get("metadata", {}).get("reader_review") for p in packages)
+        timing = self.agents.get(actor)["role"] == "terra" and (
+            reader_review or any(p["metadata"].get("inbox_review") for p in packages)
         )
         readings, activity = set(), {}
         answer = answer or self.after_answer(actor, packages)
@@ -588,7 +590,11 @@ class Context:
         profile = snap["data"]["profile"]
         advertised = [] if timing else definitions
         batch = batch_tool(advertised)
-        instructions = REVIEW_INSTRUCTIONS if timing else snap["data"]["instructions"]
+        instructions = (
+            (READER_REVIEW_INSTRUCTIONS if reader_review else REVIEW_INSTRUCTIONS)
+            if timing
+            else snap["data"]["instructions"]
+        )
         if batch:
             catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
             instructions += (
@@ -727,7 +733,7 @@ class Context:
         # including an explicit operator resume or a new projection policy.
         for stamp in [0, *(r["seq"] for r in self.store.events("actor.resumed", actor.scope))]:
             previous = "compact_" + digest(encoded([actor.scope, snap["seq"], through, stamp]))[:24]
-            if self.store.by_key("model-completed:" + previous):
+            if models.completion(previous):
                 call_id = previous
                 break
         purchased = self.store.by_key("model-started:" + call_id)
@@ -802,7 +808,7 @@ class Context:
                 **snap["data"],
                 "prefix": self.store.put(prefix),
                 "through": through,
-                "approval": "model-completed:" + call_id,
+                "approval": models.completion(call_id)["key"],
                 "original": self.store.put(items),
                 "working_tokens": working_tokens,
                 "readings": [],

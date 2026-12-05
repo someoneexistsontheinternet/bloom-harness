@@ -15,6 +15,23 @@ it introduces. Reopening a source addresses a concrete ambiguity, conflict, miss
 support, scope/date mismatch, changed evidence or an explicit audit. These are role
 instructions, not a verified flag, parent certification or delivery prerequisite.
 
+Luna tool reads have mechanical output/repetition limits and batched durable
+partial-stream diagnostics. A five-minute stall can request one no-tool decision
+from the owning identity's existing Terra through its normal inbox/scheduler;
+continuation remains bounded at seven minutes per attempt. All reader attempts
+and retry delays share fourteen minutes or the enclosing tool's remaining time
+minus ten seconds, whichever is shorter. A cancelled/failed reader returns its
+failure before the worker deadline where possible. Incomplete output is never
+published as successful evidence. Astra/Sol synthesis has separate limits.
+
+Explicit overload rejection may receive one bounded retry with its Retry-After
+hint and a new purchase ID. A deliberate stateless-reader guard/controller abort
+may receive one corrective attempt after the original local stream terminates;
+its remote uncertainty remains recorded. Unknown failures and interrupted retry
+delays are not replayed on restart. Logical calls resolve to the actual successful
+purchase, including memory approvals; the original failed receipt stays failed.
+Reader control cannot execute tools, approve source claims or create peer chatter.
+
 A compact frozen snapshot gives Terra update previews, the current plan/explanation
 and owned pending jobs. A no-tool timing pass returns final-field YAML disposition
 `deliver`, `stage`, or `hold` (with `wait_for` job IDs and `max_wait_seconds`). The

@@ -15,6 +15,7 @@ from .jobs import Jobs, TERMINAL
 from .inbox import Inbox, attention
 from .messages import Messages, addressed
 from .models import BudgetExceeded, ModelFailure, Models, final_text
+from .reader_watch import ReaderReviews
 from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
@@ -42,6 +43,7 @@ class Loop:
         self.reader_locks = {}
         self.jobs = Jobs(self.store, trusted_tools=trusted_tools)
         self.inbox = Inbox(self.store, self.jobs)
+        self.reader_reviews = ReaderReviews(self.store)
         self.jobs.admit = self.admit_job
         self.delivery = Delivery(self.store, self.jobs)
         self.jobs.handlers.update(self.delivery.handlers())
@@ -183,9 +185,7 @@ class Loop:
             "reasoning": {"effort": profile["effort"]},
             "include": ["reasoning.encrypted_content"],
         }
-        prepared = (
-            self.models.provider.prepare(body) if hasattr(self.models.provider, "prepare") else body
-        )
+        prepared = self.models.prepare(body, purpose="tool_reader", profile=role)
         fingerprint = digest(encoded([actor.agent, role, prepared]))
         # This lock deduplicates identical pure reads only; independent sources
         # and all ordinary agent turns remain unconstrained by model slots.
@@ -213,18 +213,60 @@ class Loop:
                     key="reader-plan:" + call_id,
                 )
             physical = plan["data"]
+            owner = Actor(physical["agent"], physical["branch"])
+            reader_job = self.jobs.get(physical["job"])
+            remaining = (
+                None
+                if self.models.completion(physical["call"])
+                else self.jobs.remaining_seconds(reader_job)
+            )
+            reader_seconds = self.models.reader_limits.total_seconds
+            if remaining is not None:
+                reader_seconds = min(reader_seconds, remaining - 10)
+            if reader_seconds <= 0:
+                raise ModelFailure(
+                    "Too little tool time remains for a new read",
+                    uncertain=False,
+                    code="reader_deadline",
+                )
+
+            async def review(snapshot):
+                reports = [
+                    r["data"]
+                    for r in self.store.events("message.prepared")
+                    if r["data"]["sender"] == owner.scope
+                ][-2:]
+                context = self.inbox.snapshot(owner, [], [self.jobs.get(reader_job["id"])])
+                context["recent_reports"] = [
+                    {
+                        "recipient": p["recipient"],
+                        "body": self.store.read(p["body"]).decode()[:2000],
+                    }
+                    for p in reports
+                ]
+                return await self.reader_reviews.review(
+                    owner, reader_job, snapshot, context=context, origin=physical["origin"]
+                )
+
             result = await self.models.call(
-                Actor(physical["agent"], physical["branch"]),
+                owner,
                 self.store.json(physical["request"]),
                 call_id=physical["call"],
                 purpose="tool_reader",
                 profile=role,
                 origin=physical["origin"],
+                reader={
+                    "deadline": time.monotonic() + reader_seconds,
+                    "review": review,
+                    "cancelled": lambda: self.jobs.cancellation_requested(reader_job),
+                },
             )
+            completed = self.models.completion(physical["call"])
+            successful_call = completed["data"]["id"]
             self.store.event(
                 "reader.sources",
-                Actor(physical["agent"], physical["branch"]).scope,
-                {"call": physical["call"], "sources": physical["sources"], "job": physical["job"]},
+                owner.scope,
+                {"call": successful_call, "sources": physical["sources"], "job": physical["job"]},
                 key="reader-sources:" + physical["call"],
             )
             if call_id != physical["call"]:
@@ -234,18 +276,18 @@ class Loop:
                     {"call": physical["call"], "job": job["id"], "logical_call": call_id},
                     key="reader-reused:" + call_id,
                 )
-            completed = self.store.by_key("model-completed:" + physical["call"])
+            purchased = self.store.by_key("model-started:" + successful_call)
             return {
                 "text": final_text(result),
-                "call_id": physical["call"],
+                "call_id": successful_call,
                 "sources": sources,
                 "provenance": {
                     **({"overall_objective": objective} if objective else {}),
-                    "call_id": physical["call"],
+                    "call_id": successful_call,
                     "model": body["model"],
                     "effort": body["reasoning"]["effort"],
                     "completed_at": completed["at"],
-                    "request_sha256": physical["request"]["sha256"],
+                    "request_sha256": purchased["data"]["request"]["sha256"],
                 },
             }
 
@@ -341,7 +383,7 @@ class Loop:
 
     async def memory_api(self, actor, job, args):
         turn = self.turn(job.get("turn"))
-        completed = self.store.by_key("model-completed:" + turn["id"]) if turn else None
+        completed = self.models.completion(turn["id"]) if turn else None
         if not turn or turn["scope"] != actor.scope or not completed:
             raise PermissionError("Memory changes need the owning model's completed decision")
         response = self.store.json(completed["data"]["response"])
@@ -391,7 +433,7 @@ class Loop:
             first = first or next((p for p in pending if self.needs_attention(p)), None)
             if first is None:
                 return []
-            if first["metadata"].get("inbox_review"):
+            if first["metadata"].get("inbox_review") or first["metadata"].get("reader_review"):
                 return [first]  # The frozen timing snapshot already has the useful facts.
             selected = destination(first)
             batch = [
@@ -696,7 +738,7 @@ class Loop:
         row = self.store.event("actor.resumed", actor.scope, {"reason": reason}, key=uid("resume"))
         abandoned = []
         for turn in blocked:
-            completed = self.store.by_key("model-completed:" + turn["id"])
+            completed = self.models.completion(turn["id"])
             if completed:
                 response = self.store.json(completed["data"]["response"])
                 self.save_turn(
@@ -835,7 +877,9 @@ class Loop:
         response = self.store.json(turn["response"])
         text = self.store.read(turn["final"]).decode()
         calls = [i for i in response.get("output", []) if i.get("type") == "function_call"]
-        if (turn.get("context_request") or {}).get("inbox_review"):
+        if any(
+            (turn.get("context_request") or {}).get(k) for k in ("inbox_review", "reader_review")
+        ):
             self.dispatch_review(actor, turn, response, text, calls)
             return
         # A completed empty response parks this identity until real input arrives.
@@ -1095,7 +1139,9 @@ class Loop:
     def dispatch_review(self, actor, turn, response, text, calls):
         """Same native turn/history, with a scheduling receipt instead of a peer reply."""
         atomic(self.agents.path(actor) / "outbound" / turn["id"] / "message.txt", text.encode())
-        decision = self.inbox.decide(actor, turn, text, calls)
+        reader = turn["context_request"].get("reader_review")
+        controller = self.reader_reviews if reader else self.inbox
+        decision = controller.decide(actor, turn, text, calls)
         packages = [self.package(i) for i in turn["input_ids"]]
         inputs = self.store.json(turn["request"])["input"][turn["input_start"] :]
         history = self.context.append(
@@ -1107,7 +1153,10 @@ class Loop:
         self.context.remember_note(actor, turn, history)
         self.messages.consume(packages, turn["id"])
         self.save_turn(
-            turn, status="completed", inbox_decision=decision["key"], idle=not text.strip()
+            turn,
+            status="completed",
+            idle=not text.strip(),
+            **{"reader_decision" if reader else "inbox_decision": decision["key"]},
         )
 
     async def run(self, *, watch=False, seconds=None):
@@ -1116,6 +1165,7 @@ class Loop:
         self.jobs.reconcile_cancellations()
         self.messages.recover()
         self.inbox.recover()
+        self.reader_reviews.recover()
         await self.delivery.recover_progress()
         began = time.monotonic()
         try:

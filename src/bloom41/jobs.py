@@ -358,6 +358,13 @@ class Jobs:
     def cancellation_requested(self, job):
         return bool(self.cancellation_reason(job))
 
+    def remaining_seconds(self, job):
+        while job.get("parent"):
+            job = self.get(job["parent"])
+        if not self.timeout or not job.get("launched_at"):
+            return None
+        return self.timeout - (time.time() - datetime.fromisoformat(job["launched_at"]).timestamp())
+
     def cancellation_reason(self, job):
         while True:
             current = self.get(job["id"])
@@ -387,13 +394,15 @@ class Jobs:
         for row in self.store.events("reader.planned"):
             if row["data"]["job"] not in owned:
                 continue
-            call = row["data"]["call"]
-            if self.store.by_key("model-started:" + call) and not self.store.by_key(
-                "model-completed:" + call
-            ):
-                failed = self.store.by_key("model-failed:" + call)
-                if not failed or failed["data"].get("uncertain", True):
-                    return True
+            root = row["data"]["call"]
+            attempts = [root] + [r["data"]["id"] for r in self.store.events("model.retry", root)]
+            for call in attempts:
+                if self.store.by_key("model-started:" + call) and not self.store.by_key(
+                    "model-completed:" + call
+                ):
+                    failed = self.store.by_key("model-failed:" + call)
+                    if not failed or failed["data"].get("uncertain", True):
+                        return True
         for row in self.store.events("service.started"):
             if row["data"]["job"] in owned and not self.store.by_key(
                 row["key"].removesuffix(":started") + ":completed"

@@ -139,6 +139,33 @@ as a reading. The answer arrived before that timeout; the CLI exited 0 after
 recovery or in-run source changes occurred. Model retry/output bounding and that
 uncertain tool receipt remain separate reliability issues.
 
+The current reader path now bounds Luna output at 8,192 tokens, 65,536 text
+characters and 4 MiB of stream events. The token limit is sent on the OpenAI route;
+the Codex route keeps its existing request format and enforces local text/token
+bounds. Sustained exact repetition across 4,096 characters stops earlier. Native
+images and medium effort are retained. Partial text and stream chunks are saved
+at most once per five seconds while events arrive, and at termination; they are
+diagnostics, never accepted evidence.
+
+At five minutes, the reader's existing owner/fork Terra receives one bounded
+snapshot through its ordinary scheduler, with no research tools. It may cancel,
+request a retry or continue within a seven-minute per-attempt ceiling. Invalid,
+unavailable or stale decisions cannot extend the read. All attempts and backoff
+share a fourteen-minute ceiling, shortened to leave ten seconds before the outer
+tool deadline so the worker can record its result. Controller decisions wait at
+most thirty seconds, and only one review is allowed per logical read.
+
+Ordinary owner/reader/compaction calls may make one new purchase after an explicit
+overload, honoring Retry-After hints up to ten minutes and the remaining reader
+deadline (two seconds without a hint). Deliberately stopped stateless readers may
+make one repair attempt with the same source/images and a more concise instruction.
+The prior local stream must have exited first. Its failure receipt and any remote
+billing/completion uncertainty remain visible; closing a connection is not a
+provider cancellation acknowledgement. Unknown disconnects, timeouts, crashes and
+failed Terra decisions are not automatically replayed. Each attempt consumes a
+separate allowance and receipt; successful retries remain reusable after restart.
+No global model slot limit is introduced.
+
 Plain addressed final text is sent automatically, including cited published
 source IDs; it needs no `send_message` call or receipt acknowledgement.
 The model-facing `send_message(recipient, attachments=None)` accepts selected
