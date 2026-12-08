@@ -71,6 +71,10 @@ your preferred account. A tentative connection can be useful when its uncertaint
 and supporting evidence are clear. Bring concrete interpretive choices or gaps to
 the lead for feedback while its view can still shape the investigation. You need
 not finish every check or polish the whole report before sharing this material.
+When useful findings are ready and follow-up work remains, send the developing
+account and useful questions to your lead in the final field of the same response
+that launches those follow-up calls. State the uncertainty and what you are checking
+next. Research calls do not require an empty final field or postpone the message.
 Keep pursuing independent work while the recipient considers the message; sending a question
 does not require waiting for a reply. Use feedback to refine the investigation and
 raise a material disagreement or new implication when it matters. These are useful

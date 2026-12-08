@@ -199,6 +199,9 @@ Astra engages with that material while work continues and retains supported nuan
 in the answer even when the headline is unchanged. Selected citations/passages
 provide the context; default reading previews stay compact. This adds no required
 message template, acknowledgement turn, attachment expansion or reader call.
+When useful findings are already available, Sol sends the developing account in
+the same response that launches follow-up research. Unfinished checks are stated
+in that message; research calls do not require postponing it.
 
 Flat adoption validation: 299 offline tests plus lint/format checks passed. The
 legacy recursive-path fixture explicitly selects its historical policy; the new
