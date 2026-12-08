@@ -58,6 +58,11 @@ latest user corrections over inherited v3/v4 assumptions.
   expected returns and results. Launch ready independent forks together and keep
   integration with the lead. Plans are files, not submission contracts. Each fork
   has private work/scratch and read-only access to its owner's filesystem memory.
+- Flat investigation forks are the current default. Persistent Astra/Sol owners
+  create leaf investigations and reconsider assignments as evidence develops.
+  A leaf surfaces a substantial new question to its owner while continuing useful
+  work; it cannot create children. Preserve the recorded runtime of historical
+  workspaces instead of silently changing their frozen policies or instructions.
 - Each agent/fork verifies its own contributions within its assigned scope. Parents
   normally reuse supported findings with their evidence, attribution and limits;
   forwarding does not reset verification. Leads integrate and reconcile; Astra
@@ -78,6 +83,11 @@ latest user corrections over inherited v3/v4 assumptions.
   Sol continues independent work while awaiting useful feedback. Use ordinary
   messages/activity/evidence, with no fixed check-in quota, acknowledgement loop,
   routine approval dependency or separate mandatory post-handoff analysis pass.
+  Sol foregrounds consequential details and their implications, with selected
+  support and qualifications. Astra evaluates their importance and discusses them
+  while work continues; a correct headline is not a substitute for an informative
+  explanation. Keep default reading previews compact and retrieve saved detail
+  without new inference. More context does not mean forwarding every source again.
 - Forward completed SearchResult result_id values with their question, exact
   passages, summaries, image coverage and provenance. source_id names original
   bytes. read_result and message handoff reuse the saved reading without inference;

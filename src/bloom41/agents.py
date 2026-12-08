@@ -9,7 +9,7 @@ import shutil
 from .store import atomic, encoded, identifier
 
 
-# Local experiment policy; both variants otherwise use identical source.
+# Current default. Historical recordings retain their frozen runtime source.
 DELEGATION_POLICY = "flat"
 
 

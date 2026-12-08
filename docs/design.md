@@ -7,6 +7,15 @@ batched when the recipient is idle, under its own per-owner/per-fork Terra scope
 Astra directs and reviews; Sol implements; Terra handles inbox timing/context; Luna
 performs scoped evidence reading.
 
+The current default uses flat investigations. Persistent Astra and Sol owners can
+create temporary leaf forks, including new investigations as evidence develops.
+Leaves do their assigned work and surface substantial new questions to the owner;
+fork_self is absent from their current action catalog and rejected by the runtime
+at both job submission and branch creation. This changes delegation authority, not
+model concurrency, ordinary tool autonomy, message acceptance or identity lifetime.
+Recorded workspaces retain their frozen runtime; adoption does not migrate their
+saved instructions, catalogs or history.
+
 Verification belongs to the agent or fork contributing a finding within its
 assigned scope. Parents normally reuse supported findings with their attribution,
 evidence and limitations. Leads integrate and reconcile; Astra judges coverage of
@@ -29,6 +38,14 @@ feedback before everything is polished. Astra can review/discuss that material
 while Sol continues independent work, using the same ordinary message path. No
 new message category, fixed cadence, approval dependency or mandatory separate
 analysis pass after final handoff is introduced.
+Sol foregrounds consequential secondary details, the implications it is considering
+and the evidence/limits that let Astra assess them independently. Exact conditions
+or comparison bases belong beside their citations when compact views lose them.
+Astra uses those updates to explore the explanation and discuss choices while Sol
+continues working, then retains the details that explain magnitude, timing or limits.
+This is role guidance, with no required report format, source quota or extra model
+review gate. Compact reading previews and the existing incremental activity path
+remain unchanged; selected saved readings provide deeper context without inference.
 
 Luna tool reads have mechanical output/repetition limits and batched durable
 partial-stream diagnostics. A five-minute stall can request one no-tool decision

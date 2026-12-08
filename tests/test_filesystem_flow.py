@@ -86,7 +86,11 @@ async def test_inherited_attachments_are_readable_in_fork_and_monitor_real_worke
         loop.store.close()
 
 
-def test_legacy_paths_are_unambiguous_read_only_and_confined_to_ancestor_grants(tmp_path):
+def test_legacy_paths_are_unambiguous_read_only_and_confined_to_ancestor_grants(
+    tmp_path, monkeypatch
+):
+    # Retain coverage of nested grants from historical recursive workspaces.
+    monkeypatch.setattr("bloom41.agents.DELEGATION_POLICY", "recursive")
     loop = Loop(tmp_path, Scripted())
     parent = branch(loop, "parent")
     child = branch(loop, "child", parent)

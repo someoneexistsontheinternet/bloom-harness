@@ -1,12 +1,15 @@
 # Bloom v4.1 experimental
 
-This local experimental branch compares flat versus recursive investigation forks.
-`DELEGATION_POLICY` in `agents.py` selects the variant. Both variants share the
-same continuing-planning guidance, tools, models and scheduler. Flat branches
-cannot create descendants and surface new questions to their persistent owner;
-recursive branches may delegate within their assignment. The experiment uses
-fresh independent workspaces and matched budgets. No outcome is established by
-the policy alone, and this branch has not been merged into the main experiment.
+Flat investigation forks are now the default for new runs. Persistent Astra/Sol
+owners create leaf investigations; leaves surface substantial new questions to
+their owner while continuing useful work. The action catalog and runtime enforce
+this boundary. Recorded runs keep their frozen source and are not migrated by
+this change.
+
+In one exploratory FRMI pair, flat answered in 9m12s with 170 model requests,
+versus 17m02s and 324 requests for recursive delegation. Worker assignments and
+research paths differed, and the recursive case encountered a provider retry delay;
+this is an observed workflow comparison, not a general speedup guarantee.
 
 A fresh CLI implementation on `cli-v4.1-experimental`, from public main.
 Filesystem inbox → persistent agent → filesystem outbound, with recipient Terra
@@ -190,8 +193,19 @@ messages, selected evidence and automatic activity deltas carry the exchange;
 there is no fixed check-in quota, acknowledgement loop or approval gate. This
 replaces the reverted directive for a separate personal analysis beyond each
 handoff; quality is assessed through useful exchanges and the resulting answer.
+Sol now foregrounds consequential details and explains why they matter, including
+conditions, comparison bases, timing, counterevidence and unresolved implications.
+Astra engages with that material while work continues and retains supported nuance
+in the answer even when the headline is unchanged. Selected citations/passages
+provide the context; default reading previews stay compact. This adds no required
+message template, acknowledgement turn, attachment expansion or reader call.
 
-Validation: 293 offline tests plus lint/format checks passed, including real SSE
+Flat adoption validation: 299 offline tests plus lint/format checks passed. The
+legacy recursive-path fixture explicitly selects its historical policy; the new
+default still rejects leaf creation. Owner and leaf native-request checks confirm
+the updated profiles, capability catalogs and 1M context configuration.
+
+Earlier reader-safeguard validation: 293 offline tests passed, including real SSE
 failure streams, retry/approval recovery, controller decisions and nested worker
 deadlines. All 164 successful retained Luna streams passed the new guards; replay
 of the observed runaway stopped at 5,414 characters, versus 195,798 originally.
