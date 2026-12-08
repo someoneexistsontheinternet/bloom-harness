@@ -208,6 +208,18 @@ legacy recursive-path fixture explicitly selects its historical policy; the new
 default still rejects leaf creation. Owner and leaf native-request checks confirm
 the updated profiles, capability catalogs and 1M context configuration.
 
+Three bounded retained-input continuations exercised the collaboration guidance.
+The first Sol attempt requested another extraction without sending an update;
+that research request was recorded and not executed. After making same-response
+reporting explicit, Sol immediately returned a substantive intermediate message
+with selected evidence, quantitative context, conditions and pending checks.
+Astra's separate continuation retained additional capital-scale and deadline
+detail, but still omitted another contextual point. All three model purchases
+completed; original evidence and native inputs were preserved, with only role
+prose changed. These are limited behavioral observations: no fresh full FRMI run,
+live back-and-forth, simultaneous message-plus-call response or general quality
+and speed improvement was established.
+
 Earlier reader-safeguard validation: 293 offline tests passed, including real SSE
 failure streams, retry/approval recovery, controller decisions and nested worker
 deadlines. All 164 successful retained Luna streams passed the new guards; replay
