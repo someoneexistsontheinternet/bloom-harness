@@ -220,6 +220,20 @@ prose changed. These are limited behavioral observations: no fresh full FRMI run
 live back-and-forth, simultaneous message-plus-call response or general quality
 and speed improvement was established.
 
+A subsequent fresh FRMI run on `895457e` delivered its initial answer in **10m40s**
+and a substantive land-lease-risk addendum at **13m04s**, then exited 0 at **13m05s**.
+All **222 model requests completed**, versus 170 in the prior flat run's 9m12s
+answer. Two Astra leaf forks covered sector context and causal alternatives; Sol
+owned company economics. Intermediate exchanges included Astra reopening saved
+evidence, correcting debt terminology and refining the capital-burden explanation.
+Sol's full synthesis reached Astra before its first answer. However, the land-lease
+condition was already in that input and was omitted until the addendum: richer
+collaboration did not eliminate selection errors. All activity/access/controller
+audits passed; two file reads failed on invalid ranges and one shell command could
+not find `python`. No model failures, compactions, shell sleeps or operator recovery
+occurred. This is one observed tradeoff in speed, cost and detail, not a controlled
+quality improvement. The recording preserves both answer deliveries and the tail.
+
 Earlier reader-safeguard validation: 293 offline tests passed, including real SSE
 failure streams, retry/approval recovery, controller decisions and nested worker
 deadlines. All 164 successful retained Luna streams passed the new guards; replay
