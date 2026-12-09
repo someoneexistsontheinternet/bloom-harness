@@ -24,9 +24,10 @@ files in each agent's `tools/` directory, with native definitions discovered fro
 typed entry points. New messages and actual results wake agents; waiting and
 routine send acknowledgements spend no inference.
 
-Completed tool results return directly to the waiting owner. They do not commission
-another Terra pass. Direct user messages can commission supplemental Terra context;
-peer reports and delegated assignments go straight to their recipient. An owner
+Completed tool results enter the owner's inbox immediately; the timing review below
+does not commission another research pass. Direct user messages can commission
+supplemental Terra context. Peer reports and delegated assignments retain their
+exact bodies for the recipient. An owner
 can request specific context by addressing a message to its Terra. Unread instructions join available results in the
 next turn. Routine Terra notes are staged without buying an owner turn; useful
 additions can arrive later. Preparations accepted by older runners retain their
@@ -51,22 +52,22 @@ An owner or fork's inbox is durable immediately; starting its next model turn is
 separate decision. While the owner is busy, new inputs accumulate. Once it is idle,
 its own Terra receives one compact snapshot of eligible updates, result previews,
 its latest explanation/plan and owned pending jobs. This timing pass advertises no
-tools and does no research. It returns final-field YAML with `disposition: deliver`,
-`stage`, or `hold`; a short reason stays in the exact native history and scheduling
+tools and does no research. It returns final-field YAML with `disposition: deliver`
+or `stage`; a short reason stays in the exact native history and scheduling
 receipt rather than generating an extra peer message.
 
 - `deliver` permits the next owner turn with all pending inputs.
 - `stage` retains updates for the next otherwise-justified turn, across restart;
   a queue containing only staged background can remain parked.
-- `hold` additionally supplies `wait_for: [job_ID, ...]` and
-  `max_wait_seconds`. These must be owned, pending top-level jobs from the frozen
-  snapshot. All selected jobs succeeding, any failing/cancelling/becoming uncertain,
-  or the deadline releases the wake without another Terra call. Other jobs need not
-  finish. Holds default to 30 seconds and are bounded at 300; reconsidering after a
-  new arrival preserves any earlier deadline on an already-held update.
 
-Direct user and urgent input, and Terra's explicit context notes, bypass this
-review. They can bring staged/held updates into the same turn. New ordinary input
+Terra decides only whether the inputs justify a response now. It cannot schedule
+a pause, wait on named jobs or create a future wake deadline. Staging creates no
+timer: new arrivals can prompt another decision, and retained background joins the
+next useful turn. Already-recorded holds from older runners retain their original
+recovery behavior; new hold/deadline requests are invalid and fail open.
+
+Direct user and urgent input, missing-final-message repairs, and Terra's explicit
+context notes bypass this review. They can bring staged updates into the same turn. New ordinary input
 can trigger reconsideration; unchanged waits do not buy model turns. A timing
 review that is empty, invalid, failed or exceeds 30 seconds falls back to delivery.
 A late decision cannot suppress already-consumed inputs. An accepted model request
@@ -80,7 +81,14 @@ Explicitly requested Terra context gathering still has its normal tools. Its
 updates. Fork reports use ordinary messages; no fork-completion contract or report
 approval gate is introduced.
 
-The controller implementation (`3302b9a`) passed 265 offline tests and macOS/Linux
+The two-choice controller and missing-body repair passed 54 focused offline tests,
+including real asynchronous tool workers, draft delivery across restart, retained
+background joining a later result, independent fork controllers and historical
+hold recovery. The scripted repair scenario delivers the exact final body and
+frozen attachments without a Terra timing purchase. No fresh live benchmark or
+latency/answer-quality improvement is claimed for these changes.
+
+The earlier three-choice controller (`3302b9a`) passed 265 offline tests and macOS/Linux
 CI, including real asynchronous tools, independent fork controllers, restart,
 urgent bypass, stale decisions and deadline/failure release. Three scoped live
 Terra6.1/medium checks chose the expected deliver/hold/stage decisions in
@@ -278,7 +286,10 @@ files, references, results or tool preparation. It takes the exact final-field t
 waits on named existing jobs or new contextual tools, and publishes one complete
 package. Prepared attachments survive until the next addressed final response;
 no second send call is needed. A missing final body still produces an explicit
-recovery result, and empty preparations no longer create draft records. Frozen
+recovery result that directly wakes the sender without a Terra timing gate. The
+notification states that nothing was sent and requests the addressed final-field
+message. Compact previews retain tool status and required instructions, including
+when a separate summary is present. Empty preparations do not create draft records. Frozen
 old tool versions remain executable; complete final messages are never rejected
 merely for omitting an unnecessary preparation payload. Terra's explicit final
 target also overrides the default requester, without forwarding that requester's

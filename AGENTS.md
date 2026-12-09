@@ -109,13 +109,17 @@ latest user corrections over inherited v3/v4 assumptions.
   IDs preserve evidence identity and recipient access; final text stays exact.
 - Record tool results and peer messages in their recipient's inbox immediately.
   When that owner is idle, its Terra reviews a compact batch to choose deliver,
-  stage or hold for named owned pending jobs. Timing reviews have no research
+  or stage for its next useful turn. Terra cannot schedule pauses, dependency
+  holds or future wake deadlines. New input can prompt another decision; staged
+  background alone creates no timer or polling turn. Timing reviews have no research
   tools and produce internal scheduling receipts, not extra peer chatter.
-  The core releases holds on dependency settlement/failure/cancellation/deadline;
-  repeated arrivals must not extend an existing held message's deadline.
+  Already-recorded historical holds retain their recovery semantics.
   Invalid, empty, failed or stalled reviews fail open. Preserve accepted model
   purchase receipts; do not replay a failed controller call.
-- Direct user/urgent inputs bypass timing holds. Automatic supplemental context
+- Direct user/urgent inputs and missing-final-message repairs bypass timing review.
+  Preserve tool-result status and required instructions in compact snapshots;
+  successful attachment preparation is not successful message delivery.
+  Automatic supplemental context
   preparation remains available for direct user messages, and owners can explicitly
   message their own Terra for context. Timing control does not prepare another
   sender's attachments or approve reports.

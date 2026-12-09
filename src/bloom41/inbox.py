@@ -1,6 +1,5 @@
 """Terra chooses when to wake an owner; receipts enforce the choice without polling models."""
 
-import math
 import json
 import time
 
@@ -13,7 +12,6 @@ from .store import digest, encoded
 from .tool import resolve_path
 
 REVIEW_SECONDS = 30
-MAX_HOLD_SECONDS = 300
 REVIEW_INSTRUCTIONS = """You are Terra, the named recipient's inbox timing controller.
 Decide whether the queued updates justify another owner model turn now, given its
 assignment, latest observations and pending jobs. You do not do its research,
@@ -35,12 +33,12 @@ material fact, or needs the owner's decision. Do not delay useful independent wo
 just because some jobs remain running. Initial assignments normally need deliver.
 Choose stage for routine/redundant background that needs no separate owner turn;
 it remains available for the next otherwise-justified turn, even across restart.
-Choose hold only when specific pending jobs in this snapshot would make waking now
-premature. Add wait_for: [job_ID, ...] and max_wait_seconds: 30 (positive, at most
-300). The core releases the wake when all named jobs succeed, any fails/cancels,
-or the deadline expires. New user/urgent directions always bypass the decision.
-A later useful wake can include staged/held updates. Do not wait for every job by
-default. A send_message attachment dependency is a sender's separate choice.
+Decide only whether these inputs warrant a response now. You cannot schedule a
+pause, timer or future wake, or require another job to finish. Staging creates no
+deadline: new inputs are considered when they arrive, and a useful wake includes
+the retained background. New user/urgent directions and missing-message-body
+repairs bypass this decision. A send_message attachment dependency remains the
+sender's separate choice.
 
 Your final text is a scheduling receipt, not an extra peer report or acknowledgement.
 No tools, wait-loop, search, source rereading or outgoing message is needed here.
@@ -62,6 +60,11 @@ def bypass(package):
     return (
         package["sender"] == "user"
         or package["metadata"].get("urgent")
+        or (
+            package["kind"] == "tool_result"
+            and package["sender"] == "tool:send_message"
+            and package["metadata"].get("required_action") == "final_message"
+        )
         or (package["kind"] == "context" and package["metadata"].get("disposition") != "stage")
     )
 
@@ -91,24 +94,11 @@ class Inbox:
             elif row["kind"] == "turn.state":
                 self.turns[row["subject"]] = row["data"]
 
-    def record(self, request, disposition, *, turn=None, wait_for=(), seconds=30, reason=None):
+    def record(self, request, disposition, *, turn=None, reason=None):
         ident = request["id"]
         old = self.store.by_key("inbox-decision:" + ident)
         if old:
             return old
-        release_at = self.clock() + seconds if disposition == "hold" else None
-        if disposition == "hold":
-            # Reconsidering after another arrival must not continually extend
-            # the deadline of an already-held update.
-            for prior_id, row in self.decisions.items():
-                prior = row["data"]
-                if (
-                    prior["owner"] == request["owner"]
-                    and prior["disposition"] == "hold"
-                    and prior_id not in self.released
-                    and set(prior["message_ids"]).intersection(request["message_ids"])
-                ):
-                    release_at = min(release_at, prior["release_at"])
         return self.store.event(
             "inbox.decided",
             ident,
@@ -117,8 +107,6 @@ class Inbox:
                 "terra": request["terra"],
                 "message_ids": request["message_ids"],
                 "disposition": disposition,
-                "wait_for": list(wait_for),
-                "release_at": release_at,
                 "turn": turn["id"] if turn else None,
                 "final": turn.get("final") if turn else None,
                 "fallback": reason,
@@ -135,7 +123,7 @@ class Inbox:
             or self.agents.monitored(actor).scope != request["owner"]
         ):
             raise PermissionError("Inbox decisions belong to the recipient's own Terra")
-        disposition, jobs, seconds, reason = "deliver", [], 30, None
+        disposition, reason = "deliver", None
         try:
             if calls:
                 raise ValueError("Timing reviews cannot execute tools")
@@ -145,31 +133,13 @@ class Inbox:
             if target and self.messages.canonical(target) != request["owner"]:
                 raise ValueError("Timing response names another recipient")
             disposition = header.get("disposition", "deliver")
-            if disposition not in ("deliver", "stage", "hold"):
-                raise ValueError("Choose deliver, stage or hold")
-            jobs = header.get("wait_for", [])
-            if not isinstance(jobs, list) or any(not isinstance(j, str) for j in jobs):
-                raise ValueError("wait_for must list job IDs")
-            if disposition == "hold":
-                if not jobs or not set(jobs).issubset(request["job_ids"]):
-                    raise ValueError("Hold must name owned pending jobs from this snapshot")
-                seconds = header.get("max_wait_seconds", 30)
-                if (
-                    type(seconds) not in (int, float)
-                    or not math.isfinite(seconds)
-                    or not 0 < seconds <= MAX_HOLD_SECONDS
-                ):
-                    raise ValueError("Hold deadline must be positive and at most 300 seconds")
-                for ident in jobs:
-                    if self.jobs.actor(self.jobs.get(ident)).scope != request["owner"]:
-                        raise ValueError("Cannot wait on another actor's job")
-            elif jobs:
-                raise ValueError("Only hold takes wait_for dependencies")
+            if disposition not in ("deliver", "stage"):
+                raise ValueError("Choose deliver or stage; timing reviews cannot schedule pauses")
+            if "wait_for" in header or "max_wait_seconds" in header:
+                raise ValueError("Timing reviews cannot set dependencies or wake deadlines")
         except Exception as exc:
-            disposition, jobs, reason = "deliver", [], str(exc)
-        return self.record(
-            request, disposition, turn=turn, wait_for=jobs, seconds=seconds, reason=reason
-        )
+            disposition, reason = "deliver", str(exc)
+        return self.record(request, disposition, turn=turn, reason=reason)
 
     def settle(self, actor, pending):
         self.sync()
@@ -206,6 +176,8 @@ class Inbox:
                         [review["data"]], "Timing review no longer needed: " + reason
                     )
         self.sync()
+        # Recovery only: honor already-recorded holds from older runners without
+        # rewriting their receipts. New decisions cannot create holds.
         for ident, row in list(self.decisions.items()):
             d = row["data"]
             if (
@@ -276,18 +248,17 @@ class Inbox:
                     continue
                 item = {"name": a["name"], "source_id": "source:" + a["source"]["sha256"]}
                 summary = a.get("preview")
-                if (
-                    not summary
-                    and a["media"] == "application/json"
-                    and a["source"].get("bytes", 0) <= 100_000
-                ):
+                if a["media"] == "application/json" and a["source"].get("bytes", 0) <= 100_000:
                     raw = self.store.read(a["source"])
                     try:
                         value = json.loads(raw)
                     except (json.JSONDecodeError, UnicodeError):
                         value = None  # Keep the original file; malformed JSON is not a controller failure.
                     if isinstance(value, dict):
-                        summary = (
+                        for key in ("status", "instruction"):
+                            if isinstance(value.get(key), str):
+                                item[key] = excerpt(value[key], 800)
+                        summary = summary or (
                             value.get("summary")
                             or value.get("error")
                             or value.get("stdout")
@@ -340,7 +311,7 @@ class Inbox:
                 ],
                 "policy": {
                     "review_deadline_seconds": REVIEW_SECONDS,
-                    "maximum_hold_seconds": MAX_HOLD_SECONDS,
+                    "dispositions": ["deliver", "stage"],
                 },
             },
             self.store.present_reference,

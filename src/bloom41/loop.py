@@ -632,12 +632,13 @@ class Loop:
                 if job.get("result")
                 else {"status": job["status"], "error": job.get("error")}
             )
-            wake = job["wake"] and (not isinstance(value, dict) or value.get("wake", True))
-            if (
-                job["status"] != "completed"
-                or isinstance(value, dict)
+            needs_final = (
+                job["name"] == "send_message"
+                and isinstance(value, dict)
                 and value.get("status") == "needs_final_message"
-            ):
+            )
+            wake = job["wake"] and (not isinstance(value, dict) or value.get("wake", True))
+            if job["status"] != "completed" or needs_final:
                 wake = True
             if wake:
                 actor = self.jobs.actor(job)
@@ -651,7 +652,16 @@ class Loop:
                 self.messages.deliver(
                     "tool:" + job["name"],
                     actor.scope,
-                    "Tool "
+                    (
+                        "Tool send_message needs your final message; nothing was sent. "
+                        + value.get(
+                            "instruction", "Put the addressed message in your final response."
+                        )
+                        + " Job: "
+                        + job["id"]
+                    )
+                    if needs_final
+                    else "Tool "
                     + job["name"]
                     + " settled with status "
                     + job["status"]
@@ -664,6 +674,7 @@ class Loop:
                         "job": job["id"],
                         "origin": (source_turn or {}).get("origin"),
                         "context_request": (source_turn or {}).get("context_request"),
+                        **({"required_action": "final_message"} if needs_final else {}),
                     },
                 )
                 if job["status"] in ("failed", "uncertain") and self.agents.get(actor)["role"] in (

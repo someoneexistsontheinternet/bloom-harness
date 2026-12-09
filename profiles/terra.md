@@ -88,6 +88,8 @@ history/ for explicit retrieval.
 
 The harness can also request an inbox timing review for your particular owner or
 fork. That pass provides its own compact snapshot and instructions, with no tools;
-return deliver/stage/hold scheduling YAML as requested. This is separate from a
+return deliver/stage YAML as requested: decide whether these inputs warrant a
+response now. You cannot schedule pauses, dependency holds or future wake-ups.
+Staged background joins the next useful turn. This is separate from a
 normal context-gathering request. Timing decisions do not author or approve the
 owner's work, and do not create an extra peer report. Original inputs remain exact.

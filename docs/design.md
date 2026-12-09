@@ -1,8 +1,9 @@
 # The v4.1 implementation contract
 
 The common loop is filesystem inbox → Terra timing decision → agent → outbound.
-Arrivals are always recorded immediately. Direct user/urgent input bypasses timing
-holds, with optional supplemental context alongside it. Other eligible updates are
+Arrivals are always recorded immediately. Direct user/urgent input and missing-body
+repairs bypass timing review, with optional supplemental context for user input.
+Other eligible updates are
 batched when the recipient is idle, under its own per-owner/per-fork Terra scope.
 Astra directs and reviews; Sol implements; Terra handles inbox timing/context; Luna
 performs scoped evidence reading.
@@ -66,14 +67,16 @@ Reader control cannot execute tools, approve source claims or create peer chatte
 
 A compact frozen snapshot gives Terra update previews, the current plan/explanation
 and owned pending jobs. A no-tool timing pass returns final-field YAML disposition
-`deliver`, `stage`, or `hold` (with `wait_for` job IDs and `max_wait_seconds`). The
+`deliver` or `stage`. Terra decides whether the inputs warrant a response now;
+it cannot schedule pauses, dependency holds or future wake deadlines. The
 accepted scheduling receipt is authoritative; full original inputs never become
-Terra paraphrases. Holds release on all selected successes, any selected failure or
-cancellation/uncertainty, or a bounded deadline. Reconsideration cannot extend an
-existing held message's deadline. New user/urgent input bypasses; any useful wake
-can consume staged/held background too. No paid polling or implicit wait-for-all.
+Terra paraphrases. Staging retains background for the next useful turn and creates
+no timer. A new arrival can prompt a fresh decision; any useful wake also includes
+staged inputs. No paid polling or implicit wait-for-all. Already-recorded historical
+holds retain their original dependency/deadline recovery behavior.
 
-Review timeout is30s; holds default30s with a300s maximum. Empty/invalid/failed or
+Review timeout is 30s, a fixed failure bound rather than a Terra-selected pause.
+Empty/invalid/failed or
 stalled reviews fail open. Late replies cannot suppress already-consumed inputs.
 Controller requests/decisions/releases survive restart and reindex without replaying
 accepted model purchases. A stalled accepted request can finish in the background;
@@ -113,6 +116,10 @@ A failed extraction retains the original and adds its limitation to the package.
 The exact final-field body remains the only outgoing message content.
 Empty preparations do not create draft state. Missing final text remains an
 explicit recovery outcome, never an invented message or silently lost send intent.
+That outcome directly wakes the sender without a Terra timing gate. Its body states
+that nothing was sent and requests the addressed final-field message; tool status
+and instructions also remain visible in compact attachment previews. Consuming the
+repair does not force a message: the sender can still decide there is nothing to add.
 A complete final body is accepted even if a legacy call omitted the extra-content
 argument. Explicit final targets apply to Terra too; redirected context notes
 retain the original requester but never import another recipient's inbox inputs.
