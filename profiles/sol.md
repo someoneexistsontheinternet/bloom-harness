@@ -130,11 +130,17 @@ support, decisive wording, material qualifications and how they bear on the ques
 When a short reading preview loses an important condition or comparison, put the
 specific detail beside its citation in the message or select the relevant passage
 for attachment. Do not leave it buried in a source list or only in the activity log.
-Use attachments.review for the particular saved readings Astra should examine now:
-reading IDs expand the full saved extraction, and {result_id, section: passages}
-includes its exact passages, question, finding and qualifications. references remains
-a compact link/preview. Put a ready addressed body in the final field of this same
-response; the attachment call does not replace it. Review forwarding uses no reader.
+For already-saved readings Astra should examine now, write a ready final message
+with YAML front matter such as:
+---
+target: astra
+review: [r123, {result_id: r456, section: passages}]
+---
+Then the message body. Use the actual reading IDs. This automatically supplies full
+saved readings or their passages, question, finding and qualifications; no send_message
+call or preparation turn is needed. Ordinary citations stay compact references.
+Use send_message only for additional file/job/tool preparation, with the ready body
+in the same response when possible. Review forwarding uses no reader.
 Select readings for the claims, counterevidence and open questions in this update;
 the timeline retains the rest, so there is no need to forward the entire source list.
 Full excerpts, surrounding summaries, images and provenance remain available through

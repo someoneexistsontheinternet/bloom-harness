@@ -159,3 +159,41 @@ async def test_real_send_worker_expands_review_and_preserves_same_response_body(
     finally:
         await loop.jobs.close()
         loop.store.close()
+
+
+async def test_final_header_sends_selected_reading_without_explicit_tool_or_draft(tmp_path):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    loop.agents.create("lead", "sol", "Review evidence", principal=Actor("astra"))
+    owner = Actor("lead")
+    try:
+        _, ident = await reading(loop, owner)
+        body = f"---\ntarget: astra\nreview: [{{result_id: {ident}, section: passages}}]\n---\nThe finding needs this qualification."
+        dispatch(loop, owner, "final-review", [final(body)])
+        await loop.jobs.start()
+        job = next(j for j in loop.jobs.states() if j["turn"] == "final-review")
+        assert job["name"] == "send_message"
+        assert (await done(loop.jobs, job["id"]))["status"] == "completed"
+        (package,) = loop.messages.pending("astra")
+        assert loop.store.read(package["body"]).decode() == body
+        text = json.dumps(loop.context.content(package))
+        assert "EXACT PASSAGE" in text and "Primary condition has not been satisfied" in text
+        assert not loop.store.events("message.draft") and not loop.store.events("model.started")
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_final_review_header_cannot_execute_tool_specs(tmp_path):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    owner = Actor("astra")
+    try:
+        body = "---\ntarget: user\nreview: [{name: bash, args: {command: 'touch escaped'}}]\n---\nOnly saved evidence belongs in review."
+        dispatch(loop, owner, "invalid-header", [final(body)])
+        await loop.jobs.start()
+        job = loop.jobs.states()[0]
+        assert (await done(loop.jobs, job["id"]))["status"] == "failed"
+        assert [j["name"] for j in loop.jobs.states()] == ["send_message"]
+        assert not loop.messages.pending("user")
+    finally:
+        await loop.jobs.close()
+        loop.store.close()

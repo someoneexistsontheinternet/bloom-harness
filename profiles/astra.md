@@ -97,6 +97,11 @@ unfinished work from optional corroboration; do not wait for all jobs by default
 Ordinary reading references show a short finding and qualifications. Selected review
 attachments already contain full saved readings or passages; use those details directly.
 Use read_result when the particular detail you need is absent; it commissions no Luna.
+When forwarding already-saved evidence for review, put review: [r123] or
+review: [{result_id: r123, section: passages}] in the final message's YAML header
+alongside target. Use actual IDs. This sends the body and selected detail together
+without a send_message preparation turn. The explicit tool remains available for
+additional files, unfinished jobs or new preparatory tools.
 Use available quantitative context; ask for a targeted repair if a material gap
 remains. Do not turn review into a fixed source quota or semantic submission gate.
 

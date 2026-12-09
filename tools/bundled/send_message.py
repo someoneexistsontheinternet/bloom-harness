@@ -1,5 +1,6 @@
 import asyncio
 from bloom41.references import is_reference
+from bloom41.messages import addressed
 
 HANDLES_MESSAGE = True
 NOTIFY_ON_SUCCESS = False
@@ -7,8 +8,16 @@ INTERACTIVE = True
 
 
 async def run(tool, recipient: str, attachments: dict | None = None):
-    """Attach selected content to your addressed FINAL-field message; include that body in this same response when ready. Plain messages/citations need no tool: just write the addressed final. Attachments may contain files (paths), references (compact previews/links), review (saved reading IDs, or {result_id, section: all|passages} for expanded evidence in the recipient's input), results (job IDs/result IDs), or tools ({name,args}). Review reuses existing readings without a model call. Select decisive evidence and qualifications, not every available source. Only selected unfinished preparation delays delivery. If its result is needed to compose your body, attachments persist for your later addressed final without another send call. Progress, questions and conclusions share this path. Never put message prose in tool arguments."""
+    """Prepare additional content for your FINAL-field message when needed. Plain messages/citations and saved review readings need no tool: write the addressed final, with optional YAML review: [r123, {result_id: r456, section: passages}]. That header expands saved evidence automatically. Explicit attachments may contain files (paths), references (compact previews/links), review (saved IDs or {result_id,section}), results (job IDs/result IDs), or tools ({name,args}). Include the ready body in the same response. Review forwarding uses no model call. Only selected unfinished preparation delays delivery; if needed before writing, it persists for a later final without another send call. Progress/questions/conclusions share this path. Never put message prose in tool arguments."""
     content = attachments or {}
+    body = await tool.request("message_body")
+    _, header = addressed(body["text"]) if body["text"].strip() else (None, {})
+    if "review" in header:
+        if not isinstance(header["review"], list) or not isinstance(
+            content.get("review", []), list
+        ):
+            raise ValueError("The final-field review header must list saved readings")
+        content = {**content, "review": [*content.get("review", []), *header["review"]]}
     if set(content) - {"files", "references", "review", "results", "tools", "question"}:
         raise ValueError(
             "Attachments support files, references, review, results and tools (legacy question is ignored)"

@@ -17,6 +17,13 @@ preparing supplemental context alongside the agent.
 The design and acceptance criteria are in [docs/design.md](docs/design.md).
 The object map and filesystem tree are in [docs/layout.md](docs/layout.md).
 
+Peer messages can select already-saved review evidence directly in the final-field
+YAML header: `target: astra` with `review: [r123]`, or an entry
+`{result_id: r123, section: passages}`. The existing standalone send tool reads this
+header and delivers the exact body plus selected detail together; no explicit
+preparation call is needed. The header cannot invoke tools or arbitrary file reads.
+Explicit send_message preparation remains available for files, jobs and new tools.
+
 Peer handoffs now show concise investigation updates: complete authored explanation
 notes, direct research questions/actions, material outcomes and available reading
 references. Routine plan/send rows, successful nested reader rows, full timestamps,

@@ -51,6 +51,10 @@ latest user corrections over inherited v3/v4 assumptions.
   send_message attachments.review explicitly expands selected saved readings or
   passages with their question and qualifications. attachments.references stays
   compact. A prior summary must not suppress an explicitly requested full view.
+  For already-saved review evidence, prefer review: [r123] (or result_id/section
+  entries) in the final message's addressing header. The existing send tool parses
+  that selection and publishes the body/detail together without an explicit
+  preparation call. Header review entries can only select saved readings, not tools.
   Recognize previously expanded detail only against the exact saved reading;
   inherit it with the full parent context and reset deduplication after compaction.
 - Short s/r references are durable workspace-local names over full internal hashes.

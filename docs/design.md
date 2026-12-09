@@ -129,6 +129,12 @@ only against identical saved detail actually present in the current working inpu
 Full parent input inheritance carries that evidence into forks. A compacted-away
 view is shown again when explicitly selected. Transitive source grants do not expand
 their evidence trees, and no reader inference is used for transport or display.
+Already-saved selections may instead appear as `review` in the final-field addressing
+header. The standalone send tool obtains its own recorded final body through Tool's
+message_body capability and interprets only that read-only selection. Ordinary
+automatic delivery then publishes body and detail in one owner turn. Tool specs and
+arbitrary paths are not executable from this header; native tool authorization stays
+unchanged. The explicit preparation path remains for work the sender actually needs.
 Ready message bodies accompany their calls in the same native response. A plain
 addressed final and source citations need no preparation tool. Exact text replacements
 support small plan changes; quiet success is an explicit caller choice via notify=false,
