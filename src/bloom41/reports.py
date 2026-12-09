@@ -1,6 +1,7 @@
 """Receipt-derived activity deltas for authored peer messages; no inference."""
 
 from pathlib import Path
+import json
 
 from .evidence import SearchResult
 from .references import FULL, project
@@ -12,13 +13,14 @@ def arguments_view(name, args):
     if name == "edit_file":
         return {
             "path": args.get("path"),
-            "text_characters": len(args.get("text", "")),
+            "text_characters": len(args.get("text") or ""),
+            **({"replacements": len(args["replacements"])} if args.get("replacements") else {}),
             "detail": "Exact edit retained in sender history",
         }
     if name == "bash":
         command = args.get("command", "")
         return {
-            "command": command[:2000],
+            **({"command": command} if len(command) <= 2000 else {}),
             "command_characters": len(command),
             "command_complete": len(command) <= 2000,
             "timeout": args.get("timeout"),
@@ -382,56 +384,88 @@ def build(store, actor, turn, recipient, current_job):
     return value
 
 
-def preview(store, value, maximum=16_000, *, known=None):
-    """Every new operation is visible; long notes/args and outputs remain retrievable."""
-    delta = unseen(value, known or {})
-    render = lambda v: project(v, store.present_reference)
-    # A soft budget for per-operation detail, never an excuse to omit an action.
-    allowance = max(160, min(2400, maximum // max(1, len(delta["steps"]))))
-    operations = []
-    for step in delta["steps"]:
-        item = {
-            k: step[k]
-            for k in (
-                "actor",
-                "turn_number",
-                "kind",
-                "tool",
-                "status",
-                "at",
-                "last_receipt_at",
-                "result_refs",
-                "exit_code",
-            )
-            if k in step
+def action_details(name, args):
+    """Research purpose first; capture/transport internals stay in the exact trace."""
+    if name == "extract":
+        context = args.get("context") or {}
+        return {
+            "question": args.get("question"),
+            "source": context.get("url") or args.get("path"),
+            **({"images": len(args["images"])} if args.get("images") else {}),
         }
-        item["operation"] = step.get("job", step["turn"])
-        if step.get("parent"):
-            item["parent"] = step["parent"]
-        for key in ("explanation", "arguments", "error", "note"):
-            if key not in step:
-                continue
-            detail = (
-                step[key] if isinstance(step[key], str) else encoded(render(step[key])).decode()
-            )
-            item[key] = (
-                detail
-                if len(detail) <= allowance
-                else detail[:allowance] + " [continued in attached delta]"
-            )
-        if "waiting" in step:
-            item["waiting"] = step["waiting"]
-        operations.append(item)
-    view = {
-        "sender": value["sender"],
-        "scope": value["scope"],
-        "previous_deltas": value.get("previous"),
-        "operations": operations,
-        "available_readings": [f["result_id"] for f in delta["findings"]],
-        "fork_updates": delta["forks"],
-        "read_more": "read_file on this delta retrieves full explanations, action arguments and saved findings. read_result opens a selected reading. Earlier deltas remain accessible through previous links. Only selected evidence is expanded alongside the message.",
+    fields = {
+        "search": ("question", "query", "urls"),
+        "read_result": ("result_id", "section", "start", "limit"),
+        "read_file": ("path", "start", "end", "start_char", "end_char"),
+        "fork_self": ("question", "questions"),
+        "create_agent": ("name", "responsibility"),
+        "edit_file": ("path", "replacements", "text_characters"),
+        "send_message": ("recipient",),
+        "bash": ("command", "command_characters", "command_complete"),
+    }.get(name)
+    if fields:
+        return {k: args[k] for k in fields if k in args}
+    if len(encoded(args)) <= 1600:
+        return args
+    return {
+        **{k: args[k] for k in ("question", "query", "path", "result_id") if k in args},
+        "detail": "Full arguments retained in the activity record",
     }
-    return (
-        "Activity since prior delivered update (late outcomes retain their original turn):\n"
-        + encoded(render(view)).decode()
-    )
+
+
+def preview(store, value, *, known=None):
+    """Incremental investigation notes, not a second execution log or a model summary."""
+    known = known or {}
+    delta = unseen(value, known)
+    render = lambda v: project(v, store.present_reference)
+    groups = {}
+    for step in delta["steps"]:
+        lines = groups.setdefault((step.get("actor", value["sender"]), step.get("turn_number")), [])
+        if step["kind"] == "decision":
+            if step.get("explanation"):
+                lines.append(step["explanation"])  # Keep the authored note and conditions intact.
+            continue
+        if step["kind"] == "turn":
+            continue  # An empty/native-text turn is already represented by its message.
+        name = step.get("tool", step["kind"])
+        failed = bool(step.get("error") or step.get("exit_code")) or step.get("status") in (
+            "failed",
+            "uncertain",
+            "cancelled",
+        )
+        args = step.get("arguments", {})
+        if not failed and (
+            step.get("parent")
+            or name == "send_message"
+            or name == "edit_file"
+            and Path(args.get("path", "")).name == "plan.md"
+        ):
+            continue
+        line = name + ": " + step.get("status", "recorded")
+        if step.get("id") not in known and args:
+            details = render(action_details(name, args))
+            line += "; " + "; ".join(
+                key + "=" + (v if isinstance(v, str) else json.dumps(v, ensure_ascii=False))
+                for key, v in details.items()
+                if v is not None
+            )
+        if step.get("result_refs"):
+            line += " → " + ", ".join(store.present_reference(ref) for ref in step["result_refs"])
+        if step.get("error"):
+            line += "; " + step["error"]
+        if step.get("exit_code"):
+            line += "; exit " + str(step["exit_code"])
+        lines.append("- " + line)
+    parts = [
+        f"{actor}, turn {number}:\n" + "\n".join(lines)
+        for (actor, number), lines in groups.items()
+        if lines
+    ]
+    for child in delta["forks"]:
+        parts.append("Investigation " + child["scope"] + ": " + child["question"])
+    if delta["findings"]:
+        parts.append(
+            "Saved readings available: "
+            + ", ".join(store.present_reference(f["result_id"]) for f in delta["findings"])
+        )
+    return "Investigation update:\n" + "\n\n".join(parts) if parts else ""

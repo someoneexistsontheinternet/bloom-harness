@@ -129,7 +129,17 @@ class Delivery:
         )
 
     def attachment(
-        self, actor, job, name, source, *, expose="inline", provenance=None, links=(), preview=None
+        self,
+        actor,
+        job,
+        name,
+        source,
+        *,
+        expose="inline",
+        provenance=None,
+        links=(),
+        preview=None,
+        reading_view=None,
     ):
         provenance = provenance or {"job": job["id"]}
         links = list(links)
@@ -137,7 +147,20 @@ class Delivery:
         # Their immutable provenance must not collide under the same filename.
         ident = (
             "attachment_"
-            + digest(encoded([job["id"], name, source, expose, provenance, links, preview]))[:24]
+            + digest(
+                encoded(
+                    [
+                        job["id"],
+                        name,
+                        source,
+                        expose,
+                        provenance,
+                        links,
+                        preview,
+                        *([reading_view] if reading_view else []),
+                    ]
+                )
+            )[:24]
         )
         data = {
             "id": ident,
@@ -150,6 +173,7 @@ class Delivery:
             "source_id": "source:" + source["sha256"],
             "links": links,
             **({"preview": preview} if preview else {}),
+            **({"reading_view": reading_view} if reading_view else {}),
         }
         self.store.event("attachment.prepared", actor.scope, data, key=ident)
         self.store.expose(source, self.agents.path(actor), links=links)
@@ -158,9 +182,20 @@ class Delivery:
     async def attach_file(self, actor, job, args, _trail=None):
         path = self.path(actor, args["path"])
         reference = args.get("reference", False)
+        reading_view = args.get("reading_view")
+        if reading_view is not None and reading_view not in ("all", "passages"):
+            raise ValueError("A review reading selects all or passages")
         dependency = _trail is not None
         key = "file-attachment:" + digest(
-            encoded([job["id"], str(path), reference, *(["dependency"] if dependency else [])])
+            encoded(
+                [
+                    job["id"],
+                    str(path),
+                    reference,
+                    *(["dependency"] if dependency else []),
+                    *([reading_view] if reading_view else []),
+                ]
+            )
         )
         old = self.store.by_key(key)
         if old:
@@ -185,6 +220,8 @@ class Delivery:
         except UnicodeError:
             large = False
         reading = SearchResult.maybe(raw) if media == "application/json" else None
+        if reading_view and (not reading or dependency):
+            raise ValueError("Explicit review content must be a selected completed reading")
         record = self.attachment(
             actor,
             job,
@@ -194,6 +231,7 @@ class Delivery:
             provenance={"path": str(path), "sha256": source["sha256"]},
             links=published.get("links", []),
             preview=reading.preview() if reading else None,
+            reading_view=reading_view,
         )
         snapshot = self.store.expose(
             source, self.agents.path(actor), links=published.get("links", [])

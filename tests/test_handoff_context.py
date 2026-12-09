@@ -58,7 +58,7 @@ async def test_large_report_tree_grants_every_reading_but_only_renders_bounded_t
         rendered = json.dumps(loop.context.content(package))
         assert len(rendered) < 20_000
         assert "Finding" not in rendered and "Primary condition" not in rendered
-        assert "available_readings" in rendered
+        assert "Saved readings available:" in rendered
         assert "EXACT PASSAGE" not in rendered
         assert loop.store.read(package["body"]).decode() == body
         for value, short in readings:
@@ -106,7 +106,7 @@ async def test_reading_dedup_uses_actual_working_view_and_resets_after_compactio
         request, _ = loop.context.request(astra, [second])
         assert json.dumps(request["input"]).count("Reading summary:") == 1
         assert "Reading summary:" not in json.dumps(request["input"][-1])
-        assert "already included" in json.dumps(request["input"][-1])
+        assert "already included" not in json.dumps(request["input"][-1])
         other = await send(loop, owner, "same-turn", body)
         # Compaction drops the old preview; a later explicit transfer must show it again.
         loop.models.grant(1)

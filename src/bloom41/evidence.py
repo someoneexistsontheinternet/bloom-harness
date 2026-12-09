@@ -150,6 +150,35 @@ class SearchResult:
             }
         return view
 
+    def review_view(self, section="all"):
+        """Explicit sender-selected detail, with its question and qualifications intact."""
+        value = self.view()
+        if section == "all":
+            return value
+        if section != "passages":
+            raise ValueError("A review reading selects all or passages")
+        return {
+            **{
+                key: value[key]
+                for key in (
+                    "result_id",
+                    "source_id",
+                    "question",
+                    "summary",
+                    "passages",
+                    "limitations",
+                    "image_ids",
+                    "reference_files",
+                )
+            },
+            "view": "passages",
+            "context": {
+                k: value["context"][k]
+                for k in ("title", "url", "published")
+                if k in value["context"]
+            },
+        }
+
     def preview(self, max_chars=4_000, *, render=lambda value: value):
         header = "Reading summary:\n"
         view = self.compact_view(max_chars - len(header), render=render)

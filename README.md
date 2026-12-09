@@ -17,6 +17,29 @@ preparing supplemental context alongside the agent.
 The design and acceptance criteria are in [docs/design.md](docs/design.md).
 The object map and filesystem tree are in [docs/layout.md](docs/layout.md).
 
+Peer handoffs now show concise investigation updates: complete authored explanation
+notes, direct research questions/actions, material outcomes and available reading
+references. Routine plan/send rows, successful nested reader rows, full timestamps,
+long operation IDs and browser capture metadata stay in the exact activity record.
+Research questions are not clipped behind sorted argument metadata. Changed outcomes
+do not repeat previously displayed arguments. Original histories and receipts remain
+intact and retrievable.
+
+Use `send_message(recipient, attachments={"review": ["r123"]})` alongside an addressed
+final-field body to place a selected full saved reading in the recipient's context.
+`{"result_id": "r123", "section": "passages"}` selects its passages, question,
+finding and qualifications. Ordinary `references` retain compact previews. A summary
+does not count as having seen the full reading; exact expanded views deduplicate
+against the actual working input, including inherited fork context. Reopening via
+`read_result` remains available. None of these presentation paths commissions Luna.
+
+The first implementation passed 29 focused offline checks, including real send
+workers, reference access, restart, compaction and full-context fork inheritance.
+Re-rendering a retained FRMI input reduced the lead's timeline from 64,074 to 7,731
+local text tokens and Astra's from 44,104 to 12,742, preserving the 34/27 exposed
+reading sets. This is a presentation replay, not a measured live speedup or proof
+of improved research coverage.
+
 The common loop, native provider adapter, durable messages and isolated tool
 runner are implemented. Persistent Astra/Sol identities share the same loop;
 Terra gathers context without taking over their work. Tools are ordinary Python

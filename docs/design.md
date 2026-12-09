@@ -45,8 +45,8 @@ or comparison bases belong beside their citations when compact views lose them.
 Astra uses those updates to explore the explanation and discuss choices while Sol
 continues working, then retains the details that explain magnitude, timing or limits.
 This is role guidance, with no required report format, source quota or extra model
-review gate. Compact reading previews and the existing incremental activity path
-remain unchanged; selected saved readings provide deeper context without inference.
+review gate. Ordinary references remain compact; sender-selected review readings
+or passages expand directly into context without inference.
 
 Luna tool reads have mechanical output/repetition limits and batched durable
 partial-stream diagnostics. A five-minute stall can request one no-tool decision
@@ -114,6 +114,13 @@ the final-field body exists. File reads and plain attachments perform no inferen
 large additions remain readable references. A question alone never triggers a reader.
 A failed extraction retains the original and adds its limitation to the package.
 The exact final-field body remains the only outgoing message content.
+`attachments.review` selects full saved readings by ID, or `{result_id, section}`
+with section `all` or `passages`. These preserve the extraction question, finding,
+qualifications and supporting evidence. They upgrade prior summaries and deduplicate
+only against identical saved detail actually present in the current working input.
+Full parent input inheritance carries that evidence into forks. A compacted-away
+view is shown again when explicitly selected. Transitive source grants do not expand
+their evidence trees, and no reader inference is used for transport or display.
 Empty preparations do not create draft state. Missing final text remains an
 explicit recovery outcome, never an invented message or silently lost send intent.
 That outcome directly wakes the sender without a Terra timing gate. Its body states

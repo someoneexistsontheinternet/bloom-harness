@@ -81,7 +81,7 @@ async def test_overlapping_out_of_order_packages_dedup_in_actual_context(tmp_pat
         older = loop.package(sent["id"])
         assert trace(loop, older) == frozen
         request, _ = loop.context.request(Actor("astra"), [newer, older])
-        assert '"operations":[]' in json.dumps(request["input"][-1]).replace('\\"', '"')
+        assert "Investigation update:" not in json.dumps(request["input"][-1])
         dispatch(loop, Actor("astra"), "consume", [final("")], inputs=[newer["id"], older["id"]])
         request, _ = loop.context.request(Actor("astra"), [older])
         assert "Observation 1" not in json.dumps(request["input"][-1])
@@ -196,17 +196,53 @@ async def test_child_forwarding_keeps_operation_identity_and_no_repeated_child_b
         loop.store.close()
 
 
-def test_preview_keeps_every_attempt_and_never_inlines_unselected_results(tmp_path):
+def test_preview_keeps_authored_rationale_without_clipping_or_unselected_results(tmp_path):
     loop, owner = setup(tmp_path)
     try:
         turn, _ = work(loop, owner, 1)
         value = reports.build(loop.store, owner, turn, "astra", "send")
         value["steps"][0]["explanation"] = "Long rationale " * 100
-        view = reports.preview(loop.store, value, maximum=100)
+        view = reports.preview(loop.store, value)
         assert "read_file" in view and "prepared" in view
-        assert "continued in attached delta" in view
-        assert "findings" not in json.loads(view.split("\n", 1)[1])
+        assert "Long rationale " * 100 in view
+        assert "continued in attached delta" not in view
+        assert "at=" not in view and "operation=" not in view
         # Reference-only answer prefixes must not secretly expose activity.
         assert Context(loop.store).request_view(turn["request"])["activity"] == {}
+    finally:
+        loop.store.close()
+
+
+def test_preview_keeps_complete_question_omits_capture_plumbing_and_repeated_arguments(tmp_path):
+    loop, owner = setup(tmp_path)
+    try:
+        turn, job = work(loop, owner, 1)
+        value = reports.build(loop.store, owner, turn, "astra", "send")
+        step = next(s for s in value["steps"] if s.get("job") == job["id"])
+        question = "Check the original condition " + "with precise qualifications " * 100
+        step.update(
+            tool="extract",
+            arguments={
+                "question": question,
+                "path": "/long/capture/page.txt",
+                "context": {
+                    "url": "https://example.com/filing",
+                    "capture_coverage": ["NOISY COORDINATES"] * 1000,
+                },
+                "images": ["/long/capture/image.png"],
+            },
+        )
+        view = reports.preview(loop.store, value)
+        assert question in view and "https://example.com/filing" in view
+        assert "NOISY COORDINATES" not in view and "/long/capture" not in view
+        old_revision = step["revision"]
+        step.update(revision=old_revision + 1, status="failed", error="Reader unavailable")
+        late = reports.preview(loop.store, value, known={step["id"]: old_revision})
+        assert "Reader unavailable" in late and question not in late
+        step["parent"] = "parent-search"
+        assert "Reader unavailable" in reports.preview(loop.store, value)
+        step.update(status="completed", error=None)
+        assert question not in reports.preview(loop.store, value)
+        assert question == step["arguments"]["question"]  # Projection never edits the record.
     finally:
         loop.store.close()

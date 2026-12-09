@@ -36,13 +36,23 @@ latest user corrections over inherited v3/v4 assumptions.
   Executable batch requests advertise only explain_self; discovered action schemas
   stay in its scoped catalog. Preserve old frozen calling interfaces.
 - Every authored peer message includes a deterministic assignment-scoped activity
-  delta with actual operations, late outcomes and original child operation identities.
+  delta with actual operations, late outcomes and original child operation identities
+  in the durable record. Its input view contains investigation notes, direct
+  research actions and material outcomes, without routine lifecycle rows, timestamps
+  or capture plumbing. Preserve full authored explanations and research questions;
+  never blindly trim argument JSON before its purpose. Internal reader failures
+  stay visible; successful nested work and exact metadata remain retrievable.
   Derive delivery knowledge from successful receipts and deduplicate presentation
   against actual working context. Selected attachments expand relevant evidence;
   full findings and explanations remain retrievable without another model call. Keep the exact final body,
   existing access grants, private memory boundaries and independent identity lifetime.
   Transitive evidence grants do not imply inline previews. Deduplicate views only
   against evidence actually present in the current working context.
+  send_message attachments.review explicitly expands selected saved readings or
+  passages with their question and qualifications. attachments.references stays
+  compact. A prior summary must not suppress an explicitly requested full view.
+  Recognize previously expanded detail only against the exact saved reading;
+  inherit it with the full parent context and reset deduplication after compaction.
 - Short s/r references are durable workspace-local names over full internal hashes.
   Never rewrite original evidence or native history merely to shorten display IDs.
 - Wait locally. Wake only for material input/results or explicitly continuing

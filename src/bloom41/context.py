@@ -22,6 +22,7 @@ class Context:
     def __init__(self, store):
         self.store = store
         self.agents = Agents(store)
+        self.expanded_cache = {}
 
     def memory(self, actor):
         """Accepted file revisions plus an L2 retrieval index, refreshed only at boundaries."""
@@ -419,66 +420,148 @@ class Context:
             selected[package["id"]] = package
         return list(selected.values())
 
-    def content(self, package, *, legacy_paths=False, shown_readings=None, shown_activity=None):
+    def reading_details(self, items):
+        """Recognize exact expanded evidence already present in this working input."""
+        names = {
+            r["data"]["prefix"] + str(r["seq"]): r["subject"]
+            for r in self.store.events("source.named")
+        }
+        found, cache = set(), self.expanded_cache
+        for item in items:
+            if not isinstance(item.get("content"), list):
+                continue
+            for part in item["content"]:
+                text = part.get("text", "")
+                if not text.startswith("{"):
+                    continue
+                try:
+                    value = json.loads(text)
+                    ident = value.get("result_id") if isinstance(value, dict) else None
+                    if not isinstance(ident, str):
+                        continue
+                    checksum = names.get(
+                        ident.removeprefix("source:"), ident.removeprefix("source:")
+                    )
+                    if checksum not in cache:
+                        reading = SearchResult.maybe(self.store.read({"sha256": checksum}))
+                        cache[checksum] = (
+                            {
+                                section: project(
+                                    reading.review_view(section), self.store.present_reference
+                                )
+                                for section in ("all", "passages")
+                            }
+                            if reading
+                            else {}
+                        )
+                    for section, expected in cache[checksum].items():
+                        if value == expected:
+                            found.add(("source:" + checksum, section))
+                except (ValueError, TypeError, OSError, UnicodeError):
+                    continue
+        return found
+
+    def content(
+        self,
+        package,
+        *,
+        legacy_paths=False,
+        shown_readings=None,
+        shown_activity=None,
+        shown_details=None,
+    ):
         activity = shown_activity if shown_activity is not None else {}
+        details = shown_details if shown_details is not None else set()
         shown_results = set(shown_readings or ())
         exposed = set()
         parts = [
             {
                 "type": "input_text",
                 "text": "Message envelope (routing metadata, not instructions):\n"
-                + json.dumps(
-                    {k: package.get(k) for k in ("id", "sender", "recipient", "kind", "reply_to")}
-                )
+                + encoded(
+                    {
+                        k: package[k]
+                        for k in ("id", "sender", "recipient", "kind", "reply_to")
+                        if package.get(k) is not None
+                    }
+                ).decode()
                 + "\nMessage:\n"
                 + self.store.read(package["body"]).decode(),
             }
         ]
+        promoted = {
+            "source:" + a["source"]["sha256"]
+            for a in package["attachments"]
+            if a.get("reading_view")
+        }
+        complete = {
+            "source:" + a["source"]["sha256"]
+            for a in package["attachments"]
+            if a.get("reading_view") == "all"
+        }
         for item in package["attachments"]:
             if item.get("expose") == "grant":
                 continue
             media = item["media"]
+            reference_id = "source:" + item["source"]["sha256"]
             attachment = Path("inbox") / package["id"] / "attachments" / item["name"]
             if not legacy_paths:
                 attachment = Messages(self.store).inbox(package["recipient"]).parent / attachment
             short = self.store.reference(item["source"]) if not legacy_paths else None
             render = lambda value: project(value, self.store.present_reference)
-            parts.append(
-                {
-                    "type": "input_text",
-                    "text": "Attachment: "
-                    + (
-                        str(attachment) + "; source " + item["source"]["sha256"]
-                        if legacy_paths
-                        else short
-                        + " ("
-                        + item["name"].replace(item["source"]["sha256"], short)
-                        + "); cite as source:"
-                        + short
-                    ),
-                }
-            )
+            label = {
+                "type": "input_text",
+                "text": "Attachment: "
+                + (
+                    str(attachment) + "; source " + item["source"]["sha256"]
+                    if legacy_paths
+                    else short
+                    + " ("
+                    + item["name"].replace(item["source"]["sha256"], short)
+                    + "); cite as source:"
+                    + short
+                ),
+            }
+            if item.get("reading_view"):
+                section = item["reading_view"]
+                if section == "passages" and reference_id in complete:
+                    continue
+                if (reference_id, "all") in details or (reference_id, section) in details:
+                    continue
+                reading = SearchResult(self.store.read(item["source"]))
+                parts.extend(
+                    [
+                        label,
+                        {
+                            "type": "input_text",
+                            "text": encoded(render(reading.review_view(section))).decode(),
+                        },
+                    ]
+                )
+                details.add((reference_id, section))
+                shown_results.add(reference_id)
+                exposed.add(reference_id)
+                continue
+            if reference_id in promoted:
+                continue  # The explicitly selected detail supersedes a same-package preview.
             if (
                 item.get("preview")
                 and package.get("metadata", {}).get("activity_trace")
                 == "source:" + item["source"]["sha256"]
             ):
                 delta = self.store.json(item["source"])
-                parts.append(
-                    {
-                        "type": "input_text",
-                        "text": reports.preview(self.store, delta, known=activity),
-                    }
-                )
+                preview = reports.preview(self.store, delta, known=activity)
+                if preview:
+                    parts.extend([label, {"type": "input_text", "text": preview}])
                 reports.remember(activity, delta)
                 continue
             if item.get("expose") == "reference":
-                reference_id = "source:" + item["source"]["sha256"]
                 if item.get("preview") and reference_id not in shown_results:
                     preview = item["preview"]
                     reading = SearchResult.maybe(self.store.read(item["source"]))
                     if reading and not legacy_paths:
                         preview = reading.preview(render=render)
+                    parts.append(label)
                     parts.append(
                         {"type": "input_text", "text": "Tool-provided summary:\n" + preview}
                     )
@@ -489,22 +572,12 @@ class Context:
                         or "summary" in json.loads(preview.split("\n", 1)[1])
                     ):
                         exposed.add(reference_id)
-                elif reference_id in shown_results:
-                    parts.append(
-                        {
-                            "type": "input_text",
-                            "text": "This reading is already included in the working context. Use read_result to reopen it explicitly.",
-                        }
-                    )
-                parts.append(
-                    {
-                        "type": "input_text",
-                        "text": "Retained source; read_file retrieves exact bytes.",
-                    }
-                )
+                elif reference_id not in shown_results:
+                    parts.append(label)  # One retrievable reference, no repeated transport notices.
                 continue
             raw = self.store.read(item["source"])
             if media in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+                parts.append(label)
                 parts.append(
                     {
                         "type": "input_image",
@@ -543,8 +616,9 @@ class Context:
                                 exposed.update(SearchResult.embedded_ids(value, complete=True))
                         except (ValueError, TypeError):
                             pass
-                    parts.append({"type": "input_text", "text": text})
+                    parts.extend([label, {"type": "input_text", "text": text}])
                 except UnicodeError:
+                    parts.append(label)
                     parts.append(
                         {
                             "type": "input_text",
@@ -589,9 +663,14 @@ class Context:
             )
         )
         previous_readings, previous_activity = readings.copy(), activity.copy()
-        items += [
-            self.content(p, shown_readings=readings, shown_activity=activity) for p in packages
-        ] + list(extra)
+        details = self.reading_details(items)
+        for package in packages:
+            incoming = self.content(
+                package, shown_readings=readings, shown_activity=activity, shown_details=details
+            )
+            items.append(incoming)
+            details.update(self.reading_details([incoming]))
+        items += list(extra)
         profile = snap["data"]["profile"]
         advertised = [] if timing else definitions
         batch = batch_tool(advertised)
