@@ -57,8 +57,8 @@ implicit park for an actor that needs the result before continuing. Independent
 research and ready messages can accompany these edits in the same response.
 Native acknowledgements retain actionable job handles with compact framing.
 Eighty-four focused offline tests passed across edits, tools, message continuations,
-inbox control, real workers and expanded review evidence. Live behavior remains to
-be evaluated with the frozen-source run.
+inbox control, real workers and expanded review evidence. The frozen-source live
+findings are recorded below.
 
 Sol leads investigation decomposition and can create new sibling investigations
 as evidence develops; flat policy does not prohibit a persistent Sol from forking.
@@ -78,8 +78,33 @@ leaves unexamined. This guidance contains no benchmark-specific answer hint.
 The complete revised implementation passed 316 offline tests plus lint/format
 checks. Fresh owner/leaf request construction verified the actual action catalogs,
 1M context configuration, full parent-input inheritance and absence of the expected
-benchmark answer in role guidance. The live FRMI result is evaluated separately;
-these checks establish mechanics and shipped inputs, not guaranteed agent behavior.
+benchmark answer in role guidance. These checks establish mechanics and shipped
+inputs, not guaranteed agent behavior.
+
+A fresh FRMI run on `3e47c73` answered in **15m25s**, versus **12m34s** in the
+preceding Sol-led trial, and exited 0 after **17m59s**. All 319 model requests
+completed. The answer recovered the missing opening-day sector context and developed
+the lower construction-capital requirement; the expected explanation was not seeded.
+Four Sol leaves included a drafting leaf reused for two packages. All 51 selected
+message/reading views were present in recipient inputs; all four forks inherited
+their complete parent inputs. Thirteen edits used exact replacements and sixteen
+successful edits used quiet notification. One bad read range and one shell exit 127
+were handled; there were no model failures, compactions or shell sleeps.
+
+Astra's answer input fell from 101,503 to 66,725 provider-reported tokens, but total
+request input rose from 5.52M to 8.94M across more research and Sol turns. These
+totals include reused input and are not a billing estimate. The recording contains
+100 captures and 98 reader calls, versus 77 and 72 previously. This single trial
+supports better coverage of the identified gaps, not a general quality or speedup
+claim. Full receipt, evidence, controller and activity audits passed; the published
+graph preserves the complete run and post-answer work.
+
+That run also exposed 26 preparations whose final message bodies arrived in later
+turns; all were eventually sent. The subsequent final-header review path passed
+318 offline tests and a separate native Sol delivery check: one completed request,
+10.7 seconds, no explicit preparation call or draft, with the selected saved evidence
+expanded for Astra. This bounded check is separate from the FRMI recording; the
+recorded E2E did not use the later delivery change.
 
 The common loop, native provider adapter, durable messages and isolated tool
 runner are implemented. Persistent Astra/Sol identities share the same loop;
