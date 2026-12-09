@@ -115,16 +115,23 @@ class Agents:
                     "Delegation policy: flat. You are a leaf investigation fork; fork_self is "
                     "unavailable. When a substantial independent question emerges, message "
                     + actor.agent
-                    + " with the question, why it matters and relevant evidence. That owner "
-                    "can create a sibling or reassign existing work. Continue useful work in "
-                    "your scope while it considers the idea; routine lookups need no permission."
+                    + " with the question, why it matters and relevant evidence, asking for "
+                    "a new sibling investigation. Keep working on your original assignment; "
+                    "do not absorb the separate investigation yourself. Follow-ups needed to "
+                    "answer your existing question remain yours and need no permission. "
+                    "Return your findings when that assignment is ready."
                 )
             return (
-                "Delegation policy: flat. You create and coordinate all investigation forks "
-                "under your identity; they are leaves. Reconsider the division of work as "
-                "new evidence and ideas arrive, not just at the initial plan. When a substantial "
-                "independent question merits attention, create a focused sibling investigation "
-                "or reuse a well-placed worker, while continuing your own useful work."
+                "Delegation policy: flat. Persistent Astra and Sol owners can each create "
+                "and coordinate leaf investigations under their own identity. A Sol lead "
+                "owns decomposition and forks for its research assignment; Astra may fork "
+                "complementary work of its own. Flat does not prohibit a persistent Sol "
+                "from forking. When new evidence or a leaf's request reveals a substantial "
+                "independent question worth pursuing, create a new sibling with its own "
+                "scope instead of adding that investigation to an existing leaf. Let the "
+                "original leaf finish its assignment while you continue useful work and "
+                "integrate the results. Routine follow-ups within an assignment remain "
+                "with its investigator."
             )
         return (
             "Delegation policy: recursive. You and your investigation forks may create focused "

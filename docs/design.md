@@ -39,6 +39,14 @@ feedback before everything is polished. Astra can review/discuss that material
 while Sol continues independent work, using the same ordinary message path. No
 new message category, fixed cadence, approval dependency or mandatory separate
 analysis pass after final handoff is introduced.
+Persistent Sol owns research decomposition and may reuse a drafting leaf to compose
+substantive preliminary packages while it continues coordinating. The leaf inherits
+the entire parent request and selected saved evidence; it can send to Astra directly,
+with feedback routed to the persistent lead. It does not become a completion gate.
+Review tests whether the investigation addressed the observation's actual scope,
+period and scale, rather than merely whether a gap was acknowledged or a report
+looked supported. Changed ownership is communicated through the same messages so
+complementary work remains parallel without duplicated assignments or approvals.
 Sol foregrounds consequential secondary details, the implications it is considering
 and the evidence/limits that let Astra assess them independently. Exact conditions
 or comparison bases belong beside their citations when compact views lose them.

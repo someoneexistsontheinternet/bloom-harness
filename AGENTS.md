@@ -102,6 +102,14 @@ latest user corrections over inherited v3/v4 assumptions.
   while work continues; a correct headline is not a substitute for an informative
   explanation. Keep default reading previews compact and retrieve saved detail
   without new inference. More context does not mean forwarding every source again.
+- Sol owns decomposition and investigation forks; Astra can own complementary work.
+  For substantive preliminary packages, the lead can reuse a drafting leaf with its
+  full inherited context while continuing research. Feedback returns to the lead.
+  Keep this ordinary asynchronous collaboration, never a package approval gate.
+  Review what was actually tested against the observation's scope, period and scale;
+  an aggregate does not resolve every component, and a narrowly unsuccessful search
+  does not exhaust a question. Coordinate existing ownership before duplicating a
+  check; do not introduce an acknowledgement dependency for independent work.
 - Forward completed SearchResult result_id values with their question, exact
   passages, summaries, image coverage and provenance. source_id names original
   bytes. read_result and message handoff reuse the saved reading without inference;

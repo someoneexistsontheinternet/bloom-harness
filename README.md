@@ -53,6 +53,27 @@ Eighty-four focused offline tests passed across edits, tools, message continuati
 inbox control, real workers and expanded review evidence. Live behavior remains to
 be evaluated with the frozen-source run.
 
+Sol leads investigation decomposition and can create new sibling investigations
+as evidence develops; flat policy does not prohibit a persistent Sol from forking.
+Astra retains complementary checks and substantive review. Before repeating an
+owned question, agents use current plans/updates to route the follow-up and clarify
+any changed ownership without a serial approval handshake.
+
+The Sol lead is guided to use one reusable drafting leaf for substantial intermediate
+review packages while it keeps coordinating research. The leaf inherits the complete
+parent input, selects saved readings/passages for direct review, and can send its
+draft to Astra with feedback returning to the persistent lead. Ordinary messages and
+ready reports remain direct; no extra report acceptance state or automatic fork quota
+is added. Preliminary review examines what was actually tested, whether evidence
+matches the observation's scope/time/scale, and what a narrow unsuccessful search
+leaves unexamined. This guidance contains no benchmark-specific answer hint.
+
+The complete revised implementation passed 316 offline tests plus lint/format
+checks. Fresh owner/leaf request construction verified the actual action catalogs,
+1M context configuration, full parent-input inheritance and absence of the expected
+benchmark answer in role guidance. The live FRMI result is evaluated separately;
+these checks establish mechanics and shipped inputs, not guaranteed agent behavior.
+
 The common loop, native provider adapter, durable messages and isolated tool
 runner are implemented. Persistent Astra/Sol identities share the same loop;
 Terra gathers context without taking over their work. Tools are ordinary Python
