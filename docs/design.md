@@ -121,6 +121,11 @@ only against identical saved detail actually present in the current working inpu
 Full parent input inheritance carries that evidence into forks. A compacted-away
 view is shown again when explicitly selected. Transitive source grants do not expand
 their evidence trees, and no reader inference is used for transport or display.
+Ready message bodies accompany their calls in the same native response. A plain
+addressed final and source citations need no preparation tool. Exact text replacements
+support small plan changes; quiet success is an explicit caller choice via notify=false,
+not an automatic loss of a needed continuation. The result still enters the inbox
+as background, and failure or a missing-final-message repair always needs attention.
 Empty preparations do not create draft state. Missing final text remains an
 explicit recovery outcome, never an invented message or silently lost send intent.
 That outcome directly wakes the sender without a Terra timing gate. Its body states

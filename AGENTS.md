@@ -68,6 +68,10 @@ latest user corrections over inherited v3/v4 assumptions.
   expected returns and results. Launch ready independent forks together and keep
   integration with the lead. Plans are files, not submission contracts. Each fork
   has private work/scratch and read-only access to its owner's filesystem memory.
+  Use exact edit_file replacements for small plan changes. notify=false explicitly
+  stages a successful bookkeeping result without a Terra turn; errors still need
+  attention. Keep normal notification when the result is needed to continue, and
+  launch independent research with plan edits rather than waiting on bookkeeping.
 - Flat investigation forks are the current default. Persistent Astra/Sol owners
   create leaf investigations and reconsider assignments as evidence develops.
   A leaf surfaces a substantial new question to its owner while continuing useful

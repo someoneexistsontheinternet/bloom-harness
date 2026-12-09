@@ -661,12 +661,7 @@ class Loop:
                         + job["id"]
                     )
                     if needs_final
-                    else "Tool "
-                    + job["name"]
-                    + " settled with status "
-                    + job["status"]
-                    + ". Result is attached. Job: "
-                    + job["id"],
+                    else f"{job['name']} {job['status']}; job {job['id']}.",
                     message_id="result_" + digest(job["id"].encode())[:24],
                     attachments=attachments,
                     kind="tool_result",
@@ -675,6 +670,14 @@ class Loop:
                         "origin": (source_turn or {}).get("origin"),
                         "context_request": (source_turn or {}).get("context_request"),
                         **({"required_action": "final_message"} if needs_final else {}),
+                        **(
+                            {"attention": False}
+                            if job["status"] == "completed"
+                            and not needs_final
+                            and isinstance(value, dict)
+                            and value.get("attention") is False
+                            else {}
+                        ),
                     },
                 )
                 if job["status"] in ("failed", "uncertain") and self.agents.get(actor)["role"] in (
@@ -973,7 +976,6 @@ class Loop:
                 value = {
                     "status": "accepted",
                     "job": job["id"],
-                    "delivery": "Result enters your inbox; no polling turn is needed",
                 }
                 handles_message |= spec["handles_message"]
                 if call["name"] == "send_message":
@@ -1006,7 +1008,7 @@ class Loop:
                 {
                     "type": "function_call_output",
                     "call_id": call["call_id"],
-                    "output": json.dumps(value),
+                    "output": encoded(value).decode(),
                 }
             )
         if protocol_error:

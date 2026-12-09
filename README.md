@@ -40,6 +40,19 @@ local text tokens and Astra's from 44,104 to 12,742, preserving the 34/27 expose
 reading sets. This is a presentation replay, not a measured live speedup or proof
 of improved research coverage.
 
+`edit_file` supports atomic exact replacements (`replacements: [{old, new}]`) for
+small plan/file updates. Each old string must match once; an invalid later change
+leaves the file untouched. Whole-file replacement still requires its observed
+hash, and memory edits retain full-text owner approval. `notify=false` explicitly
+keeps successful bookkeeping in the inbox without a separate owner/Terra turn;
+failures still require attention. Normal notification is the default, avoiding an
+implicit park for an actor that needs the result before continuing. Independent
+research and ready messages can accompany these edits in the same response.
+Native acknowledgements retain actionable job handles with compact framing.
+Eighty-four focused offline tests passed across edits, tools, message continuations,
+inbox control, real workers and expanded review evidence. Live behavior remains to
+be evaluated with the frozen-source run.
+
 The common loop, native provider adapter, durable messages and isolated tool
 runner are implemented. Persistent Astra/Sol identities share the same loop;
 Terra gathers context without taking over their work. Tools are ordinary Python

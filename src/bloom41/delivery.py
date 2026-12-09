@@ -79,10 +79,7 @@ class Delivery:
             self.messages.deliver(
                 "tool:" + job["name"],
                 actor.scope,
-                "Tool "
-                + job["name"]
-                + " produced partial evidence. The job is still running; this is not its final result. Job: "
-                + job["id"],
+                f"{job['name']} partial evidence; still running; job {job['id']}.",
                 message_id=ident,
                 attachments=attachments,
                 kind="tool_result",

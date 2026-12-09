@@ -686,7 +686,10 @@ class Context:
                 "name, purpose and argument schema. These actions execute only as {name, arguments} "
                 "entries in the single explain_self call; do not emit standalone native calls. "
                 "Independent entries launch together. Plain final messages and empty parking "
-                "responses need no tool call.\n" + encoded(catalog).decode()
+                "responses need no tool call. When sharing findings, put the addressed body "
+                "in the final field of this same response alongside any follow-up calls or "
+                "selected attachment preparation. A tool call is not the message body.\n"
+                + encoded(catalog).decode()
             )
         request = {
             "model": profile["model"],

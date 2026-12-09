@@ -6,16 +6,45 @@ import uuid
 INTERACTIVE = True
 
 
-async def run(tool, path: str, text: str, expected_sha256: str | None = None):
-    """Create a text file or replace its exact observed revision. Supply the SHA-256 from read_file when replacing. Memory changes require the owning model's explicit edit arguments."""
+async def run(
+    tool,
+    path: str,
+    text: str | None = None,
+    expected_sha256: str | None = None,
+    replacements: list[dict] | None = None,
+    notify: bool = True,
+):
+    """Create/replace a whole text file, or apply small exact replacements [{old,new}] atomically. Each old string must occur exactly once. Whole-file replacement requires its observed SHA-256; replacements may also supply one. Use replacements for plan updates. Set notify=false for bookkeeping whose success needs no new turn: its result stays in your inbox and failures still wake you. Launch independent work in the same response. Memory edits require full text and owning-model approval."""
+    if type(notify) is not bool or (text is None) == (replacements is None):
+        raise ValueError("Supply either text or replacements, and a boolean notify")
     if Path(path).parts and Path(path).parts[0] in ("memory", "shared"):
-        return await tool.request(
+        if replacements is not None:
+            raise ValueError("Memory changes require full text and owning-model approval")
+        result = await tool.request(
             "memory_write", path=path, text=text, expected_sha256=expected_sha256
         )
+        return {**result, **({"attention": False} if not notify else {})}
     target = tool.path(path, write=True)
-    current = hashlib.sha256(target.read_bytes()).hexdigest() if target.exists() else None
-    if current != expected_sha256:
+    original = target.read_bytes() if target.exists() else None
+    current = hashlib.sha256(original).hexdigest() if original is not None else None
+    if (replacements is None or expected_sha256 is not None) and current != expected_sha256:
         raise ValueError("File revision changed; read the current file before editing")
+    if replacements is not None:
+        if not replacements or original is None:
+            raise ValueError("Replacements require an existing file and at least one edit")
+        text = original.decode()
+        for change in replacements:
+            if (
+                not isinstance(change, dict)
+                or set(change) != {"old", "new"}
+                or not isinstance(change["old"], str)
+                or not change["old"]
+                or not isinstance(change["new"], str)
+            ):
+                raise ValueError("Each replacement needs nonempty old text and new text")
+            if text.count(change["old"]) != 1:
+                raise ValueError("Old text must occur exactly once; read the current file")
+            text = text.replace(change["old"], change["new"], 1)
     target.parent.mkdir(parents=True, exist_ok=True)
     temporary = target.with_name("." + target.name + "." + uuid.uuid4().hex)
     try:
@@ -30,4 +59,5 @@ async def run(tool, path: str, text: str, expected_sha256: str | None = None):
         "path": str(target),
         "sha256": hashlib.sha256(text.encode()).hexdigest(),
         "bytes": len(text.encode()),
+        **({"attention": False} if not notify else {}),
     }
