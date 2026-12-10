@@ -90,15 +90,11 @@ latest user corrections over inherited v3/v4 assumptions.
   judges original-question coverage and the final explanation. New inferences
   need support, and source reopening should address a concrete gap, conflict or
   explicit audit. Do not impose parent certification or a verified-flag contract.
-- Reuse facts while judging their explanatory importance independently. Open saved
-  passages for decisive details missing from compact views; zero reads is not a
-  target. Give causal work explicit ownership for events/mechanisms, background
-  and unanswered competing explanations. Launch substantial independent questions
-  together, without a fixed fork quota or automatic optional label for material gaps.
-  Preserve concrete analytical reminders about scale, comparison bases, conditions
-  and who bears costs or obligations. Their emphasis is not interchangeable with
-  protocol boilerplate. Examining implications or omitted detail is useful analysis
-  even when the underlying claim is already verified; no contradiction is required.
+- Keep analytical guidance general: answer the actual question, use judgment about
+  relevant detail and implications, and make important uncertainty visible.
+  Build on supported work and inspect saved evidence when more understanding helps.
+  Choose investigation questions and fork ownership from the task; avoid prescribed
+  domain checklists or a mandatory extra analysis pass.
 - Distinguish required facts from optional corroboration. Sol consults Astra when
   secondary work expands scope or delays delivery; routine work remains autonomous.
   Use ordinary messages, not another approval workflow. Discovery has an explicit

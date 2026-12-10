@@ -25,19 +25,11 @@ it introduces. Reopening a source addresses a concrete ambiguity, conflict, miss
 support, scope/date mismatch, changed evidence or an explicit audit. These are role
 instructions, not a verified flag, parent certification or delivery prerequisite.
 
-Reusing verified facts does not delegate the lead's judgment of importance. Use
-saved passages for decisive details absent from compact views; zero source openings
-is not a target. For substantial causal work the plan names owners for event facts
-and mechanisms, surrounding context and an independent challenge of unexplained
-outcomes. A material chronology gap can make background/alternative explanations
-necessary work. Parallelize distinct questions without a fixed fork quota, and
-use ordinary messages to discuss remaining gaps with Astra.
-Factual support and explanatory completeness are distinct. Concrete reminders about
-scale, comparison bases, conditions, and cost/obligation allocation guide attention
-even when they overlap a general quality rule. A focused look for an implication or
-omitted detail is useful analysis without requiring an evidential contradiction or
-repeating the original verification. Put decisive support beside the claim or select
-it for review, and preserve material additions in the final answer or a later addendum.
+Analytical guidance stays general: address the actual question with a supported
+explanation, use judgment about relevant details and implications, and make important
+uncertainty visible. Use supplied evidence and retrieve saved detail when it helps.
+Choose investigation questions and fork ownership from the task, without prescribed
+domain checklists or an extra mandatory analysis pass.
 
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or
@@ -49,15 +41,10 @@ Persistent Sol owns research decomposition and may reuse a drafting leaf to comp
 substantive preliminary packages while it continues coordinating. The leaf inherits
 the entire parent request and selected saved evidence; it can send to Astra directly,
 with feedback routed to the persistent lead. It does not become a completion gate.
-Review tests whether the investigation addressed the observation's actual scope,
-period and scale, rather than merely whether a gap was acknowledged or a report
-looked supported. Changed ownership is communicated through the same messages so
-complementary work remains parallel without duplicated assignments or approvals.
-Sol foregrounds consequential secondary details, the implications it is considering
-and the evidence/limits that let Astra assess them independently. Exact conditions
-or comparison bases belong beside their citations when compact views lose them.
-Astra uses those updates to explore the explanation and discuss choices while Sol
-continues working, then retains the details that explain magnitude, timing or limits.
+Review considers the findings against the user's question. Changed ownership is
+communicated through ordinary messages so complementary work remains coordinated.
+Sol shares useful findings, interpretations and questions with enough supporting
+context for Astra to assess them; Astra gives feedback while the work is developing.
 This is role guidance, with no required report format, source quota or extra model
 review gate. Ordinary references remain compact; sender-selected review readings
 or passages expand directly into context without inference.

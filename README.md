@@ -1,13 +1,11 @@
 # Bloom v4.1 experimental
 
-This follow-up restores concrete analytical reminders in Astra/Sol while retaining
-the mechanical instruction cleanup. It distinguishes verified support from explanatory
-completeness, foregrounds scale/comparison/cost-allocation details, and asks that
-decisive support be visible in the handoff. Important later implications can warrant
-an addendum even when earlier statements remain correct. No tool, model, scheduler
-or evidence-format changes are included. The restoration passed 318 offline tests
-and actual owner/leaf request checks, including unchanged schemas, full inherited
-context and absence of answer hints.
+Current Astra/Sol guidance is general: answer the actual question with a supported
+explanation, use judgment about useful detail, and share developing findings and
+uncertainty. The targeted analytical lists and prescribed research strands have
+been removed. Collaboration, evidence access, full-context forks and the mechanical
+protocol cleanup remain. The historical trial below used the earlier, more detailed
+guidance; it does not validate this wording.
 
 The fresh FRMI trial on `2f69012` **did not deliver a user answer**. It exhausted
 the unchanged 400-call allowance at 20m40s and exited 2 after 24m20s. All 400 purchased
