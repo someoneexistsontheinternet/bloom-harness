@@ -18,8 +18,31 @@ Safari fixture captured seven local pages in 30.1s with three windows and 26.2s
 with six. The late targeted lookup took 20.6s versus 24.6s, so increased capacity
 is not a uniform latency improvement. A nested tool cancellation closed six active
 windows and discarded two queued pages in 2.2s while preserving a separate window.
-All 21 fixture-owned windows closed. No model calls, full FRMI rerun or native-helper
-replacement was involved; these are controlled local-page results.
+All 21 fixture-owned windows closed. Those checks made no model calls and did not
+replace the native helper; these are controlled local-page results.
+
+A fresh FRMI run on `1b4979a` delivered its first answer in **11m37s** and an
+addendum in **12m17s**, with 247 model requests and 4.58M input tokens. It exited
+after **12m19s** with code 2 because one Terra request had an uncertain provider
+504 failure; timing failed open and both user messages were delivered. All local
+tools settled. The answer explicitly explained the lower construction-capital
+burden, while the addendum clarified the non-binding LOI. It still missed the
+specific November 11 AI/CoreWeave backdrop and omitted the earlier cash/capex and
+year-end site-risk discussion. This improves observed delivery and token use, without
+establishing equal explanatory coverage or a causal speedup from six windows alone.
+
+The run used three full-context Sol forks and 25 search operations. Browser queue
+p90/max were 3m03s/4m15s, versus 9m30s/11m26s in the failed restoration trial, which
+also did more research. All 55 selected review views and 80 controller decisions
+passed the receipt/input audits. Of 112 page windows, 111 closed automatically;
+one error-page/redirect race triggered the ownership guard and was closed after
+the run only after its exact requested URL and window identity were rechecked.
+This remaining automatic-cleanup race is retained in the diagnostics. No model
+recovery, additional allowance or semantic steering was used.
+
+[Safari tab feasibility](docs/safari-tabs.md) describes background tab loading with
+per-window image capture and a separate Inspector snapshot candidate. It is an
+investigation, not a deployed tab implementation or measured tab speedup.
 
 The fresh FRMI trial on `2f69012` **did not deliver a user answer**. It exhausted
 the unchanged 400-call allowance at 20m40s and exited 2 after 24m20s. All 400 purchased
