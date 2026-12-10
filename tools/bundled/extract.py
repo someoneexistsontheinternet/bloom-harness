@@ -21,7 +21,7 @@ async def run(
     images: list[str] | None = None,
     context: dict | None = None,
 ):
-    """Explicitly read original source bytes for an actual question. Returns result_id for an immutable completed SearchResult, distinct from the original source_id. Pass result_id to peers or read_result to reuse its question, exact excerpts, omission summaries, images, coverage and provenance without inference. Use extract on the original source only for a genuine new reading gap. Optional bounds are 0-based half-open; independent32k-token windows run concurrently. Capture observation time is retained with the result, outside cached reader input. Originals and failures remain available; no hidden retries."""
+    """Extract evidence from original source bytes for an explicit question. Returns a saved reading result_id. Reuse an existing reading with read_result; extract again only for a new gap. Optional character bounds are 0-based and half-open; images and source context may accompany the text."""
     if not question.strip():
         raise ValueError("Supply the actual evidence question")
     source = tool.path(path)

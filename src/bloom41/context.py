@@ -682,13 +682,9 @@ class Context:
         if batch:
             catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
             instructions += (
-                "\n\nAction catalog for explain_self.tools_calling. Each entry supplies an action's "
-                "name, purpose and argument schema. These actions execute only as {name, arguments} "
-                "entries in the single explain_self call; do not emit standalone native calls. "
-                "Independent entries launch together. Plain final messages and empty parking "
-                "responses need no tool call. When sharing findings, put the addressed body "
-                "in the final field of this same response alongside any follow-up calls or "
-                "selected attachment preparation. A tool call is not the message body.\n"
+                "\n\nAction catalog for explain_self.tools_calling: use {name, arguments} entries, "
+                "not standalone native calls. Independent entries launch together. "
+                "Put outgoing messages in the final field of the same response, alongside any actions.\n"
                 + encoded(catalog).decode()
             )
         request = {

@@ -17,7 +17,7 @@ async def run(
     refresh: bool = False,
     max_sources: int = 5,
 ):
-    """Search ordinary Safari with max_sources as a discovery ceiling (default5, choose1–20), or read explicit urls with a question (query may be empty). Fewer sources is valid; there is no minimum quota. Explicit URL lists are processed as supplied. Each completed reading has result_id: forward that ID or use read_result to reuse its question, excerpts, summaries, images and coverage without new inference. source_id identifies original bytes. Captures appear as unread references without waking you; distinct useful reads arrive incrementally before final ranking (up to7 sources,2 visual sources). Readers use medium effort and native images. Same-owner/fork captures reuse for5minutes with original capture times; refresh=True requests new navigation. Follow known results/URLs for specific gaps instead of duplicating broad discovery. Originals and failures remain available."""
+    """Search ordinary Safari, or read explicit urls with a question (query may be empty). max_sources is a ceiling of 1–20, default 5; explicit URL lists are processed as supplied. Completed readings arrive incrementally as result_id values; reuse them with read_result. Same-owner/fork captures cache for 5 minutes; refresh=True requests new navigation. Use known URLs for targeted gaps."""
     if not (question.strip() or query.strip()):
         raise ValueError("Supply the actual reading question for URLs, or a discovery query")
     tasks, candidates, settled = {}, [], set()

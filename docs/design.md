@@ -159,6 +159,11 @@ Executable batch requests expose only explain_self as a native callable function
 Other discovered tools form its action catalog in the request instructions, while
 dispatch retains their exact frozen definitions. Historical informational schemas
 keep their original interface. Branches rebuild the catalog from their own authority.
+The native explain_self description owns the complete explanation purpose and
+executable example. Role profiles retain substantive workflow guidance and a short
+catalog pointer; detailed tool mechanics live in the discovered descriptions.
+Instruction cleanup does not change argument schemas, native histories or the
+separate instructions used for Terra timing and reader safeguards.
 
 Preflight records the exact declared payload. Dispatch expands entries into normal,
 independent jobs, with deterministic identities, frozen tool definitions and a link

@@ -35,6 +35,9 @@ latest user corrections over inherited v3/v4 assumptions.
   Never infer executable calls from prose or turn the note into semantic approval.
   Executable batch requests advertise only explain_self; discovered action schemas
   stay in its scoped catalog. Preserve old frozen calling interfaces.
+  Keep the complete explanation purpose/example in that native description once.
+  Role profiles carry workflow guidance; tool descriptions carry argument mechanics.
+  Avoid appending duplicate protocol tutorials after each workflow correction.
 - Every authored peer message includes a deterministic assignment-scoped activity
   delta with actual operations, late outcomes and original child operation identities
   in the durable record. Its input view contains investigation notes, direct

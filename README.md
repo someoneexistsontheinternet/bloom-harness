@@ -1,5 +1,17 @@
 # Bloom v4.1 experimental
 
+This branch tests shorter owner/context instructions and action descriptions.
+It removes repeated messaging, evidence-reuse and parking tutorials, duplicated
+explain_self prose, and owner-facing scheduler/reader implementation details.
+The native explain_self purpose/example and argument schemas remain unchanged,
+along with delegation, verification ownership, preliminary review and full parent
+context inheritance. Report versioning and evidence/image/header presentation
+changes are outside this experiment. All 318 offline tests and lint/format checks
+passed. Actual owner/leaf request construction verified unchanged action schemas,
+the complete native explanation/example, full parent inputs and 1M configuration,
+without model purchases. A fresh FRMI comparison is pending; the historical
+results below describe their recorded source revisions.
+
 Flat investigation forks are now the default for new runs. Persistent Astra/Sol
 owners create leaf investigations; leaves surface substantial new questions to
 their owner while continuing useful work. The action catalog and runtime enforce
