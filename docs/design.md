@@ -32,6 +32,12 @@ and mechanisms, surrounding context and an independent challenge of unexplained
 outcomes. A material chronology gap can make background/alternative explanations
 necessary work. Parallelize distinct questions without a fixed fork quota, and
 use ordinary messages to discuss remaining gaps with Astra.
+Factual support and explanatory completeness are distinct. Concrete reminders about
+scale, comparison bases, conditions, and cost/obligation allocation guide attention
+even when they overlap a general quality rule. A focused look for an implication or
+omitted detail is useful analysis without requiring an evidential contradiction or
+repeating the original verification. Put decisive support beside the claim or select
+it for review, and preserve material additions in the final answer or a later addendum.
 
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or

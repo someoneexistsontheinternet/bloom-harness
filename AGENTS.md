@@ -95,6 +95,10 @@ latest user corrections over inherited v3/v4 assumptions.
   target. Give causal work explicit ownership for events/mechanisms, background
   and unanswered competing explanations. Launch substantial independent questions
   together, without a fixed fork quota or automatic optional label for material gaps.
+  Preserve concrete analytical reminders about scale, comparison bases, conditions
+  and who bears costs or obligations. Their emphasis is not interchangeable with
+  protocol boilerplate. Examining implications or omitted detail is useful analysis
+  even when the underlying claim is already verified; no contradiction is required.
 - Distinguish required facts from optional corroboration. Sol consults Astra when
   secondary work expands scope or delays delivery; routine work remains autonomous.
   Use ordinary messages, not another approval workflow. Discovery has an explicit

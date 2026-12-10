@@ -1,5 +1,14 @@
 # Bloom v4.1 experimental
 
+The current follow-up restores concrete analytical reminders in Astra/Sol while
+retaining the mechanical instruction cleanup. It distinguishes verified support
+from explanatory completeness, foregrounds scale/comparison/cost-allocation details,
+and asks that decisive support be visible in the handoff. Important later implications
+can warrant an addendum even when earlier statements remain correct. A fresh FRMI
+comparison is pending; no tool, model, scheduler or evidence-format changes are included.
+The restoration passed 318 offline tests and actual owner/leaf request checks,
+including unchanged schemas, full inherited context and absence of answer hints.
+
 This branch tests shorter owner/context instructions and action descriptions.
 It removes repeated messaging, evidence-reuse and parking tutorials, duplicated
 explain_self prose, and owner-facing scheduler/reader implementation details.
