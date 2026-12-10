@@ -251,16 +251,18 @@ delays delivery; Astra decides whether to wait or answer with a limitation. Rout
 checks remain autonomous, and consultation uses ordinary messages.
 Each page gets a task-owned Safari window and capture directory; short helper RPCs
 remain serial, while page loads and window-specific captures overlap. One service
-admits three windows by default. Searches share admission per page, with direct URL
+admits six windows by default. Searches share admission per page, with direct URL
 preference, round-robin operations within a class and every fourth admission given
 to the oldest page. Same-owner capture claims precede admission, so queued sources
 can be joined and promoted without duplicate navigation. Completion streams sources
 as ready; final results retain rank and original source/image lineage. Service
 coroutine cancellation drains child page tasks, releases slots and settles in-flight
-joins without replay. Tool-worker cancellation currently leaves an accepted service
-operation running; its queued captures may continue and the tool stays uncertain
-until those effects settle. Propagating explicit cancellation across that boundary
-remains unfinished.
+joins without replay. Explicit tool cancellation propagates to browser operations
+owned by that job and its nested children through an opt-in service cleanup hook.
+Queued pages are discarded, active windows close and the controlled cancellation
+settles a service receipt. Other accepted services and model purchases retain their
+uncertainty/receipt behavior. Native window opening and cleanup are shielded until
+their ownership and completion are known; modified windows remain for inspection.
 
 Only the continuous Astra identity may create persistent Sols. A Sol may fork its
 own exact context into temporary branches. Authorization derives from the

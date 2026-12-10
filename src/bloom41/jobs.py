@@ -56,6 +56,7 @@ class Jobs:
         self.external_waits = {}
         self.pending_effects = {}
         self.admit = None
+        self.cancel_services = None
 
     def get(self, job):
         row = self.store.latest("job.state", job)
@@ -681,6 +682,8 @@ class Jobs:
                 self.state(job_id, "cancelling", cancellation_reason=reason)
                 with contextlib.suppress(ProcessLookupError):
                     os.killpg(proc.pid, signal.SIGTERM)
+                if self.cancel_services:
+                    await self.cancel_services(self.effect_scope(job_id))
                 try:
                     await asyncio.wait_for(asyncio.shield(task), 3)
                 except TimeoutError:

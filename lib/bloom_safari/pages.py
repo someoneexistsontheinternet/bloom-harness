@@ -3,9 +3,11 @@
 import asyncio
 from contextlib import asynccontextmanager
 
+DEFAULT_WINDOWS = 6
+
 
 class PagePool:
-    def __init__(self, limit=3):
+    def __init__(self, limit=DEFAULT_WINDOWS):
         if type(limit) is not int or limit < 1:
             raise ValueError("Browser window limit must be a positive integer")
         self.limit = limit

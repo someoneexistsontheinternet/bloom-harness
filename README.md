@@ -7,6 +7,20 @@ been removed. Collaboration, evidence access, full-context forks and the mechani
 protocol cleanup remain. The historical trial below used the earlier, more detailed
 guidance; it does not validate this wording.
 
+New browser services default to six task-owned Safari windows. Explicit tool
+cancellation now reaches that job's browser operation and nested calls, drains
+queued pages and waits for window cleanup. Accepted model calls and other services
+keep their receipt behavior. Window creation and cleanup retain ownership across
+cancellation; windows modified outside the task remain flagged for review.
+
+This change passed 322 offline tests and actual owner/leaf request checks. A real
+Safari fixture captured seven local pages in 30.1s with three windows and 26.2s
+with six. The late targeted lookup took 20.6s versus 24.6s, so increased capacity
+is not a uniform latency improvement. A nested tool cancellation closed six active
+windows and discarded two queued pages in 2.2s while preserving a separate window.
+All 21 fixture-owned windows closed. No model calls, full FRMI rerun or native-helper
+replacement was involved; these are controlled local-page results.
+
 The fresh FRMI trial on `2f69012` **did not deliver a user answer**. It exhausted
 the unchanged 400-call allowance at 20m40s and exited 2 after 24m20s. All 400 purchased
 requests completed; all tools settled, including two invalid-range file reads and
@@ -775,7 +789,7 @@ and cold image-helper compilation is serialized. A two-window real Safari fixtur
 check retained correct text and all four screenshot strips for each page (19.8s
 serial, 11.5s concurrent). This is a capture check, not a full research benchmark.
 
-Each CLI browser service admits at most three page windows by default, configurable
+Each CLI browser service admits at most six page windows by default, configurable
 with `--browser-windows`. Admission is per page, including discovery pages, rather
 than per search batch. Searches take turns within each priority class; direct URL
 reads get preference, and every fourth admission serves the oldest waiting page.
@@ -784,9 +798,10 @@ of duplicating it. Completed sources stream immediately and the final result kee
 discovery rank. Page queue, admission, window-open and completion events make queue
 time distinguishable from capture time. Cancelling the service coroutine drains its
 page tasks and releases admission; uncertain accepted navigation is never blindly replayed.
-Cancelling a tool worker does not yet cancel its accepted browser service operation:
-queued pages can continue until that operation settles. The fresh run below observed
-this boundary explicitly.
+Explicit tool-worker cancellation also reaches its accepted browser operations,
+including nested tools. Controlled browser cancellation records a terminal result
+after cleanup; unknown transport failures retain uncertainty and are not replayed.
+The historical runs below predate this cancellation propagation.
 The window setting bounds one CLI service, not multiple independently launched CLIs.
 The native helper still serializes short Apple Event commands. It is unchanged;
 network loading and window-specific screenshot work overlap around those commands.

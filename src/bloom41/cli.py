@@ -149,6 +149,8 @@ async def execute(args):
 
 
 def main():
+    from bloom_safari.pages import DEFAULT_WINDOWS
+
     parser = argparse.ArgumentParser(description="Bloom v4.1 filesystem-agent CLI")
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument(
@@ -160,8 +162,8 @@ def main():
     parser.add_argument(
         "--browser-windows",
         type=int,
-        default=3,
-        help="Maximum concurrent task-owned Safari page windows (default: 3)",
+        default=DEFAULT_WINDOWS,
+        help=f"Maximum concurrent task-owned Safari page windows (default: {DEFAULT_WINDOWS})",
     )
     parser.add_argument(
         "--trusted-tools",

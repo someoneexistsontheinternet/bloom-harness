@@ -169,6 +169,9 @@ latest user corrections over inherited v3/v4 assumptions.
 - Safari search uses the preserved ordinary-session native capture implementation,
   whole document text, native images and explicit coverage. Never replace it with
   generic HTTP search as a hidden shortcut. No service-generated permission prompt.
+  Default to six task-owned page windows. Propagate explicit job cancellation to
+  its browser operations, discard queued pages and await owned-window cleanup.
+  Keep other jobs, accepted model purchases and modified user windows intact.
 - Keep credentials, runtime data, transcripts and personal notes out of Git and
   packages. Do not expose tokens in output or logs. Tool isolation and API identity
   checks must be tested; directory names alone are not a security boundary.

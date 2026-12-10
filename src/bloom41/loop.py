@@ -58,6 +58,7 @@ class Loop:
             }
         )
         self.services = services or {}
+        self.jobs.cancel_services = self.cancel_services
         self.heartbeat = heartbeat
         self.next_tick = 0
         self.active = {}
@@ -290,6 +291,17 @@ class Loop:
                     "request_sha256": purchased["data"]["request"]["sha256"],
                 },
             }
+
+    async def cancel_services(self, job_ids):
+        # Only services with an explicit cleanup contract opt in. Accepted model
+        # calls and other service purchases retain their original receipt behavior.
+        await asyncio.gather(
+            *(
+                service.cancel_jobs(job_ids)
+                for service in self.services.values()
+                if hasattr(service, "cancel_jobs")
+            )
+        )
 
     async def service_api(self, actor, job, args, *, emit=None):
         service = self.services.get(args["name"])

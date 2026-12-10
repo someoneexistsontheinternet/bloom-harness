@@ -11,7 +11,7 @@ from bloom41.agents import Agents
 from bloom41.store import atomic, digest, encoded, now
 
 from .privacy import clean
-from .pages import PagePool
+from .pages import DEFAULT_WINDOWS, PagePool
 from .safari import Safari, NavigationChanged, validate_url
 
 
@@ -35,7 +35,7 @@ class BrowserService:
         browser_factory=Safari,
         *,
         browser_workspace=None,
-        window_limit=3,
+        window_limit=DEFAULT_WINDOWS,
         snapshot_seconds=300,
         clock=time.time,
     ):
@@ -49,6 +49,16 @@ class BrowserService:
         self.snapshot_seconds = snapshot_seconds
         self.clock = clock
         self.inflight = {}
+        self.operations = {}
+        self.cancelling = set()
+
+    async def cancel_jobs(self, job_ids):
+        tasks = [task for task, job in self.operations.items() if job in job_ids]
+        for task in tasks:
+            if task not in self.cancelling:
+                self.cancelling.add(task)
+                task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
 
     @asynccontextmanager
     async def window(self, actor, job, operation, page_id, url, *, kind, direct=False):
@@ -266,6 +276,15 @@ class BrowserService:
         return candidates, pages
 
     async def __call__(self, actor, job, args, *, emit=None):
+        task = asyncio.current_task()
+        self.operations[task] = job["id"]
+        try:
+            return await self.capture_operation(actor, job, args, emit=emit)
+        finally:
+            self.operations.pop(task, None)
+            self.cancelling.discard(task)
+
+    async def capture_operation(self, actor, job, args, *, emit=None):
         if set(args) - {"query", "urls", "start", "width", "height", "refresh", "max_sources"}:
             raise ValueError("Unknown browser capture option")
         query = args.get("query", "")
@@ -450,6 +469,7 @@ class BrowserService:
                 "application/json",
             )
         tasks = []
+        cancelled = False
         try:
             async with asyncio.timeout(720):
                 if not urls:
@@ -476,6 +496,11 @@ class BrowserService:
                     error = "; ".join(
                         dict.fromkeys(type(e).__name__ + ": " + clean(str(e)) for e in failures)
                     )
+        except asyncio.CancelledError:
+            if asyncio.current_task() not in self.cancelling:
+                raise
+            cancelled = True
+            error = "Cancellation requested; browser operation stopped"
         except Exception as exc:
             error = type(exc).__name__ + ": " + clean(str(exc))
         finally:
@@ -495,7 +520,7 @@ class BrowserService:
         sources.sort(key=lambda source: source["rank"])
         requested = len(urls) if urls else max_sources
         result = {
-            "status": "captured" if sources else "capture_failed",
+            "status": "cancelled" if cancelled else "captured" if sources else "capture_failed",
             "query": query,
             "operation": operation,
             "search_receipt": {"operation": operation, "job": job["id"], "turn": job.get("turn")},
@@ -509,7 +534,9 @@ class BrowserService:
             "discovery_limitation": None
             if discovered
             else "Discovery did not finish; see error. No invented candidates.",
-            "capture_complete": len(sources) == len(candidates) and bool(candidates),
+            "capture_complete": not cancelled
+            and len(sources) == len(candidates)
+            and bool(candidates),
             "error": error,
             "elapsed_seconds": round(time.monotonic() - started, 3),
         }

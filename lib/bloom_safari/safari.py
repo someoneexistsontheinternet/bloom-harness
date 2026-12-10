@@ -87,6 +87,7 @@ class Safari:
         self.settings = settings or {}
         self.window = None
         self.last_url = "about:blank"
+        self.navigation_target = None
         self.lock = None
         self.document_lock = asyncio.Lock()
         self.last = {}
@@ -101,6 +102,7 @@ class Safari:
                     "operation_id": self.operation,
                     "window_id": self.window,
                     "last_url": self.last_url,
+                    "navigation_target": self.navigation_target,
                     "pid": os.getpid(),
                     "status": status,
                     "updated_at": now(),
@@ -114,6 +116,16 @@ class Safari:
         parameters = [action] if action == "open" else [action, str(self.window), *map(str, args)]
         return (await self.native.call(*parameters)).strip()
 
+    async def open_window(self):
+        opening = asyncio.create_task(self.bridge("open"))
+        try:
+            self.window = int(await asyncio.shield(opening))
+        except asyncio.CancelledError:
+            # An accepted open may already have created a window. Obtain its ID
+            # before propagating cancellation so __aexit__ can close that window.
+            self.window = int(await opening)
+            raise
+
     async def __aenter__(self):
         self.directory.mkdir(parents=True, exist_ok=True)
         # New clients isolate every operation by window ID. A shared lease still
@@ -122,7 +134,7 @@ class Safari:
         try:
             await self.lock.__aenter__()
             self.checkpoint("opening")
-            self.window = int(await self.bridge("open"))
+            await self.open_window()
             self.checkpoint("owned")
             await self.metrics()
             await self.image_helper()
@@ -134,16 +146,24 @@ class Safari:
     async def __aexit__(self, *_):
         try:
             if self.window is not None:
+                closing = asyncio.create_task(self.close_window())
                 try:
-                    await self.reconcile_redirect()
-                    await asyncio.shield(self.bridge("close", self.last_url))
-                    self.checkpoint("closed")
-                except Exception as exc:
-                    self.checkpoint("cleanup_needs_review", error=clean(str(exc)))
+                    await asyncio.shield(closing)
+                except asyncio.CancelledError:
+                    await closing
+                    raise
         finally:
             if self.lock:
                 await self.lock.__aexit__(None, None, None)
                 self.lock = None
+
+    async def close_window(self):
+        try:
+            await self.reconcile_redirect()
+            await self.bridge("close", self.last_url)
+            self.checkpoint("closed")
+        except Exception as exc:
+            self.checkpoint("cleanup_needs_review", error=clean(str(exc)))
 
     async def reconcile_redirect(self):
         current = await self.bridge("url")
@@ -152,7 +172,11 @@ class Safari:
         # Same-origin redirects in our single-tab window are normal (e.g. a
         # challenge returning to its requested page). A different origin or
         # added tab may be owner takeover; retain that window for inspection.
-        if (before.scheme, before.netloc) == (after.scheme, after.netloc):
+        allowed = {(before.scheme, before.netloc)}
+        if self.navigation_target:
+            target = urlsplit(self.navigation_target)
+            allowed.add((target.scheme, target.netloc))
+        if (after.scheme, after.netloc) in allowed:
             self.last_url = current
 
     async def reset(self):
@@ -166,8 +190,9 @@ class Safari:
         self.retired_windows.append(old)
         self.window = None
         self.last_url = "about:blank"
+        self.navigation_target = None
         self.checkpoint("reopening")
-        self.window = int(await self.bridge("open"))
+        await self.open_window()
         self.checkpoint("owned")
 
     async def evaluate(self, mode, **options):
@@ -199,6 +224,7 @@ class Safari:
         current = await self.bridge("url")
         if current != self.last_url:
             raise NavigationChanged("Task-owned Safari window changed outside this capture")
+        self.navigation_target = url
         self.checkpoint("navigating", requested_url=url)
         await self.bridge("navigate", url)
         deadline = time.monotonic() + self.settings.get("page_timeout_seconds", 20)
@@ -217,13 +243,16 @@ class Safari:
                 await asyncio.sleep(self.settings.get("settle_seconds", 0.6))
                 self.last = await self.metrics()
                 self.last_url = self.last["url"]
+                self.navigation_target = None
                 self.checkpoint("loaded", requested_url=url)
                 return self.last
             if current == url and state["url"] == url and state["ready"] == "complete":
                 self.last_url = url
+                self.navigation_target = None
                 return state
         # Record the actual URL for safe cleanup, but do not claim successful load.
         self.last_url = await self.bridge("url")
+        self.navigation_target = None
         self.checkpoint("navigation_timeout", requested_url=url)
         raise TimeoutError("Safari did not finish navigating within the page deadline")
 
