@@ -1,11 +1,48 @@
-# Safari tabs: feasibility and implementation path
+# Safari tabs: implementation and earlier investigation
+
+## Implementation status
+
+The CLI now selects `--browser-mode tabs` by default: six page slots across two
+owned windows (`--browser-tabs 6 --browser-windows 2`). Pages navigate and extract
+DOM text in background tabs. Selection, resizing, scrolling and screenshots hold
+one mutex per window. Text/images/coverage still use the existing source projection.
+`--browser-mode windows` retains the previous six independent windows.
+
+The separate **Bloom v4.1 Tabs Helper** uses a versioned bridge and its own Automation
+grant. Prepare/check/setup commands select the chosen browser mode. Preparing tabs
+does not replace the legacy helper or its assets. Source/bundle fingerprints must
+match; build preparation refuses to replace a running helper.
+
+Pool windows contain a unique anchor and fixed page slots. The controller never
+inserts, removes or reorders slots while pages are active. Each borrowed page gets
+a fresh document lease, checked with the tab layout and expected URL before effects.
+Cancellation waits for accepted native effects, resets its slots and discards queued
+pages. CLI completion drains the service and closes idle pool windows. It quits
+Safari only if no windows remain and no other cooperating browser client holds the
+shared lifetime lease. Unrelated windows and changed ownership are preserved.
+
+Safari exposes no stable tab ID. A `window.name` experiment failed: Safari18.5 clears
+it on navigation, including cross-origin redirects. The implementation instead
+uses controlled fixed slots and post-navigation document leases. External editing
+of pool windows is unsupported: detected layout/document changes stop work and
+leave cleanup receipts. A user reorder during initial uncommitted loads cannot be
+identified as reliably as a browser-native stable tab handle; this is a practical
+ownership guard, not a substitute for that API.
+
+Offline coverage includes duplicate-URL leases, cancellation during accepted open,
+slot reuse, modified-slot preservation and per-window capture exclusion. Native
+integration acceptance remains pending the new helper's macOS Automation grant;
+no tab speedup or successful native cleanup is claimed yet.
+
+The earlier investigation below explains the alternatives and capture constraints.
+
+## Earlier feasibility investigation
 
 Tabs are feasible. The current implementation deliberately gives each captured page
 its own window; this is a capture and ownership design, not a Safari requirement.
 This investigation inspected the installed Safari 18.5 scripting dictionary, the
 current helper/client code, the installed Inspector protocol and primary API docs.
-No tab implementation or browser-setting change was deployed, and no live tab
-benchmark is claimed.
+At the time of this investigation no tab implementation was deployed.
 
 ## What the available interfaces support
 

@@ -292,7 +292,7 @@ class Safari:
         async with self.document_lock:
             return await self._capture(url, destination, start=start, width=width, height=height)
 
-    async def _capture(self, url, destination, *, start=0, width=512, height=2048):
+    async def _capture(self, url, destination, *, start=0, width=512, height=2048, page=None):
         if start < 0 or width not in (512, 1024) or height not in (512, 1024, 2048, 4096):
             raise ValueError("Invalid capture geometry")
         destination = Path(destination)
@@ -301,7 +301,7 @@ class Safari:
         clock = time.monotonic()
         await self.bridge("resize", width, 950)
         await self.navigate(url)
-        page = await self.evaluate("extract")
+        page = page if page is not None else await self.evaluate("extract")
         self.last_url = page["url"]
         if page["status"] != "ok":
             return {

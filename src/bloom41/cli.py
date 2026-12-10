@@ -45,6 +45,25 @@ async def readline():
         loop.remove_reader(sys.stdin.fileno())
 
 
+def browser_service(args, store):
+    from bloom_safari.pages import DEFAULT_WINDOWS
+    from bloom_safari.service import BrowserService
+    from bloom_safari.tab_service import TabBrowserService
+    from bloom_safari.tabs import DEFAULT_CAPTURE_WINDOWS
+
+    options = {
+        "browser_workspace": (args.browser_root / "workspace") if args.browser_root else None
+    }
+    if args.browser_mode == "tabs":
+        return TabBrowserService(
+            store,
+            **options,
+            window_limit=args.browser_windows or DEFAULT_CAPTURE_WINDOWS,
+            tab_limit=args.browser_tabs,
+        )
+    return BrowserService(store, **options, window_limit=args.browser_windows or DEFAULT_WINDOWS)
+
+
 async def execute(args):
     if args.command == "demo":
         from .demo import DemoProvider
@@ -66,13 +85,8 @@ async def execute(args):
         trusted_tools=args.trusted_tools,
         output=lambda text: print(text, flush=True),
     )
-    from bloom_safari.service import BrowserService
-
-    loop.services["safari"] = BrowserService(
-        loop.store,
-        browser_workspace=(args.browser_root / "workspace") if args.browser_root else None,
-        window_limit=args.browser_windows,
-    )
+    browser = browser_service(args, loop.store)
+    loop.services["safari"] = browser
     try:
         if args.command == "demo":
             loop.models.grant(40)
@@ -145,11 +159,14 @@ async def execute(args):
                 return 2
         return 0
     finally:
-        loop.store.close()
+        try:
+            await browser.close()
+        finally:
+            loop.store.close()
 
 
 def main():
-    from bloom_safari.pages import DEFAULT_WINDOWS
+    from bloom_safari.tabs import DEFAULT_TABS
 
     parser = argparse.ArgumentParser(description="Bloom v4.1 filesystem-agent CLI")
     parser.add_argument("--root", type=Path, default=Path.cwd())
@@ -159,11 +176,14 @@ def main():
         help="Reuse a separately prepared Safari helper root; evidence stays in --root",
     )
     parser.add_argument("--provider", choices=("codex", "openai"), default="codex")
+    parser.add_argument("--browser-mode", choices=("tabs", "windows"), default="tabs")
+    parser.add_argument(
+        "--browser-tabs", type=int, default=DEFAULT_TABS, help="Concurrent page tabs (default: 6)"
+    )
     parser.add_argument(
         "--browser-windows",
         type=int,
-        default=DEFAULT_WINDOWS,
-        help=f"Maximum concurrent task-owned Safari page windows (default: {DEFAULT_WINDOWS})",
+        help="Capture windows (default: 2 in tabs mode, 6 in windows mode)",
     )
     parser.add_argument(
         "--trusted-tools",
@@ -220,6 +240,8 @@ def main():
     args = parser.parse_args()
     if args.idle_timeout <= 0 or args.request_deadline <= 0:
         parser.error("Provider timeouts must be positive")
+    if args.browser_windows is not None and args.browser_windows < 1:
+        parser.error("Browser windows must be positive")
     try:
         if args.command in ("run", "chat", "demo", "resume"):
             raise SystemExit(asyncio.run(execute(args)))
@@ -227,30 +249,36 @@ def main():
         try:
             if args.command == "browser":
                 from bloom_safari.safari_helper import SafariHelper, prepare
+                from bloom_safari.tab_helper import TabHelper
+
+                helper_class = TabHelper if args.browser_mode == "tabs" else SafariHelper
 
                 browser_root = (args.browser_root or store.root).resolve()
 
                 if args.operation == "prepare":
                     logs = store.root / "logs/browser-prepare" / uid("local")
-                    print(json.dumps(prepare(browser_root, logs), indent=2))
+                    print(
+                        json.dumps(prepare(browser_root, logs, helper_class=helper_class), indent=2)
+                    )
                 elif args.operation == "probe":
                     from .agents import Actor
-                    from bloom_safari.service import BrowserService
 
                     if not args.url:
                         raise ValueError("browser probe requires one URL")
                     Agents(store).bootstrap()
-                    result = asyncio.run(
-                        BrowserService(
-                            store,
-                            browser_workspace=browser_root / "workspace",
-                            window_limit=args.browser_windows,
-                        )(
-                            Actor("astra"),
-                            {"id": uid("probe")},
-                            {"query": "Verify native text/image capture", "urls": [args.url]},
-                        )
-                    )
+
+                    async def probe():
+                        service = browser_service(args, store)
+                        try:
+                            return await service(
+                                Actor("astra"),
+                                {"id": uid("probe")},
+                                {"query": "Verify native text/image capture", "urls": [args.url]},
+                            )
+                        finally:
+                            await service.close()
+
+                    result = asyncio.run(probe())
                     print(json.dumps({k: v for k, v in result.items() if k != "sources"}, indent=2))
                     print(
                         json.dumps(
@@ -277,7 +305,7 @@ def main():
                         raise SystemExit(2)
                 else:
                     print(
-                        asyncio.run(SafariHelper(browser_root / "workspace").call(args.operation))
+                        asyncio.run(helper_class(browser_root / "workspace").call(args.operation))
                     )
             elif args.command == "init":
                 Agents(store).bootstrap()

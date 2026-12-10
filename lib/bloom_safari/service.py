@@ -51,6 +51,11 @@ class BrowserService:
         self.inflight = {}
         self.operations = {}
         self.cancelling = set()
+        self.browser_mode = "windows"
+        self.window_limit = window_limit
+
+    async def close(self):
+        await self.cancel_jobs(set(self.operations.values()))
 
     async def cancel_jobs(self, job_ids):
         tasks = [task for task, job in self.operations.items() if job in job_ids]
@@ -69,7 +74,9 @@ class BrowserService:
             "url": url,
             "kind": kind,
             "direct": direct,
-            "window_limit": self.pages.limit,
+            "window_limit": self.window_limit,
+            "page_limit": self.pages.limit,
+            "browser_mode": self.browser_mode,
         }
         queued = time.monotonic()
         self.store.event("web.page_queued", actor.scope, details, key="web-page-queued:" + page_id)
@@ -84,6 +91,8 @@ class BrowserService:
                     self.browser_workspace, operation + "/" + page_id
                 ) as browser:
                     details["window_id"] = getattr(browser, "window", None)
+                    if getattr(browser, "slot", None) is not None:
+                        details["tab_slot"] = browser.slot
                     self.store.event(
                         "web.page_opened", actor.scope, details, key="web-page-opened:" + page_id
                     )

@@ -1,5 +1,20 @@
 # Bloom v4.1 experimental
 
+## Safari tab implementation under validation
+
+The current CLI defaults to six page tabs in two owned Safari windows. Background
+navigation and DOM extraction overlap; each window serializes its visible capture.
+`--browser-mode windows` retains the prior six-window path. The separate Tabs Helper
+requires preparation and its own Safari Automation grant; the existing helper and
+historical frozen runs remain compatible. See [implementation and limits](docs/safari-tabs.md).
+Offline checks passed; native integration acceptance is still pending the grant.
+
+Export the source-owned role prompts and runtime behavioral reminders without
+inference using `PYTHONPATH=src:lib .venv/bin/python scripts/export_steering.py OUTPUT.txt`.
+The export includes model effort settings, collaboration/delegation guidance, Terra
+timing reviews, reader instructions and post-answer/compaction reminders, with source
+locations. It excludes variable task evidence and the ordinary action schema catalog.
+
 Current Astra/Sol guidance is general: answer the actual question with a supported
 explanation, use judgment about useful detail, and share developing findings and
 uncertainty. The targeted analytical lists and prescribed research strands have
@@ -7,7 +22,7 @@ been removed. Collaboration, evidence access, full-context forks and the mechani
 protocol cleanup remain. The historical trial below used the earlier, more detailed
 guidance; it does not validate this wording.
 
-New browser services default to six task-owned Safari windows. Explicit tool
+The preceding window-mode revision defaulted to six task-owned Safari windows. Explicit tool
 cancellation now reaches that job's browser operation and nested calls, drains
 queued pages and waits for window cleanup. Accepted model calls and other services
 keep their receipt behavior. Window creation and cleanup retain ownership across

@@ -8,6 +8,7 @@ import hashlib
 import json
 import os
 import plistlib
+import re
 import shutil
 import subprocess
 import time
@@ -50,11 +51,12 @@ def fingerprint(workspace):
     return digest.hexdigest()
 
 
-def prepare(root, log_directory):
+def prepare(root, log_directory, *, helper_class=None):
     root = Path(root).resolve()
     workspace = root / "workspace"
-    web, app, manifest_path = layout(workspace)
-    build = fingerprint(workspace)
+    helper = (helper_class or SafariHelper)(workspace)
+    web, app, manifest_path = helper.web, helper.app, helper.manifest_path
+    build = helper.expected_build()
     if manifest_path.exists() and app.exists():
         old = json.loads(manifest_path.read_text())
         if old["build_id"] == build:
@@ -70,27 +72,25 @@ def prepare(root, log_directory):
             [
                 "/usr/bin/pgrep",
                 "-f",
-                "/Bloom v4[.]1 Browser Helper[.]app/Contents/MacOS/Bloom41BrowserHelper$",
+                re.escape(str(app / "Contents/MacOS" / helper.executable)) + r"([[:space:]]|$)",
             ],
             capture_output=True,
         ).returncode
         == 0
     ):
-        raise RuntimeError("Close Bloom v4.1 Browser Helper before preparing a different build")
+        raise RuntimeError(f"Close {helper.app_name} before preparing a different build")
     log_directory = Path(log_directory)
     log_directory.mkdir(parents=True, exist_ok=True)
     app.parent.mkdir(parents=True, exist_ok=True)
-    pending = app.with_name(APP_NAME + ".build-" + uuid.uuid4().hex + ".app")
+    pending = app.with_name(helper.app_name + ".build-" + uuid.uuid4().hex + ".app")
     (pending / "Contents/MacOS").mkdir(parents=True)
     (pending / "Contents/Resources").mkdir()
-    shutil.copyfile(
-        ASSETS / "safari.applescript", pending / "Contents/Resources/safari.applescript"
-    )
+    shutil.copyfile(ASSETS / helper.script_asset, pending / "Contents/Resources/safari.applescript")
     info = {
-        "CFBundleIdentifier": IDENTIFIER,
-        "CFBundleName": APP_NAME,
-        "CFBundleDisplayName": APP_NAME,
-        "CFBundleExecutable": EXECUTABLE,
+        "CFBundleIdentifier": helper.identifier,
+        "CFBundleName": helper.app_name,
+        "CFBundleDisplayName": helper.app_name,
+        "CFBundleExecutable": helper.executable,
         "CFBundlePackageType": "APPL",
         "CFBundleVersion": "1",
         "CFBundleShortVersionString": "0.1",
@@ -111,9 +111,9 @@ def prepare(root, log_directory):
             "-parse-as-library",
             "-module-cache-path",
             str(web / "native/module-cache"),
-            str(ASSETS / "browser_helper.swift"),
+            str(ASSETS / helper.swift_asset),
             "-o",
-            str(pending / "Contents/MacOS" / EXECUTABLE),
+            str(pending / "Contents/MacOS" / helper.executable),
         ],
         [
             "/usr/bin/codesign",
@@ -125,7 +125,7 @@ def prepare(root, log_directory):
             "--entitlements",
             str(entitlement),
             "--identifier",
-            IDENTIFIER,
+            helper.identifier,
             str(pending),
         ],
         ["/usr/bin/codesign", "--verify", "--deep", "--strict", str(pending)],
@@ -152,13 +152,13 @@ def prepare(root, log_directory):
     os.replace(pending, app)
     manifest = {
         "build_id": build,
-        "protocol": PROTOCOL,
+        "protocol": helper.protocol,
         "app": str(app),
         "workspace": str(workspace),
-        "bundle_id": IDENTIFIER,
+        "bundle_id": helper.identifier,
         "signature": "local ad-hoc; binary updates can require a new OS grant",
         "executable_sha256": hashlib.sha256(
-            (app / "Contents/MacOS" / EXECUTABLE).read_bytes()
+            (app / "Contents/MacOS" / helper.executable).read_bytes()
         ).hexdigest(),
         "prepared_at": time.time(),
     }
@@ -168,9 +168,23 @@ def prepare(root, log_directory):
 
 
 class SafariHelper:
+    app_name = APP_NAME
+    executable = EXECUTABLE
+    identifier = IDENTIFIER
+    protocol = PROTOCOL
+    counts = COUNTS
+    script_asset = "safari.applescript"
+    swift_asset = "browser_helper.swift"
+
+    def paths(self):
+        return layout(self.workspace)
+
+    def expected_build(self):
+        return fingerprint(self.workspace)
+
     def __init__(self, workspace):
         self.workspace = Path(workspace).resolve()
-        self.web, self.app, self.manifest_path = layout(workspace)
+        self.web, self.app, self.manifest_path = self.paths()
         self.spool = self.web / "bridge"
 
     def manifest(self):
@@ -179,10 +193,7 @@ class SafariHelper:
                 "Bloom v4.1 Browser Helper is not prepared. Run bloom41 --root PROJECT browser prepare with the project interpreter."
             )
         value = json.loads(self.manifest_path.read_text())
-        if (
-            value.get("build_id") != fingerprint(self.workspace)
-            or value.get("protocol") != PROTOCOL
-        ):
+        if value.get("build_id") != self.expected_build() or value.get("protocol") != self.protocol:
             raise RuntimeError(
                 "Bloom Browser Helper differs from this source; prepare the matching build before using Safari"
             )
@@ -224,7 +235,7 @@ class SafariHelper:
             return
         if failed:
             request = json.loads((directory / "request.json").read_text())
-            action = request.get("action") if request.get("action") in COUNTS else "invalid"
+            action = request.get("action") if request.get("action") in self.counts else "invalid"
             destination = (
                 self.workspace.parent
                 / "logs"
@@ -283,7 +294,7 @@ class SafariHelper:
                 continue
 
     async def call(self, action, *args, timeout=30):
-        if action not in COUNTS or len(args) != COUNTS[action]:
+        if action not in self.counts or len(args) != self.counts[action]:
             raise ValueError("Invalid Safari helper operation")
         manifest = self.manifest()
         self.spool.mkdir(parents=True, exist_ok=True, mode=0o700)
@@ -293,7 +304,7 @@ class SafariHelper:
         directory = self.spool / identity
         directory.mkdir(mode=0o700)
         payload = {
-            "protocol": PROTOCOL,
+            "protocol": self.protocol,
             "id": identity,
             "build_id": manifest["build_id"],
             "action": action,

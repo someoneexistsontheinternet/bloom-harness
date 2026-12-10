@@ -169,8 +169,14 @@ latest user corrections over inherited v3/v4 assumptions.
 - Safari search uses the preserved ordinary-session native capture implementation,
   whole document text, native images and explicit coverage. Never replace it with
   generic HTTP search as a hidden shortcut. No service-generated permission prompt.
-  Default to six task-owned page windows. Propagate explicit job cancellation to
-  its browser operations, discard queued pages and await owned-window cleanup.
+  The CLI tab mode uses six page slots across two owned capture windows, with
+  background navigation/DOM reads and one capture mutex per window. Fixed slot
+  layout, window anchors and document leases guard ownership; external changes
+  fail explicitly and remain for review. Keep the separate versioned Tabs Helper
+  and legacy window helper compatible with their frozen clients. CLI shutdown
+  drains operations, closes owned idle windows and quits Safari only when no
+  windows or other shared browser clients remain. Propagate job cancellation to
+  browser operations, discard queued pages and await owned-page cleanup.
   Keep other jobs, accepted model purchases and modified user windows intact.
 - Keep credentials, runtime data, transcripts and personal notes out of Git and
   packages. Do not expose tokens in output or logs. Tool isolation and API identity
