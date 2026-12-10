@@ -9,8 +9,23 @@ context inheritance. Report versioning and evidence/image/header presentation
 changes are outside this experiment. All 318 offline tests and lint/format checks
 passed. Actual owner/leaf request construction verified unchanged action schemas,
 the complete native explanation/example, full parent inputs and 1M configuration,
-without model purchases. A fresh FRMI comparison is pending; the historical
-results below describe their recorded source revisions.
+without model purchases.
+
+The fresh FRMI trial on `0401933` answered in **14m35s**, versus **15m25s** in the
+preceding run, and exited 0 after **21m46s**, versus **17m59s**. All 364 model
+requests completed, with no uncertain receipts left. Total input fell from 8.94M
+to 8.01M tokens, but more late research extended shutdown: 61 requests started
+after the answer, versus 13 previously. Message preparations fell from 26 to two,
+both delivered. The branch also contains the earlier final-header delivery fix,
+so this is not a single-variable prompt ablation or a general speedup claim.
+
+The answer retained the opening-day sector explanation and the main deal,
+funding-status and deadline qualifications. It was less explicit about the lower
+construction-capital burden and omitted the prior cash-versus-capex comparison;
+related evidence arrived after the answer without a user addendum. All 71 selected
+review views and four full-context forks passed the native-input audit. This is a
+mixed clarity/performance result, retained on the experimental branch for review.
+The historical results below describe their recorded source revisions.
 
 Flat investigation forks are now the default for new runs. Persistent Astra/Sol
 owners create leaf investigations; leaves surface substantial new questions to
