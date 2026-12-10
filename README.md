@@ -1,13 +1,36 @@
 # Bloom v4.1 experimental
 
-The current follow-up restores concrete analytical reminders in Astra/Sol while
-retaining the mechanical instruction cleanup. It distinguishes verified support
-from explanatory completeness, foregrounds scale/comparison/cost-allocation details,
-and asks that decisive support be visible in the handoff. Important later implications
-can warrant an addendum even when earlier statements remain correct. A fresh FRMI
-comparison is pending; no tool, model, scheduler or evidence-format changes are included.
-The restoration passed 318 offline tests and actual owner/leaf request checks,
-including unchanged schemas, full inherited context and absence of answer hints.
+This follow-up restores concrete analytical reminders in Astra/Sol while retaining
+the mechanical instruction cleanup. It distinguishes verified support from explanatory
+completeness, foregrounds scale/comparison/cost-allocation details, and asks that
+decisive support be visible in the handoff. Important later implications can warrant
+an addendum even when earlier statements remain correct. No tool, model, scheduler
+or evidence-format changes are included. The restoration passed 318 offline tests
+and actual owner/leaf request checks, including unchanged schemas, full inherited
+context and absence of answer hints.
+
+The fresh FRMI trial on `2f69012` **did not deliver a user answer**. It exhausted
+the unchanged 400-call allowance at 20m40s and exited 2 after 24m20s. All 400 purchased
+requests completed; all tools settled, including two invalid-range file reads and
+one cancellation. Total input was 11.59M tokens, versus 8.01M in the cleaned trial.
+Sol used five full-context forks, adding a focused intraday investigation after
+the initial event/background/challenge/drafting decomposition.
+
+Intermediate collaboration recovered the missing cash-versus-capex scale, and
+Astra developed the construction-responsibility comparison from an official deck.
+The extra fork produced a checked intraday price/timestamp comparison. However,
+the answer remained dependent on remaining receipt/chronology checks; the event
+conclusion reached Sol just after the final allowed purchase, and Sol's next turn
+was blocked. This is evidence of richer intermediate analysis, not validated final
+answer quality or a completion improvement. The branch remains experimental.
+
+Browser queues were also long: page wait p90 9m30s, maximum 11m26s, with one cancelled
+search taking 10m to settle. The cleaned trial had similarly long queues but delivered
+its answer before later work finished, so this is not evidence of a newly introduced
+queue regression. All 72 selected review views, 713 native activity projections,
+163 controller decisions and five full-context forks passed the receipt/input audits.
+The published recording explicitly labels this run as having no answer; earlier
+recordings remain available. No additional allowance or operator recovery was used.
 
 This branch tests shorter owner/context instructions and action descriptions.
 It removes repeated messaging, evidence-reuse and parking tutorials, duplicated
