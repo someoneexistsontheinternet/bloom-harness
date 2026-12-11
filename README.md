@@ -2,11 +2,13 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-The current Astra prompt explicitly reviews proposed solutions backward: from the
-owner's goal and decisive claims to assumptions, evidence and what the investigation
-actually tested. It asks for focused follow-up work or a different framing when a
-consequential link is weak. The guidance is domain-general; Sol, Terra and Luna
-prompts and runtime limits are unchanged in this trial.
+The current Astra prompt combines backward review with a warm, constructive mentor
+stance toward Sol. It traces proposed conclusions to assumptions and evidence,
+turns consequential weaknesses into specific investigation suggestions or a
+better-supported framing, and preserves useful explanatory context. Sol, Terra and
+Luna prompts and runtime limits are unchanged. This refinement has **not been run
+E2E**; the user explicitly requested the prompt edit without another run. The trial
+below evaluated the preceding wording, not this revision.
 
 A fresh six-window FRMI trial on `25e6804` answered in **6m14s**, exited 0 in
 **10m17s**, and completed all **252 model requests and 253 tool jobs**. All 105

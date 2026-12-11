@@ -35,8 +35,11 @@ Astra's complementary review works backward from the proposed result to the owne
 goal: which claims and choices matter, what assumptions connect them to evidence,
 and whether the investigation actually tested those dependencies. It includes
 unstated assumptions and unexamined alternatives. Material weak links become
-specific follow-up questions or a revised approach while Sol keeps constructing
-the solution. Review scales with the task and reuses supported work; it adds no
+specific follow-up suggestions or a revised approach while Sol keeps constructing
+the solution. Astra takes a warm, candid mentor stance and helps Sol develop the
+work through its weak points, then engages with the returned findings. Review also
+considers useful supporting context and implications at the strength their evidence
+supports. Review scales with the task and reuses supported work; it adds no
 fixed report schema, mandatory source quota or separate certification gate.
 
 Collaboration also happens while the work is developing. Sol shares intermediate
