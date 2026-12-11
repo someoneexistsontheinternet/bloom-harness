@@ -1,6 +1,8 @@
 # Working on Bloom v4.1
 
 Read README.md, docs/design.md and the ignored notes/current.md before substantial work.
+Integrate v4.1 work into `cli-v4.1-experimental` on the main GitHub repository.
+The repository's default `main` branch is not this experiment's integration target.
 The user-approved architecture is inbox → agent → outbound, with Terra preparing
 supplemental context concurrently instead of blocking assignments. Preserve the
 latest user corrections over inherited v3/v4 assumptions.

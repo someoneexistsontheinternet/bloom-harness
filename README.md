@@ -1,5 +1,7 @@
 # Bloom v4.1 experimental
 
+Development and integration branch: `cli-v4.1-experimental`.
+
 ## Safari tabs and verified cleanup
 
 The current CLI defaults to six page tabs in two owned Safari windows. Background

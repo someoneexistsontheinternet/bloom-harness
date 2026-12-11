@@ -1,7 +1,7 @@
 name: v4.1 checks
 on:
   push:
-    branches: [main, cli-v4.1-experimental]
+    branches: [cli-v4.1-experimental]
   pull_request:
   workflow_dispatch:
 permissions:
