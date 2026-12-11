@@ -1,13 +1,26 @@
 # Bloom v4.1 experimental
 
-## Safari tab implementation under validation
+## Safari tabs and verified cleanup
 
 The current CLI defaults to six page tabs in two owned Safari windows. Background
 navigation and DOM extraction overlap; each window serializes its visible capture.
 `--browser-mode windows` retains the prior six-window path. The separate Tabs Helper
 requires preparation and its own Safari Automation grant; the existing helper and
 historical frozen runs remain compatible. See [implementation and limits](docs/safari-tabs.md).
-Offline checks passed; native integration acceptance is still pending the grant.
+All 330 offline tests passed. Real Safari checks retained full text, native images
+and coverage across six pages, a cross-origin redirect and duplicate URLs. A
+six-active/two-queued cancellation drained in 2.8s while preserving a separate
+window; cancellation after the first real screenshot strip drained in 1.0s.
+Wrong document leases and wrong selected tabs were rejected. The scripted-model
+CLI completed with exit 0 and left Safari stopped; two cold-start/shutdown cycles
+also passed. No paid model calls were used in these checks.
+
+The six-page local fixture took 20.3s with six tabs/two windows versus 17.4s with
+six independent windows. Tabs reduce window churn; this check does not establish
+a speedup. Cold startup and final-window shutdown required native lifecycle fixes:
+the helper launches without a default Start Page and, with the exclusive browser
+lease, quits directly from the last verified idle owned window. Unrelated windows
+and other browser clients prevent application shutdown.
 
 Export the source-owned role prompts and runtime behavioral reminders without
 inference using `PYTHONPATH=src:lib .venv/bin/python scripts/export_steering.py OUTPUT.txt`.
@@ -55,9 +68,8 @@ the run only after its exact requested URL and window identity were rechecked.
 This remaining automatic-cleanup race is retained in the diagnostics. No model
 recovery, additional allowance or semantic steering was used.
 
-[Safari tab feasibility](docs/safari-tabs.md) describes background tab loading with
-per-window image capture and a separate Inspector snapshot candidate. It is an
-investigation, not a deployed tab implementation or measured tab speedup.
+[Safari tab implementation](docs/safari-tabs.md) documents the current behavior,
+validation, ownership limits and the earlier Inspector snapshot investigation.
 
 The fresh FRMI trial on `2f69012` **did not deliver a user answer**. It exhausted
 the unchanged 400-call allowance at 20m40s and exited 2 after 24m20s. All 400 purchased
@@ -827,8 +839,10 @@ and cold image-helper compilation is serialized. A two-window real Safari fixtur
 check retained correct text and all four screenshot strips for each page (19.8s
 serial, 11.5s concurrent). This is a capture check, not a full research benchmark.
 
-Each CLI browser service admits at most six page windows by default, configurable
-with `--browser-windows`. Admission is per page, including discovery pages, rather
+Each CLI browser service admits six page slots by default. Tab mode uses
+`--browser-tabs` for loading capacity and `--browser-windows` for capture windows
+(defaults six and two); legacy window mode uses six independent windows and expects
+Safari to be running. Admission is per page, including discovery pages, rather
 than per search batch. Searches take turns within each priority class; direct URL
 reads get preference, and every fourth admission serves the oldest waiting page.
 Joining a source already queued by the same owner promotes that capture instead
@@ -841,8 +855,9 @@ including nested tools. Controlled browser cancellation records a terminal resul
 after cleanup; unknown transport failures retain uncertainty and are not replayed.
 The historical runs below predate this cancellation propagation.
 The window setting bounds one CLI service, not multiple independently launched CLIs.
-The native helper still serializes short Apple Event commands. It is unchanged;
-network loading and window-specific screenshot work overlap around those commands.
+Both native helpers serialize short Apple Event commands. The legacy helper stays
+unchanged; the Tabs Helper adds fixed-slot leases and cold-start/shutdown handling.
+Network loading and window-specific screenshot work overlap around those commands.
 
 A controlled real Safari comparison used six fresh delayed pages plus a late
 targeted URL, with full text and native 512×1024 screenshots. The former batch

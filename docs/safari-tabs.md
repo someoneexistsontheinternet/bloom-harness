@@ -17,9 +17,18 @@ Pool windows contain a unique anchor and fixed page slots. The controller never
 inserts, removes or reorders slots while pages are active. Each borrowed page gets
 a fresh document lease, checked with the tab layout and expected URL before effects.
 Cancellation waits for accepted native effects, resets its slots and discards queued
-pages. CLI completion drains the service and closes idle pool windows. It quits
-Safari only if no windows remain and no other cooperating browser client holds the
-shared lifetime lease. Unrelated windows and changed ownership are preserved.
+pages. CLI completion drains the service and closes idle pool windows. The controller
+may upgrade to an exclusive browser lease after draining. With that lease, the
+bridge quits directly from the last verified idle owned window, or from an already
+empty application. Other clients or unrelated windows prevent application shutdown.
+Changed ownership is preserved for review.
+
+Cold startup uses LaunchServices with the application launch/noop event, then checks
+the existing Automation permission without prompting. A normal open/reopen launch
+created extraneous Start Pages in a native probe, and a permission check against a
+stopped Safari returned procNotFound (-600). Both lifecycle failures were corrected;
+two successive cold start/shutdown cycles finished with no Safari process. The
+legacy window helper is retained unchanged and expects Safari to be running.
 
 Safari exposes no stable tab ID. A `window.name` experiment failed: Safari18.5 clears
 it on navigation, including cross-origin redirects. The implementation instead
@@ -29,17 +38,33 @@ leave cleanup receipts. A user reorder during initial uncommitted loads cannot b
 identified as reliably as a browser-native stable tab handle; this is a practical
 ownership guard, not a substitute for that API.
 
-Offline coverage includes duplicate-URL leases, cancellation during accepted open,
-slot reuse, modified-slot preservation and per-window capture exclusion. Native
-integration acceptance remains pending the new helper's macOS Automation grant;
-no tab speedup or successful native cleanup is claimed yet.
+All 330 offline tests pass, including duplicate-URL leases, cancellation during
+accepted open, slot reuse, modified-slot preservation, per-window capture exclusion,
+and preservation of unrelated windows/clients. Native Safari18.5 checks passed:
+
+- Six complete source texts and 512×1024 native images, including a cross-origin
+  redirect; screenshot labels were visually checked against every source.
+- Independent same-URL document leases; explicit rejection of a different tab's
+  lease and of a changed selected tab during capture.
+- Error-page cleanup, six active/two queued page cancellation in 2.8s with a
+  separate window preserved, and cancellation after an actual first screenshot
+  strip in 1.0s. Operations drained and the controlled cancellation receipt settled.
+- Scripted-model CLI completion: exit0, one expected answer, owned pool closed,
+  Safari stopped. No paid model calls.
+
+The six-page local comparison took 20.3s for six tabs/two windows versus17.4s for
+six independent windows. It confirms correctness with fewer windows, not a
+throughput gain or full-research latency improvement. Validation combined the
+capture/duplicate/error cases with resumed cancellation/CLI checks after correcting
+the fixture's legacy-helper warm-start precondition; original failed probes remain
+in the local diagnostics. No live FRMI rerun is included in this browser validation.
 
 The earlier investigation below explains the alternatives and capture constraints.
 
 ## Earlier feasibility investigation
 
-Tabs are feasible. The current implementation deliberately gives each captured page
-its own window; this is a capture and ownership design, not a Safari requirement.
+Tabs are feasible. The earlier implementation deliberately gave each captured page
+its own window; that was a capture and ownership design, not a Safari requirement.
 This investigation inspected the installed Safari 18.5 scripting dictionary, the
 current helper/client code, the installed Inspector protocol and primary API docs.
 At the time of this investigation no tab implementation was deployed.
