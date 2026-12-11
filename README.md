@@ -4,10 +4,26 @@ Development and integration branch: `cli-v4.1-experimental`.
 
 The current Astra prompt explicitly reviews proposed solutions backward: from the
 owner's goal and decisive claims to assumptions, evidence and what the investigation
-actually tested. It turns consequential weak links into focused follow-up work or
-a different framing during collaboration. The guidance is domain-general; Sol,
-Terra and Luna prompts and runtime limits are unchanged in this trial. A fresh
-FRMI evaluation is pending; no answer-quality improvement is claimed yet.
+actually tested. It asks for focused follow-up work or a different framing when a
+consequential link is weak. The guidance is domain-general; Sol, Terra and Luna
+prompts and runtime limits are unchanged in this trial.
+
+A fresh six-window FRMI trial on `25e6804` answered in **6m14s**, exited 0 in
+**10m17s**, and completed all **252 model requests and 253 tool jobs**. All 105
+owned windows closed; receipt, handoff and timing audits passed. Astra opened
+SEC/issuer evidence and asked concrete questions about disclosure timing, payment
+conditions and customer identification. However, it accepted the initial November
+11 gap without a broader sector investigation and declined to add the later
+tenant-built/lower-capital construction explanation because it was not established
+as a separate new catalyst. The prompt produced claim verification, but did not
+reliably produce the intended challenge to coverage and interpretation. This is a
+mixed single-run result, not proof of an answer-quality or cross-domain improvement.
+
+The clean trial used `--browser-mode windows --browser-windows 6`. A preceding tab
+attempt was stopped after a normal Moomoo URL rewrite caused cleanup to quarantine
+the entire tab pool; later captures failed. Its 133 requests and shutdown receipts
+are preserved separately. The live-site tab recovery issue remains unresolved;
+the controlled native fixtures below did not cover this failure.
 
 ## Safari tabs and verified cleanup
 
