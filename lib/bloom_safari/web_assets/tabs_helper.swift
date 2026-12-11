@@ -25,10 +25,49 @@ func writeJSON(_ value: [String: Any], _ path: URL) throws {
 
 struct Failure: Error { let kind: String; let message: String }
 
+final class LaunchResult: @unchecked Sendable { var error: Error? }
+
+func safariRunning() -> Bool {
+    !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").isEmpty
+}
+
+func ensureSafari() throws {
+    if safariRunning() { return }
+    guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Safari") else {
+        throw Failure(kind: "launch", message: "Safari is not installed")
+    }
+    let configuration = NSWorkspace.OpenConfiguration()
+    configuration.activates = false
+    configuration.addsToRecentItems = false
+    configuration.promptsUserIfNeeded = false
+    // AppleScript's launch event starts an application without its normal
+    // open/reopen behavior (which creates an unowned Start Page in Safari).
+    configuration.appleEvent = NSAppleEventDescriptor(eventClass: fourCC("ascr"),
+        eventID: fourCC("noop"), targetDescriptor: nil,
+        returnID: AEReturnID(kAutoGenerateReturnID), transactionID: AETransactionID(kAnyTransactionID))
+    let completed = DispatchSemaphore(value: 0)
+    let result = LaunchResult()
+    NSWorkspace.shared.openApplication(at: url, configuration: configuration) { _, error in
+        result.error = error
+        completed.signal()
+    }
+    guard completed.wait(timeout: .now() + 10) == .success else {
+        throw Failure(kind: "launch", message: "Safari launch did not acknowledge within 10 seconds")
+    }
+    if let error = result.error { throw error }
+    let deadline = Date().addingTimeInterval(5)
+    while Date() < deadline {
+        if let app = NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.Safari").first,
+           app.isFinishedLaunching { return }
+        usleep(20_000)
+    }
+    throw Failure(kind: "launch", message: "Safari did not finish launching")
+}
+
 final class Engine: @unchecked Sendable {
     let root = URL(fileURLWithPath: Bundle.main.object(forInfoDictionaryKey: "BloomWebRoot") as! String).standardizedFileURL
     let build = Bundle.main.object(forInfoDictionaryKey: "BloomBuildID") as! String
-    let counts = ["status": 0, "open": 2, "init": 3, "state": 4, "navigate": 6, "claim": 6, "eval": 7, "select": 5, "resize": 5, "reset": 7, "close": 3, "quit-if-empty": 0, "check": 0, "setup": 0]
+    let counts = ["status": 0, "open": 2, "init": 3, "state": 4, "navigate": 6, "claim": 6, "eval": 7, "select": 5, "resize": 5, "reset": 7, "close": 4, "quit-if-empty": 0, "check": 0, "setup": 0]
 
     func handle(_ path: URL) -> Bool {
         let file = path.standardizedFileURL
@@ -77,7 +116,10 @@ final class Engine: @unchecked Sendable {
                            "at": Date().timeIntervalSince1970, "stage": "accepted"], started)
             if action == "setup" {
                 showSetup = true; result["ok"] = true; result["stdout"] = "Safari permission setup opened"
+            } else if ["status", "quit-if-empty"].contains(action) && !safariRunning() {
+                result["ok"] = true; result["stdout"] = "stopped"
             } else {
+                if ["open", "check"].contains(action) { try ensureSafari() }
                 let status = permission(false)
                 guard status == noErr else {
                     throw Failure(kind: "permission", message: "Bloom v4.1 Tabs Helper needs Safari Automation access (\(status)). Open its setup window; service requests never prompt automatically.")
@@ -124,6 +166,9 @@ final class Engine: @unchecked Sendable {
                         guard let width = Int(args[3]), [512, 1024].contains(width), let height = Int(args[4]), (512...2048).contains(height) else {
                             throw Failure(kind: "invalid", message: "Invalid Safari viewport size")
                         }
+                    }
+                    if action == "close" && !["close", "quit-if-last"].contains(args[3]) {
+                        throw Failure(kind: "invalid", message: "Invalid window cleanup mode")
                     }
                     try writeJSON(["id": identity, "action": action, "helper_pid": ProcessInfo.processInfo.processIdentifier,
                                    "at": Date().timeIntervalSince1970, "stage": "executing"], started)

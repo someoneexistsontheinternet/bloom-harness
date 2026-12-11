@@ -1,9 +1,11 @@
 import asyncio
+import fcntl
 import json
 
 import pytest
 
 from bloom_safari.tabs import TabPage, TabPool
+from bloom_safari.safari import lease
 
 
 class Native:
@@ -28,8 +30,7 @@ class Native:
                 await self.open_ack.wait()
             return str(ident)
         if action == "quit-if-empty":
-            assert not self.windows
-            return "quit"
+            return "preserved" if self.windows else "quit"
         ident, token, count, *rest = args
         window = self.windows[ident]
         assert window["token"] == token and window["count"] == count
@@ -43,7 +44,7 @@ class Native:
             if any(s["url"] != idle(n) for n, s in window["slots"].items()):
                 raise RuntimeError("active or modified content")
             del self.windows[ident]
-            return "closed"
+            return "quit" if rest == ["quit-if-last"] and not self.windows else "closed"
         slot, *rest = rest
         state = window["slots"][slot]
         if action == "state":
@@ -94,7 +95,8 @@ async def test_tab_pool_reuses_fixed_slots_and_closes_then_quits(tmp_path):
         assert page.last_url.startswith("about:blank#bloom-slot-")
     await pool.close()
     assert not helper.windows and pool.lifetime is None
-    assert helper.calls[-1][0] == "quit-if-empty"
+    assert helper.calls[-1][0] == "close" and helper.calls[-1][1][-1] == "quit-if-last"
+    assert json.loads((pool.directory / "pool.json").read_text())["application"] == "quit"
 
 
 async def test_cancel_accepted_pool_open_records_identity_and_cleans(tmp_path):
@@ -185,3 +187,27 @@ async def test_cancel_before_commit_resets_requested_page_and_releases_slot(tmp_
         await task
     assert not pool.active and pool.available.qsize() == 1
     await pool.close()
+
+
+async def test_other_browser_client_prevents_application_quit(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, helper=helper, windows=1, tabs=1)
+    await pool.start()
+    async with lease(tmp_path / "web/safari.lock", fcntl.LOCK_SH):
+        await pool.close()
+    assert helper.calls[-1][0] == "close" and helper.calls[-1][1][-1] == "close"
+    assert (
+        json.loads((pool.directory / "pool.json").read_text())["application"]
+        == "preserved_other_client"
+    )
+
+
+async def test_unrelated_window_prevents_quit_even_with_exclusive_lease(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, helper=helper, windows=1, tabs=1)
+    await pool.start()
+    sentinel = {"user": "untouched"}
+    helper.windows[99] = sentinel
+    await pool.close()
+    assert helper.windows == {99: sentinel}
+    assert json.loads((pool.directory / "pool.json").read_text())["application"] == "preserved"

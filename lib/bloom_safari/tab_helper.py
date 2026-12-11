@@ -23,7 +23,7 @@ class TabHelper(SafariHelper):
         "select": 5,
         "resize": 5,
         "reset": 7,
-        "close": 3,
+        "close": 4,
         "quit-if-empty": 0,
         "check": 0,
         "setup": 0,

@@ -56,6 +56,10 @@ on run argv
                 set targetURL to my idleURL(token, n)
                 if (URL of tab (n + 1) of w) is not targetURL then error "Tab pool still contains active or modified content; leaving it untouched"
             end repeat
+            if (item 5 of argv) is "quit-if-last" and (count of windows) is 1 then
+                quit
+                return "quit"
+            end if
             close w
             return "closed"
         end if

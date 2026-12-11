@@ -170,32 +170,45 @@ class TabPool:
     async def close(self):
         if self.closed:
             return
+        if self.active:
+            raise RuntimeError("Drain active tab leases before closing the browser pool")
         self.closed = True
         errors = []
-        for window in self.windows:
-            if window.window is None:
-                continue
-            if window.status == "cleanup_needs_review":
-                errors.append(f"Window {window.window} ownership changed; preserved")
-                continue
-            try:
-                async with window.lock:
-                    await self.helper.call("close", *window.args)
-                    window.status = "closed"
-            except Exception as exc:
-                window.status = "cleanup_needs_review"
-                errors.append(str(exc))
         if self.lifetime:
             await self.lifetime.__aexit__(None, None, None)
             self.lifetime = None
         application = "not_started"
-        if self.windows and not errors:
+        exclusive = None
+        if self.windows:
+            exclusive = lease(self.workspace / "web/safari.lock", fcntl.LOCK_EX, timeout=0)
             try:
-                # Existing window-mode clients also hold this shared lifetime lease.
-                async with lease(self.workspace / "web/safari.lock", fcntl.LOCK_EX, timeout=0):
-                    application = (await self.helper.call("quit-if-empty")).strip()
+                await exclusive.__aenter__()
             except TimeoutError:
+                exclusive = None
                 application = "preserved_other_client"
+        try:
+            for window in self.windows:
+                if window.window is None:
+                    continue
+                if window.status == "cleanup_needs_review":
+                    errors.append(f"Window {window.window} ownership changed; preserved")
+                    continue
+                try:
+                    async with window.lock:
+                        result = await self.helper.call(
+                            "close", *window.args, "quit-if-last" if exclusive else "close"
+                        )
+                        if result.strip() == "quit":
+                            application = "quit"
+                        window.status = "closed"
+                except Exception as exc:
+                    window.status = "cleanup_needs_review"
+                    errors.append(str(exc))
+            if self.windows and not errors and exclusive and application != "quit":
+                application = (await self.helper.call("quit-if-empty")).strip()
+        finally:
+            if exclusive:
+                await exclusive.__aexit__(None, None, None)
         self.event(
             "web.pool_closed",
             self.checkpoint(
