@@ -1,32 +1,186 @@
-# Working on Bloom
+# Working on Bloom v4.1
 
-Read README.md and the relevant docs before changing behavior. This is an
-experimental personal-agent runtime; durable effects, exact evidence and
-owner intent are more important than a passing happy-path demonstration.
+Read README.md, docs/design.md and the ignored notes/current.md before substantial work.
+The user-approved architecture is inbox → agent → outbound, with Terra preparing
+supplemental context concurrently instead of blocking assignments. Preserve the
+latest user corrections over inherited v3/v4 assumptions.
 
-- Use this checkout's `.venv`, created/synced with uv. Preserve the lockfile and
-  avoid unrelated dependency upgrades. Run small checks before broad tests.
-- Inspect Git state and active processes. Preserve unrelated edits. Never edit
-  a frozen release, live helper bundle or environment used by another run.
-- Keep runtime data, logs, credentials, transcripts and personal operational
-  notes out of Git. Never print credential values or dump whole environments.
-- Keep development records under ignored local notes/logs when needed. Preserve
-  unique evidence when reorganizing; do not delete runtime data to tidy a tree.
-- Persist intent before external effects. Reuse acknowledged work on recovery;
-  never silently replay an uncertain purchase, command or outbound message.
-- Astra owns consequential reasoning and every semantic-memory approval. Sol
-  owns substantial assignments. Luna reads evidence and may write disposable
-  helpers; it cannot publish memory or modify maintained project code.
-- Keep the sent main-history prefix stable until compaction. Preserve original
-  sources and record derived views separately. Do not lower model context
-  windows or change a research mechanism merely to make a test cheap.
-- Web inputs use `web_document.py`: complete document text once, inline data
-  tables/useful references, native images and concise provenance. Raw DOM
-  inventories stay in saved metadata, including for Luna and legacy captures.
-- Compile the Python files you changed and run focused runtime regressions.
-  Use Ruff for formatting. Browser extraction changes also need the real
-  Safari fixtures in `scripts/evaluate_web_representation.py` when available.
-- Unit tests use fake transports. Live model, Discord, browser, deployment and
-  reset checks have effects; run them only within the user's authorized scope.
-- Commit coherent verified changes with explicitly reviewed paths. Explain
-  what passed, what remains unverified and any changed behavior.
+- One integrator. Do not change the separate v3/v4 checkouts, their environments,
+  runtime state or active native helper. Never push private repository history.
+- Commit coherent features after focused verification; update README with actual
+  behavior and limits. Use this project's .venv, uv and explicit changed-file
+  compilation plus runtime smoke checks. Offline tests make no paid requests.
+- Files are authoritative; indexes are rebuildable. Preserve original messages,
+  model requests, responses, tool versions, outputs, receipts and uncertain effects.
+  No blind replay of accepted model purchases, commands or message delivery.
+- Tools are standalone Python files in each agent's directory. Tool() supplies
+  narrow authenticated capabilities, not Runtime. Native schemas come from tools.
+- Terra gathers context and monitors; it never owns substantive work. Sol owns its
+  work and the context accompanying its outgoing messages. Only continuous Astra
+  creates persistent Sol identities. Self-forks retain their owner's identity.
+- Keep Terra's working notes small and separate from full audit history. Supply
+  activity facts directly, retain routine activity without automatic inference, and expose bulk evidence to
+  Terra by reference. Preserve native tool continuations within each request.
+- Capture outgoing message content from the model's final field. send_message
+  prepares sender-selected files, existing outputs and new tool results before
+  atomic delivery. Delivery is independent of assignment completion.
+  Plain addressed finals and published-source citations need no send_message call;
+  reserve that tool for actual additional content. Missing bodies remain recoverable.
+- explain_self records observations and why the selected calls serve the task, in
+  enough detail for another agent to understand the turn and continue the work.
+  Keep the explanation open-ended, without fixed headings or a small word limit.
+  Its tools_calling entries contain explicit names and arguments and execute as
+  ordinary independent jobs. Persist the payload before effects; preserve frozen
+  tool definitions, role checks, per-job results/cancellation and native history.
+  Never infer executable calls from prose or turn the note into semantic approval.
+  Executable batch requests advertise only explain_self; discovered action schemas
+  stay in its scoped catalog. Preserve old frozen calling interfaces.
+  Keep the complete explanation purpose/example in that native description once.
+  Role profiles carry workflow guidance; tool descriptions carry argument mechanics.
+  Avoid appending duplicate protocol tutorials after each workflow correction.
+- Every authored peer message includes a deterministic assignment-scoped activity
+  delta with actual operations, late outcomes and original child operation identities
+  in the durable record. Its input view contains investigation notes, direct
+  research actions and material outcomes, without routine lifecycle rows, timestamps
+  or capture plumbing. Preserve full authored explanations and research questions;
+  never blindly trim argument JSON before its purpose. Internal reader failures
+  stay visible; successful nested work and exact metadata remain retrievable.
+  Derive delivery knowledge from successful receipts and deduplicate presentation
+  against actual working context. Selected attachments expand relevant evidence;
+  full findings and explanations remain retrievable without another model call. Keep the exact final body,
+  existing access grants, private memory boundaries and independent identity lifetime.
+  Transitive evidence grants do not imply inline previews. Deduplicate views only
+  against evidence actually present in the current working context.
+  send_message attachments.review explicitly expands selected saved readings or
+  passages with their question and qualifications. attachments.references stays
+  compact. A prior summary must not suppress an explicitly requested full view.
+  For already-saved review evidence, prefer review: [r123] (or result_id/section
+  entries) in the final message's addressing header. The existing send tool parses
+  that selection and publishes the body/detail together without an explicit
+  preparation call. Header review entries can only select saved readings, not tools.
+  Recognize previously expanded detail only against the exact saved reading;
+  inherit it with the full parent context and reset deduplication after compaction.
+- Short s/r references are durable workspace-local names over full internal hashes.
+  Never rewrite original evidence or native history merely to shorten display IDs.
+- Wait locally. Wake only for material input/results or explicitly continuing
+  independent work. Do not buy model calls to poll jobs or announce receipts.
+  Deliver ready reports before optional cleanup. Explicit kind: answer on a
+  delivered Astra answer selects a small continuation view; fresh user directions
+  restore normal context. Late corrections and pending work remain deliverable.
+- A completed empty response parks cleanly; never manufacture wake-ups with shell
+  sleeps. Each identity has one active turn, with no global actor cap. Each fork
+  has its own Terra context identity and authorized read scope. Remote
+  model/browser waits release the local tool launch budget, including nested calls.
+- Guide substantial work with work/plan.md: task hierarchy, dependencies, owners,
+  expected returns and results. Launch ready independent forks together and keep
+  integration with the lead. Plans are files, not submission contracts. Each fork
+  has private work/scratch and read-only access to its owner's filesystem memory.
+  Use exact edit_file replacements for small plan changes. notify=false explicitly
+  stages a successful bookkeeping result without a Terra turn; errors still need
+  attention. Keep normal notification when the result is needed to continue, and
+  launch independent research with plan edits rather than waiting on bookkeeping.
+- Flat investigation forks are the current default. Persistent Astra/Sol owners
+  create leaf investigations and reconsider assignments as evidence develops.
+  A leaf surfaces a substantial new question to its owner while continuing useful
+  work; it cannot create children. Preserve the recorded runtime of historical
+  workspaces instead of silently changing their frozen policies or instructions.
+- Each agent/fork verifies its own contributions within its assigned scope. Parents
+  normally reuse supported findings with their evidence, attribution and limits;
+  forwarding does not reset verification. Leads integrate and reconcile; Astra
+  judges original-question coverage and the final explanation. New inferences
+  need support, and source reopening should address a concrete gap, conflict or
+  explicit audit. Do not impose parent certification or a verified-flag contract.
+- Keep analytical guidance general: answer the actual question, use judgment about
+  relevant detail and implications, and make important uncertainty visible.
+  Build on supported work and inspect saved evidence when more understanding helps.
+  Choose investigation questions and fork ownership from the task; avoid prescribed
+  domain checklists or a mandatory extra analysis pass.
+- Distinguish required facts from optional corroboration. Sol consults Astra when
+  secondary work expands scope or delays delivery; routine work remains autonomous.
+  Use ordinary messages, not another approval workflow. Discovery has an explicit
+  maximum (default five, selectable one through twenty), not a minimum coverage quota.
+- Sol shares developing evidence, interpretations and questions with Astra while
+  feedback can still shape the work. Astra engages during the investigation, and
+  Sol continues independent work while awaiting useful feedback. Use ordinary
+  messages/activity/evidence, with no fixed check-in quota, acknowledgement loop,
+  routine approval dependency or separate mandatory post-handoff analysis pass.
+  Sol foregrounds consequential details and their implications, with selected
+  support and qualifications. Astra evaluates their importance and discusses them
+  while work continues; a correct headline is not a substitute for an informative
+  explanation. Keep default reading previews compact and retrieve saved detail
+  without new inference. More context does not mean forwarding every source again.
+- Sol owns decomposition and investigation forks; Astra can own complementary work.
+  For substantive preliminary packages, the lead can reuse a drafting leaf with its
+  full inherited context while continuing research. Feedback returns to the lead.
+  Keep this ordinary asynchronous collaboration, never a package approval gate.
+  Review what was actually tested against the observation's scope, period and scale;
+  an aggregate does not resolve every component, and a narrowly unsuccessful search
+  does not exhaust a question. Coordinate existing ownership before duplicating a
+  check; do not introduce an acknowledgement dependency for independent work.
+- Forward completed SearchResult result_id values with their question, exact
+  passages, summaries, image coverage and provenance. source_id names original
+  bytes. read_result and message handoff reuse the saved reading without inference;
+  another extract must address a genuine remaining gap on the original source.
+  Default reading views use the saved finding and qualifications, with image
+  relevance indicated. Full passages, surrounding summaries, images and provenance
+  remain retrievable. Explicit read_result/read_file results keep their detail;
+  compact presentation must not buy another reader or silently clip a condition.
+- Model API calls have no harness concurrency-slot limit. Preserve per-request
+  deduplication, durable purchase intents and the explicit total call allowance.
+- Bound stateless Luna output and sustained repetition; preserve partial streams as
+  diagnostics only. A slow read gets at most one no-tool review from its own Terra,
+  within fixed reader and enclosing-tool deadlines. Explicit overloads and deliberate
+  reader repair have at most one new attempt, after local termination, with separate
+  budget/receipts and any remote uncertainty retained. Never replay unknown transport
+  failures or interrupted purchases. Do not apply reader limits to owner synthesis.
+- Keep ordinary file reads, command output and message transfer free of hidden
+  inference. Only explicit research tools commission readers. Published source
+  IDs preserve evidence identity and recipient access; final text stays exact.
+- Record tool results and peer messages in their recipient's inbox immediately.
+  When that owner is idle, its Terra reviews a compact batch to choose deliver,
+  or stage for its next useful turn. Terra cannot schedule pauses, dependency
+  holds or future wake deadlines. New input can prompt another decision; staged
+  background alone creates no timer or polling turn. Timing reviews have no research
+  tools and produce internal scheduling receipts, not extra peer chatter.
+  Already-recorded historical holds retain their recovery semantics.
+  Invalid, empty, failed or stalled reviews fail open. Preserve accepted model
+  purchase receipts; do not replay a failed controller call.
+- Direct user/urgent inputs and missing-final-message repairs bypass timing review.
+  Preserve tool-result status and required instructions in compact snapshots;
+  successful attachment preparation is not successful message delivery.
+  Automatic supplemental context
+  preparation remains available for direct user messages, and owners can explicitly
+  message their own Terra for context. Timing control does not prepare another
+  sender's attachments or approve reports.
+  Routine activity/plan changes do not wake monitoring. Keep instruction sender,
+  recipient and the actor's assignment distinct from root-request provenance.
+- Capture/reader overlap uses durable service events. Useful partial results reach
+  their caller's inbox as distinct evidence becomes ready; the timing controller
+  can wake it for useful independent work before the remaining tools finish. Captured sources
+  are immediately available as unread references without an inference wake.
+  Batch pending evidence in the consumer's next turn; do not cap useful updates
+  at one or wait for final search ranking. Terra promptly flags material additions
+  relative to its prior note and the outstanding question. Keep nested sender
+  preparation atomic, preserve capture freshness and
+  explicit refresh, and scope snapshot reuse to one owner and its forks.
+- Keep native histories and 1M configured capacity. Persistent owners approve
+  their private memory/compaction; Astra approves shared memory. Original history
+  remains available through retrieval and forks.
+- Safari search uses the preserved ordinary-session native capture implementation,
+  whole document text, native images and explicit coverage. Never replace it with
+  generic HTTP search as a hidden shortcut. No service-generated permission prompt.
+  The CLI tab mode uses six page slots across two owned capture windows, with
+  background navigation/DOM reads and one capture mutex per window. Fixed slot
+  layout, window anchors and document leases guard ownership; external changes
+  fail explicitly and remain for review. Keep the separate versioned Tabs Helper
+  and legacy window helper compatible with their frozen clients. CLI shutdown
+  drains operations, closes owned idle windows and quits Safari only when no
+  windows or other shared browser clients remain. Propagate job cancellation to
+  browser operations, discard queued pages and await owned-page cleanup.
+  Keep other jobs, accepted model purchases and modified user windows intact.
+- Keep credentials, runtime data, transcripts and personal notes out of Git and
+  packages. Do not expose tokens in output or logs. Tool isolation and API identity
+  checks must be tested; directory names alone are not a security boundary.
+- Keep supporting runs under logs/codex-misc and development checkpoints under
+  notes. Live inference is explicitly budgeted; no gateway/service deployment is
+  included in this CLI implementation.

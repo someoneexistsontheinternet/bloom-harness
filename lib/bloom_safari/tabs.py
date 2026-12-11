@@ -1,0 +1,354 @@
+"""Owned fixed tab slots with overlapping navigation and per-window captures."""
+
+import asyncio
+from dataclasses import dataclass, field
+import fcntl
+import json
+from pathlib import Path
+import uuid
+
+from .safari import NavigationChanged, Safari, lease, validate_url
+from .store import atomic, encoded, now
+from .tab_helper import TabHelper
+
+DEFAULT_CAPTURE_WINDOWS = 2
+DEFAULT_TABS = 6
+
+
+async def acknowledged(awaitable):
+    """Retain an accepted native effect's result before propagating cancellation."""
+    task = asyncio.create_task(awaitable)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await task
+        raise
+
+
+@dataclass
+class PoolWindow:
+    token: str
+    slots: int
+    window: int | None = None
+    lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    status: str = "opening"
+
+    @property
+    def args(self):
+        return self.window, self.token, self.slots
+
+    def idle(self, slot):
+        return f"about:blank#bloom-slot-{self.token}-{slot}"
+
+
+class TabPool:
+    def __init__(
+        self,
+        workspace,
+        *,
+        windows=DEFAULT_CAPTURE_WINDOWS,
+        tabs=DEFAULT_TABS,
+        helper=None,
+        event=None,
+    ):
+        if type(windows) is not int or type(tabs) is not int or not 1 <= windows <= tabs <= 32:
+            raise ValueError("Require 1 <= browser windows <= tabs <= 32")
+        if (tabs + windows - 1) // windows > 16:
+            raise ValueError("At most 16 page slots per window")
+        self.workspace = Path(workspace)
+        self.helper = helper or TabHelper(workspace)
+        self.window_limit, self.tab_limit = windows, tabs
+        self.identity = uuid.uuid4().hex
+        self.directory = self.helper.web / "pools" / self.identity
+        self.windows = []
+        self.available = asyncio.Queue()
+        self.active = {}
+        self.start_lock = asyncio.Lock()
+        self.lifetime = None
+        self.closed = False
+        self.broken = False
+        self.event = event or (lambda *_: None)
+
+    def checkpoint(self, status, **extra):
+        data = {
+            "pool": self.identity,
+            "status": status,
+            "at": now(),
+            "windows": [
+                {"window": w.window, "token": w.token, "slots": w.slots, "status": w.status}
+                for w in self.windows
+            ],
+            "active": dict(self.active),
+            "broken": self.broken,
+            **extra,
+        }
+        atomic(self.directory / "pool.json", encoded(data))
+        return data
+
+    async def start(self):
+        async with self.start_lock:
+            if self.closed:
+                raise RuntimeError("Tab pool is closed")
+            if self.windows:
+                return
+            self.directory.mkdir(parents=True, exist_ok=True)
+            self.lifetime = lease(self.workspace / "web/safari.lock", fcntl.LOCK_SH)
+            await self.lifetime.__aenter__()
+            self.checkpoint("opening")
+            try:
+                for index in range(self.window_limit):
+                    count = self.tab_limit // self.window_limit + (
+                        index < self.tab_limit % self.window_limit
+                    )
+                    window = PoolWindow(uuid.uuid4().hex, count)
+                    self.windows.append(window)
+                    self.checkpoint("opening")
+
+                    async def open_window():
+                        window.window = int(await self.helper.call("open", window.token, count))
+                        self.checkpoint("initializing")
+                        await self.helper.call("init", *window.args)
+                        window.status = "idle"
+
+                    await acknowledged(open_window())
+                for slot in range(1, max(w.slots for w in self.windows) + 1):
+                    for window in self.windows:
+                        if slot <= window.slots:
+                            self.available.put_nowait((window, slot))
+                self.event("web.pool_started", self.checkpoint("ready"))
+            except BaseException:
+                await self.close()
+                raise
+
+    async def acquire(self, page):
+        await self.start()
+        if self.broken:
+            raise RuntimeError("Tab pool ownership changed; inspect cleanup receipts")
+        # BrowserService owns admission. Never strand a caller after a slot is
+        # quarantined or accidentally exceed the service's page concurrency.
+        try:
+            window, slot = self.available.get_nowait()
+        except asyncio.QueueEmpty:
+            raise RuntimeError("No idle tab slot; page admission was exceeded") from None
+        token = uuid.uuid4().hex
+        self.active[token] = {"page": page, "window": window.window, "slot": slot}
+        self.checkpoint("active")
+        return window, slot, token
+
+    async def release(self, page):
+        window = page.pool_window
+        if page.tab_token not in self.active:
+            return
+        try:
+            async with window.lock:
+                await self.helper.call(
+                    "reset",
+                    *window.args,
+                    page.slot,
+                    page.tab_token,
+                    page.last_url,
+                    page.navigation_target or page.last_url,
+                )
+                async with asyncio.timeout(10):
+                    while True:
+                        state = await page.state()
+                        if state["native_url"] == state["url"] == window.idle(page.slot):
+                            break
+                        await asyncio.sleep(0.05)
+                page.checkpoint("released")
+                self.available.put_nowait((window, page.slot))
+        except Exception as exc:
+            self.broken = True
+            window.status = "cleanup_needs_review"
+            page.checkpoint("cleanup_needs_review", error=str(exc))
+            raise
+        finally:
+            self.active.pop(page.tab_token, None)
+            page.pool_window = None
+            self.checkpoint("active" if self.active else "idle")
+
+    async def close(self):
+        if self.closed:
+            return
+        if self.active:
+            raise RuntimeError("Drain active tab leases before closing the browser pool")
+        self.closed = True
+        errors = []
+        if self.lifetime:
+            await self.lifetime.__aexit__(None, None, None)
+            self.lifetime = None
+        application = "not_started"
+        exclusive = None
+        if self.windows:
+            exclusive = lease(self.workspace / "web/safari.lock", fcntl.LOCK_EX, timeout=0)
+            try:
+                await exclusive.__aenter__()
+            except TimeoutError:
+                exclusive = None
+                application = "preserved_other_client"
+        try:
+            for window in self.windows:
+                if window.window is None:
+                    continue
+                if window.status == "cleanup_needs_review":
+                    errors.append(f"Window {window.window} ownership changed; preserved")
+                    continue
+                try:
+                    async with window.lock:
+                        result = await self.helper.call(
+                            "close", *window.args, "quit-if-last" if exclusive else "close"
+                        )
+                        if result.strip() == "quit":
+                            application = "quit"
+                        window.status = "closed"
+                except Exception as exc:
+                    window.status = "cleanup_needs_review"
+                    errors.append(str(exc))
+            if self.windows and not errors and exclusive and application != "quit":
+                application = (await self.helper.call("quit-if-empty")).strip()
+        finally:
+            if exclusive:
+                await exclusive.__aexit__(None, None, None)
+        self.event(
+            "web.pool_closed",
+            self.checkpoint(
+                "cleanup_needs_review" if errors else "closed",
+                application=application,
+                errors=errors,
+            ),
+        )
+        if errors:
+            raise RuntimeError("Tab pool cleanup needs review: " + "; ".join(errors))
+
+
+class TabPage(Safari):
+    def __init__(self, pool, operation, settings=None):
+        super().__init__(pool.workspace, operation, settings)
+        self.pool = pool
+        self.native = pool.helper
+        self.root = pool.helper.web
+        self.directory = self.root / "operations" / operation
+        self.pool_window = None
+        self.slot = None
+        self.tab_token = None
+        self.claimed = False
+        self.capturing = False
+        self.loaded_request = None
+
+    def checkpoint(self, status, **extra):
+        return super().checkpoint(
+            status, pool=self.pool.identity, tab_slot=self.slot, tab_lease=self.tab_token, **extra
+        )
+
+    async def __aenter__(self):
+        self.directory.mkdir(parents=True, exist_ok=True)
+        self.pool_window, self.slot, self.tab_token = await self.pool.acquire(self.operation)
+        self.window = self.pool_window.window
+        self.last_url = self.pool_window.idle(self.slot)
+        self.checkpoint("owned")
+        return self
+
+    async def __aexit__(self, *_):
+        if self.pool_window:
+            await acknowledged(self.pool.release(self))
+
+    async def state(self):
+        result = await self.native.call("state", *self.pool_window.args, self.slot)
+        native_url, data = result.split("\n", 1)
+        state = json.loads(data)
+        state["native_url"] = native_url
+        return state
+
+    async def bridge(self, action, *args):
+        window = self.pool_window
+        if action == "eval":
+            return (
+                await self.native.call(
+                    "eval",
+                    *window.args,
+                    self.slot,
+                    self.tab_token,
+                    args[0],
+                    "selected" if self.capturing else "background",
+                )
+            ).strip()
+        if action == "url":
+            state = await self.state()
+            if self.claimed and state["stamp"] != self.tab_token:
+                raise NavigationChanged("Tab document identity changed")
+            return state["url"]
+        if action == "resize":
+            return await self.native.call("resize", *window.args, *args)
+        raise ValueError("Unsupported tab bridge action: " + action)
+
+    async def navigate(self, url):
+        validate_url(url)
+        if self.loaded_request == url and self.claimed:
+            if await self.bridge("url") != self.last_url:
+                raise NavigationChanged("Tab navigated after loading")
+            return await self.metrics()
+        self.navigation_target = url
+        async with self.pool_window.lock:
+            await acknowledged(
+                self.native.call("navigate", *self.pool_window.args, self.slot, self.last_url, url)
+            )
+        self.checkpoint("navigating", requested_url=url)
+        async with asyncio.timeout(self.settings.get("page_timeout_seconds", 20)):
+            while True:
+                await asyncio.sleep(0.35)
+                state = await self.state()
+                if (
+                    state["url"] == state["native_url"]
+                    and state["url"] != self.last_url
+                    and state["ready"] in ("interactive", "complete")
+                ):
+                    async with self.pool_window.lock:
+                        await acknowledged(
+                            self.native.call(
+                                "claim",
+                                *self.pool_window.args,
+                                self.slot,
+                                state["url"],
+                                self.tab_token,
+                            )
+                        )
+                    self.last_url = state["url"]
+                    self.claimed = True
+                    self.loaded_request = url
+                    if not self.last_url.startswith(("http://", "https://")):
+                        raise RuntimeError("Safari navigation failed: " + self.last_url)
+                    await asyncio.sleep(self.settings.get("settle_seconds", 0.6))
+                    self.last = await self.metrics()
+                    if self.last["url"] != self.last_url:
+                        raise NavigationChanged("Tab changed during load settling")
+                    self.checkpoint("loaded", requested_url=url)
+                    return self.last
+
+    async def capture(self, url, destination, **geometry):
+        async with self.document_lock:
+            await self.navigate(url)
+            # Full DOM extraction does not need a visible tab. Only viewport
+            # mutation and screenshots wait for this window's capture mutex.
+            page = await self.evaluate("extract")
+            async with self.pool_window.lock:
+                await self.native.call("select", *self.pool_window.args, self.slot, self.tab_token)
+                self.capturing = True
+                try:
+                    await asyncio.sleep(0.15)
+                    result = await self._capture(url, destination, page=page, **geometry)
+                    result["safari_session"] = (
+                        "ordinary signed-in Safari, leased tab in task-owned window; no cookie export"
+                    )
+                    result["tab_slot"] = self.slot
+                    return result
+                finally:
+                    self.capturing = False
+
+    async def reset(self):
+        await acknowledged(self.pool.release(self))
+        self.pool_window, self.slot, self.tab_token = await self.pool.acquire(self.operation)
+        self.window = self.pool_window.window
+        self.last_url = self.pool_window.idle(self.slot)
+        self.navigation_target = None
+        self.claimed = False
+        self.loaded_request = None
