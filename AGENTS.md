@@ -94,6 +94,11 @@ latest user corrections over inherited v3/v4 assumptions.
   explicit audit. Do not impose parent certification or a verified-flag contract.
 - Keep analytical guidance general: answer the actual question, use judgment about
   relevant detail and implications, and make important uncertainty visible.
+  Sol develops the candidate solution; Astra reviews it backward from the owner's
+  goal through decisive claims, assumptions, evidence and investigation scope.
+  Material weak links prompt concrete checks or a different framing while work
+  remains active. This is ordinary collaboration, not a domain checklist, fixed
+  report schema or separate certification stage.
   Build on supported work and inspect saved evidence when more understanding helps.
   Choose investigation questions and fork ownership from the task; avoid prescribed
   domain checklists or a mandatory extra analysis pass.

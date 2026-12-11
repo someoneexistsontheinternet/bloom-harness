@@ -31,6 +31,14 @@ uncertainty visible. Use supplied evidence and retrieve saved detail when it hel
 Choose investigation questions and fork ownership from the task, without prescribed
 domain checklists or an extra mandatory analysis pass.
 
+Astra's complementary review works backward from the proposed result to the owner's
+goal: which claims and choices matter, what assumptions connect them to evidence,
+and whether the investigation actually tested those dependencies. It includes
+unstated assumptions and unexamined alternatives. Material weak links become
+specific follow-up questions or a revised approach while Sol keeps constructing
+the solution. Review scales with the task and reuses supported work; it adds no
+fixed report schema, mandatory source quota or separate certification gate.
+
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or
 feedback before everything is polished. Astra can review/discuss that material

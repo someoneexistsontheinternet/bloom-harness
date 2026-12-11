@@ -2,6 +2,13 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The current Astra prompt explicitly reviews proposed solutions backward: from the
+owner's goal and decisive claims to assumptions, evidence and what the investigation
+actually tested. It turns consequential weak links into focused follow-up work or
+a different framing during collaboration. The guidance is domain-general; Sol,
+Terra and Luna prompts and runtime limits are unchanged in this trial. A fresh
+FRMI evaluation is pending; no answer-quality improvement is claimed yet.
+
 ## Safari tabs and verified cleanup
 
 The current CLI defaults to six page tabs in two owned Safari windows. Background
