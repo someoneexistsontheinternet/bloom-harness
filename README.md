@@ -2,13 +2,33 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-The current Astra prompt combines backward review with a warm, constructive mentor
-stance toward Sol. It traces proposed conclusions to assumptions and evidence,
-turns consequential weaknesses into specific investigation suggestions or a
-better-supported framing, and preserves useful explanatory context. Sol, Terra and
-Luna prompts and runtime limits are unchanged. This refinement has **not been run
-E2E**; the user explicitly requested the prompt edit without another run. The trial
-below evaluated the preceding wording, not this revision.
+The constructive Astra prompt was tested on a fresh six-window FRMI run at
+`64b621a`. **The E2E did not deliver a user answer.** After **17m25s**, Astra's last
+provider response contained only an `explain_self` batch that quietly edited its
+plan to say the answer was delivered. It emitted no final-field message. The
+successful `notify=false` edit created no continuation, and the non-watch CLI
+exited 0 on quiescence without checking whether the user had received an answer.
+No operator recovery or semantic steering was applied. This delivery boundary is
+unresolved; a successful process exit is not proof of task completion.
+
+The investigation nevertheless produced a stronger Sol handoff: it included the
+November 11 AI/CoreWeave backdrop, customer-built data centers and their reduced
+construction capital burden, and unsigned-lease/year-end site risks. Astra read primary
+remarks, explicitly asked to center the capital-allocation mechanism, and requested
+a bounded check of a conflicting funding headline visible in the activity timeline.
+These are observed constructive-review behaviors, not validated final-answer
+quality or a causal prompt improvement. Models, other role prompts and runtime
+limits were unchanged. The preceding clean trial below answered in 6m14s; this run
+has no answer latency to compare.
+
+All **341 model requests have terminal receipts**: 338 completed and three reader
+attempts failed (two cancelled searches; one repetition guard followed by a
+successful corrective attempt). Four cancelled parent/child tool receipts retain
+uncertainty; two ordinary tool calls failed on a missing local PDF and a non-unique
+plan edit. All 135 task-owned windows closed. Receipt, 444 native activity-view,
+selected-review and 110 timing-controller audits passed. Total input was 9.05M
+tokens versus 5.03M previously; 39 searches produced 130 capture records. Browser
+queue p90/max reached 4m42s/6m27s. The known tab-pool issue remains separate.
 
 A fresh six-window FRMI trial on `25e6804` answered in **6m14s**, exited 0 in
 **10m17s**, and completed all **252 model requests and 253 tool jobs**. All 105
