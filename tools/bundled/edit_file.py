@@ -14,7 +14,7 @@ async def run(
     replacements: list[dict] | None = None,
     notify: bool = True,
 ):
-    """Create/replace a whole text file, or apply small exact replacements [{old,new}] atomically. Each old string must occur exactly once. Whole-file replacement requires its observed SHA-256; replacements may also supply one. Use replacements for plan updates. Set notify=false for bookkeeping whose success needs no new turn: its result stays in your inbox and failures still wake you. Memory edits require full text and owning-model approval."""
+    """Create/replace a whole text file, or apply small exact replacements [{old,new}] atomically. Each old string must occur exactly once. Whole-file replacement requires its observed SHA-256; replacements may also supply one. Use replacements for plan updates. Set notify=false to stage a successful bookkeeping result without its own wake; failures still wake you. Use explain_self.wait=true when deliberately parking after a quiet batch. Memory edits require full text and owning-model approval."""
     if type(notify) is not bool or (text is None) == (replacements is None):
         raise ValueError("Supply either text or replacements, and a boolean notify")
     if Path(path).parts and Path(path).parts[0] in ("memory", "shared"):

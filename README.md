@@ -2,6 +2,21 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+New owner/fork turns now continue after a finished action batch when every result
+is quiet, no final message was sent, and `explain_self.wait` was not set to true.
+One durable continuation returns directly to that identity; it does not wait for
+an unrelated peer, buy a Terra review, or replay the tools. Ready-message guidance
+now puts the actual final reply before optional completion bookkeeping. Explicit
+waits, empty responses, ordinary asynchronous results and already-sent messages
+keep their existing behavior. Historical turns do not acquire new continuations.
+
+All **344 offline tests passed**. Both retained FRMI plan-only action envelopes
+were also replayed in isolated fixtures: each edit executed once, one continuation
+was issued, and a scripted final reply was delivered without another peer message.
+The steering export includes the exact runtime reminder. No external model or
+browser calls were made; this verifies the continuation mechanism, not a new live
+FRMI result or improved answer quality. The historical runs below predate this fix.
+
 An explicitly requested fresh repeat on the **identical `64b621a` source archive**
 delivered an FRMI answer in **9m29s** and exited 0 in **9m30s**. All **209 model
 requests and 215 tool jobs completed**; input was **4.19M tokens**, with 20 searches,

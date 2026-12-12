@@ -149,6 +149,11 @@ def export():
             "src/bloom41/context.py",
             "Action catalog for explain_self.tools_calling",
         ),
+        (
+            "QUIET BATCH CONTINUATION",
+            "src/bloom41/loop.py",
+            "Your tool batch has finished, but that response contained no final message",
+        ),
         ("COMPACTION / HANDOFF MEMO", "src/bloom41/context.py", "Prepare a factual handoff memo"),
         ("SUPPLEMENTAL CONTEXT REQUEST", "src/bloom41/loop.py", "Gather only context useful to"),
         ("MONITORING REMINDER", "src/bloom41/loop.py", "Monitor the latest turn of"),

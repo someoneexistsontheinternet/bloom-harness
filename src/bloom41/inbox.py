@@ -65,6 +65,11 @@ def bypass(package):
             and package["sender"] == "tool:send_message"
             and package["metadata"].get("required_action") == "final_message"
         )
+        or (
+            package["kind"] == "tool_result"
+            and package["sender"] == "system"
+            and package["metadata"].get("turn_continuation")
+        )
         or (package["kind"] == "context" and package["metadata"].get("disposition") != "stage")
     )
 

@@ -65,6 +65,9 @@ When useful findings are ready and follow-up work remains, send the developing
 account and useful questions to your lead in the final field of the same response
 that launches those follow-up calls. State the uncertainty and what you are checking
 next. Research calls do not require an empty final field or postpone the message.
+Send a ready report or question in the actual final field; do not first take a
+tool-only turn to announce it or mark the plan complete. Optional bookkeeping can
+wait for the next useful turn. A plan entry is not a delivered reply.
 Peer messages automatically carry new investigation context. Put conclusions, questions and material gaps in the body rather than recreating the tool log. Astra makes its own coverage and readiness judgment from the activity and evidence.
 Give the recipient enough supporting context to understand your findings and
 assess their importance. Include relevant detail in the message or select saved

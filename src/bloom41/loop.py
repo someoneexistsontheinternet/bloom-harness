@@ -726,6 +726,64 @@ class Loop:
             self.store.event(
                 "job.notified", job["id"], {"woke": bool(wake)}, key="job-notified:" + job["id"]
             )
+        self.continue_quiet_turns()
+
+    def continue_quiet_turns(self):
+        """Finish a new action turn that otherwise has no result capable of waking it."""
+        latest = {turn["scope"]: turn for turn in self.turns()}
+        states = {job["id"]: job for job in self.jobs.states()}
+        for turn in latest.values():
+            if (
+                not turn.get("continue_quiet")
+                or turn["status"] != "completed"
+                or turn.get("superseded")
+                or turn.get("protocol_error")
+                or self.store.read(turn["final"]).decode().strip()
+            ):
+                continue
+            actor = Actor(turn["agent"], turn["branch"])
+            if (
+                actor.scope in self.active
+                or self.actor_blocked(actor)
+                or self.preempted(actor, turn)
+            ):
+                continue
+            note = self.store.by_key("turn-explained:" + turn["id"])
+            if not note or not note["data"].get("executable") or note["data"].get("wait"):
+                continue
+            actions = self.store.json(note["data"]["actions"])
+            if not actions:
+                continue
+            calls = [{"call_id": note["data"]["call_id"]}, *actions]
+            jobs = [states.get(turn_notes.job_id(turn, call)) for call in calls]
+            if any(not job or job["status"] != "completed" for job in jobs):
+                continue
+            quiet = True
+            for job in jobs:
+                notice = self.store.by_key("job-notified:" + job["id"])
+                if not notice or (
+                    notice["data"]["woke"]
+                    and attention(self.package("result_" + digest(job["id"].encode())[:24]))
+                ):
+                    quiet = False
+                    break
+            if not quiet:
+                continue
+            ident = "continue_" + digest(turn["id"].encode())[:24]
+            if self.store.by_key("message-delivered:" + ident):
+                continue
+            self.messages.deliver(
+                "system",
+                actor.scope,
+                "Your tool batch has finished, but that response contained no final message "
+                "and did not explicitly wait. Continue the current work: send any ready message "
+                "in the final field, take a necessary next action, or deliberately park if you "
+                "are waiting. The recorded actions already executed; do not repeat them merely "
+                "to obtain another turn.",
+                message_id=ident,
+                kind="tool_result",
+                metadata={"origin": turn["origin"], "turn_continuation": turn["id"]},
+            )
 
     def preempted(self, actor, turn):
         seen = set(turn["input_ids"])
@@ -857,6 +915,11 @@ class Loop:
                     "reply_to": default_target,
                     "context_request": request_context,
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
+                    # Record the policy before inference. Older completed/prepared
+                    # turns must not acquire new continuations on restart.
+                    "continue_quiet": not request_context
+                    and self.agents.get(actor)["role"] in ("astra", "sol")
+                    and turn_notes.batch_tool(definitions) is not None,
                 }
                 self.store.event(
                     "turn.received",

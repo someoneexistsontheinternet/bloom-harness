@@ -137,7 +137,9 @@ the exact request and answer, new evidence and subsequent native tool history.
 Keep ordinary progress/clarification messages unmarked. New user instructions
 restore the normal working context; all original evidence remains retrievable.
 Deliver a ready answer before optional plan cleanup or memory/index maintenance.
-Independent bookkeeping can accompany the answer in the same response. Review
+Send the actual addressed final message; do not first take a tool-only turn to
+announce delivery or mark the plan complete. A plan entry is not a delivered reply.
+Optional bookkeeping can wait for the next useful turn. Review
 late findings for useful additions as well as corrections. A better explanation of
 a mechanism, consequence or tradeoff can merit an addendum even when the earlier
 statements remain correct.
