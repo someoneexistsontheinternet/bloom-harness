@@ -726,9 +726,9 @@ class Loop:
             self.store.event(
                 "job.notified", job["id"], {"woke": bool(wake)}, key="job-notified:" + job["id"]
             )
-        self.continue_quiet_turns()
+        self.continue_action_turns()
 
-    def continue_quiet_turns(self):
+    def continue_action_turns(self):
         """Finish a new action turn that otherwise has no result capable of waking it."""
         latest = {turn["scope"]: turn for turn in self.turns()}
         states = {job["id"]: job for job in self.jobs.states()}
@@ -756,19 +756,34 @@ class Loop:
                 continue
             calls = [{"call_id": note["data"]["call_id"]}, *actions]
             jobs = [states.get(turn_notes.job_id(turn, call)) for call in calls]
-            if any(not job or job["status"] != "completed" for job in jobs):
+            terminal = TERMINAL if turn.get("continue_staged") else {"completed"}
+            if any(not job or job["status"] not in terminal for job in jobs):
                 continue
-            quiet = True
+            notices, ordinary = [], []
             for job in jobs:
                 notice = self.store.by_key("job-notified:" + job["id"])
-                if not notice or (
-                    notice["data"]["woke"]
-                    and attention(self.package("result_" + digest(job["id"].encode())[:24]))
-                ):
-                    quiet = False
-                    break
-            if not quiet:
+                notices.append(notice)
+                if notice and notice["data"]["woke"]:
+                    packet = self.package("result_" + digest(job["id"].encode())[:24])
+                    if attention(packet):
+                        ordinary.append(packet["id"])
+            if not all(notices):
+                # Accepted effects may still be settling after cancellation.
                 continue
+            if ordinary:
+                if not turn.get("continue_staged"):
+                    continue
+                pending = self.messages.pending(actor)
+                dispositions, active = self.inbox.view(actor, pending)
+                pending_ids = {p["id"] for p in pending}
+                if (
+                    active
+                    or not set(ordinary).issubset(pending_ids)
+                    or any(attention(p) and dispositions.get(p["id"]) != "stage" for p in pending)
+                ):
+                    # Let pending reviews and ordinary delivery finish first.
+                    # Notification intent alone does not guarantee an owner turn.
+                    continue
             ident = "continue_" + digest(turn["id"].encode())[:24]
             if self.store.by_key("message-delivered:" + ident):
                 continue
@@ -782,7 +797,15 @@ class Loop:
                 "to obtain another turn.",
                 message_id=ident,
                 kind="tool_result",
-                metadata={"origin": turn["origin"], "turn_continuation": turn["id"]},
+                metadata={
+                    "origin": turn["origin"],
+                    "turn_continuation": turn["id"],
+                    **(
+                        {"continuation_reason": "staged_results" if ordinary else "quiet_results"}
+                        if turn.get("continue_staged")
+                        else {}
+                    ),
+                },
             )
 
     def preempted(self, actor, turn):
@@ -901,6 +924,11 @@ class Loop:
                     else None
                 )
                 default_target = parent or ("user" if actor.agent == "astra" else "astra")
+                continue_actions = (
+                    not request_context
+                    and self.agents.get(actor)["role"] in ("astra", "sol")
+                    and turn_notes.batch_tool(definitions) is not None
+                )
                 turn = {
                     "id": ident,
                     "agent": actor.agent,
@@ -917,9 +945,8 @@ class Loop:
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
                     # Record the policy before inference. Older completed/prepared
                     # turns must not acquire new continuations on restart.
-                    "continue_quiet": not request_context
-                    and self.agents.get(actor)["role"] in ("astra", "sol")
-                    and turn_notes.batch_tool(definitions) is not None,
+                    "continue_quiet": continue_actions,
+                    "continue_staged": continue_actions,
                 }
                 self.store.event(
                     "turn.received",

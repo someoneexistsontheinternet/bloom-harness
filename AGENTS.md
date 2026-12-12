@@ -80,9 +80,12 @@ latest user corrections over inherited v3/v4 assumptions.
   Use exact edit_file replacements for small plan changes. notify=false explicitly
   stages a successful bookkeeping result without its own wake; errors still need
   attention. An unfinished new owner/fork turn whose entire batch returns quietly
-  gets one durable direct continuation unless it sent a final message or explicitly
+  or whose normal results are all staged gets one durable direct continuation
+  unless it sent a final message or explicitly
   set explain_self.wait=true. Empty responses and explicit waits still park;
-  ordinary results remain asynchronous. Never infer delivery from plan text.
+  ordinary results remain asynchronous. Wait for actual timing decisions and
+  settled result receipts; never equate notification intent with a guaranteed wake.
+  Preserve historical turn policies. Never infer delivery from plan text.
   Send ready final messages before optional bookkeeping. Keep normal notification
   when the result is needed to continue, and
   launch independent research with plan edits rather than waiting on bookkeeping.

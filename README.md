@@ -2,15 +2,24 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-New owner/fork turns now continue after a finished action batch when every result
-is quiet, no final message was sent, and `explain_self.wait` was not set to true.
-One durable continuation returns directly to that identity; it does not wait for
-an unrelated peer, buy a Terra review, or replay the tools. Ready-message guidance
-now puts the actual final reply before optional completion bookkeeping. Explicit
-waits, empty responses, ordinary asynchronous results and already-sent messages
-keep their existing behavior. Historical turns do not acquire new continuations.
+New owner/fork turns now continue after a settled action batch when every result
+is quiet **or Terra has actually staged every normal callback**, no final message
+was sent, and `explain_self.wait` was not set to true. This closes a handoff gap:
+a cancellation-only callback could be marked notified, then staged, leaving its
+sender with no opportunity to send a ready report. Notification intent is no
+longer treated as proof of an owner wake.
 
-All **344 offline tests passed**. Both retained FRMI plan-only action envelopes
+The scheduler waits for pending timing reviews and settled notification receipts.
+Ordinary delivery, new material inputs, explicit waits and already-sent messages
+keep their existing paths. One durable continuation returns to the same identity;
+it does not replay actions or wait for unrelated jobs. Historical turns retain
+their recorded policy. Research role prompts are unchanged.
+
+All **354 offline tests passed**, including staged/delivered callbacks, failed results,
+explicit parking, historical turns, restart and leaf-to-lead handoff. The exact
+cancellation envelope from the stranded FRMI fork was replayed in an isolated
+fixture: one cancellation, one continuation and one scripted report reached its
+lead, retaining the uncertain result. Both retained FRMI plan-only action envelopes
 were also replayed in isolated fixtures: each edit executed once, one continuation
 was issued, and a scripted final reply was delivered without another peer message.
 The steering export includes the exact runtime reminder. Those offline checks made

@@ -230,16 +230,19 @@ answer delivery takes precedence over optional bookkeeping in the agent guidance
 
 The scheduler launches independent tools concurrently, records one native result
 per call and parks without inference. Later results/messages can wake an agent.
-New owner/fork turns also record their quiet-batch continuation policy before
-inference. If a turn emits actions but no final message and does not explicitly
-set explain_self.wait=true, its completed batch cannot silently end the turn when
-every result is quiet. Once those actions have returned, one idempotent system
-input continues that identity directly, without a Terra timing purchase. Existing
-quiet results and queued peer input join that next turn; unrelated work need not
-finish. Normal result/failure notification, explicit waits, empty responses and
-already-sent finals keep their existing behavior. Historical turns without the
-recorded policy do not acquire continuations on restart. The reminder does not
-replay tools, synthesize a message from an explanation, or certify task completion.
+New owner/fork turns record their continuation policy before inference. If a turn
+emits actions but no final message and does not explicitly set explain_self.wait=true,
+its settled batch cannot silently end the turn when every result is quiet or Terra
+has actually staged every normal callback. One idempotent system input continues
+that identity directly, bringing the retained results into the next turn. Pending
+reviews, unreviewed inputs and deliver decisions keep their ordinary asynchronous
+path; unrelated jobs need not finish. Cancellation must settle accepted effects
+before notification. Failure/uncertainty remains visible and never authorizes replay.
+Explicit waits, empty responses and already-sent finals still park normally.
+The staged-result policy is recorded separately from the earlier quiet-only policy,
+so historical prepared/completed turns retain their existing recovery behavior.
+The reminder does not replay tools, synthesize a message from an explanation, or
+certify task completion. Staging arbitrary background still creates no wake timer.
 Terminal tool results return directly to their owner without purchasing another
 Terra context pass. New messages reach their owner immediately, with available
 results in the same turn; optional Terra work cannot hold delivery. Automatic
