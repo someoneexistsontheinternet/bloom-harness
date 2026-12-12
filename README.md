@@ -25,6 +25,26 @@ was issued, and a scripted final reply was delivered without another peer messag
 The steering export includes the exact runtime reminder. Those offline checks made
 no external model or browser calls.
 
+A fresh FRMI run on `7478fbd`, with unchanged research role prompts, delivered in
+**9m01s** and finished in **9m02s**, versus the preceding 10m46s answer. It used
+**179 requests and 3.40M input tokens** (previously 196 and 3.92M). 178 requests
+completed; one Terra timing review ended with a provider 504 and retained
+uncertainty. Its queue failed open, but the retained blocked controller makes the
+CLI exit 2. No operator recovery was used. All 206 tool jobs completed and all 73
+owned Safari windows closed (71 page records plus two replacement windows); the
+preexisting window remained. Receipt, 173 native activity-view, 290 selected-review
+and 52 timing-controller audits passed.
+
+Both research forks' final reports were consumed by Sol; Astra consumed the draft
+and final Sol handoff before answering. Two quiet continuations resumed useful
+handoffs, including the company investigator's completion report. **No staged-result
+continuation was needed in this run**: its direct validation remains the offline
+cancellation replay and regression tests. The answer still missed the November 11
+CoreWeave/AI-sector backdrop and omitted the previous explicit customer-built-data-center /
+lower construction-capital comparison. It retained the main customer/funding story
+and contractual qualifications. This is an observed delivery and timing result,
+not evidence that handoff alone fixes investigation scope or analytical coverage.
+
 A fresh FRMI E2E on `d336fa5` delivered in **10m46s** and exited 0 in **10m47s**,
 with **196 model requests** (194 completed and two cancelled reader attempts).
 All 80 owned windows closed; receipt, 177 native activity-view, 146 selected-review
