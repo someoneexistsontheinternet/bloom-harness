@@ -2,6 +2,14 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Astra's role guidance now emphasizes active understanding of Sol's developing work:
+interpreting the underlying evidence, following useful connections and implications,
+and investigating promising questions directly or with her own forks. Coordination
+applies to specific checks, leaving room for another angle on the same task. Sol
+retains the bulk investigation. This is general prompt guidance, with no required
+fork count or new review workflow. Its live behavioral effect has not been tested;
+the completed FRMI trial below predates this prompt revision.
+
 The `v41-used-evidence-view` trial adds an opt-in presentation for fresh workspaces:
 `--evidence-view used-markdown`. It shows discoveries briefly and automatically
 attaches complete saved readings that an owner/fork opened or referenced to peer
@@ -11,7 +19,7 @@ context are reused. Original JSON, source bytes and audit records remain intact.
 Direct web reads without a completed reading forward their exact saved page instead.
 Reader and file-tool line numbers use one stable index; `↪` marks a display wrap
 without a source newline (two tokens in the bundled tokenizer). Existing workspaces
-keep their recorded presentation. The research role prompts are unchanged.
+keep their recorded presentation. That trial kept the research role prompts unchanged.
 All 370 offline tests passed, including CLI initialization and repeated report
 delivery. A retained-reading replay delivered the previously missed capital detail
 to Astra automatically, with its question and qualifications, in 1,444 text tokens

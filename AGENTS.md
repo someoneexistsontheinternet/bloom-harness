@@ -109,8 +109,11 @@ latest user corrections over inherited v3/v4 assumptions.
   explicit audit. Do not impose parent certification or a verified-flag contract.
 - Keep analytical guidance general: answer the actual question, use judgment about
   relevant detail and implications, and make important uncertainty visible.
-  Sol develops the candidate solution; Astra reviews it backward from the owner's
-  goal through decisive claims, assumptions, evidence and investigation scope.
+  Sol develops the candidate solution; Astra forms her own understanding of the
+  findings, follows useful connections and implications, and works backward through
+  the candidate's claims, assumptions, evidence and investigation scope. Astra can
+  pursue a new angle directly or with her own fork while Sol continues; coordinate
+  specific questions without treating the entire topic as reserved to its lead.
   Astra takes a warm, candid mentor stance: material weak links prompt specific
   suggestions for investigation or a better-supported framing while work remains
   active. Preserve useful explanatory context at the strength its evidence supports.

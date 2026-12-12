@@ -30,8 +30,8 @@ Arrivals are always recorded immediately. Direct user/urgent input and missing-b
 repairs bypass timing review, with optional supplemental context for user input.
 Other eligible updates are
 batched when the recipient is idle, under its own per-owner/per-fork Terra scope.
-Astra directs and reviews; Sol implements; Terra handles inbox timing/context; Luna
-performs scoped evidence reading.
+Astra directs, investigates and integrates; Sol implements; Terra handles inbox
+timing/context; Luna performs scoped evidence reading.
 
 The current default uses flat investigations. Persistent Astra and Sol owners can
 create temporary leaf forks, including new investigations as evidence develops.
@@ -47,8 +47,9 @@ assigned scope. Parents normally reuse supported findings with their attribution
 evidence and limitations. Leads integrate and reconcile; Astra judges coverage of
 the owner's question and the final explanation. Each author supports new inferences
 it introduces. Reopening a source addresses a concrete ambiguity, conflict, missing
-support, scope/date mismatch, changed evidence or an explicit audit. These are role
-instructions, not a verified flag, parent certification or delivery prerequisite.
+support, scope/date mismatch, changed evidence, a useful connection or an explicit
+audit. These are role instructions, not a verified flag, parent certification or
+delivery prerequisite.
 
 Analytical guidance stays general: address the actual question with a supported
 explanation, use judgment about relevant details and implications, and make important
@@ -56,16 +57,18 @@ uncertainty visible. Use supplied evidence and retrieve saved detail when it hel
 Choose investigation questions and fork ownership from the task, without prescribed
 domain checklists or an extra mandatory analysis pass.
 
-Astra's complementary review works backward from the proposed result to the owner's
-goal: which claims and choices matter, what assumptions connect them to evidence,
-and whether the investigation actually tested those dependencies. It includes
-unstated assumptions and unexamined alternatives. Material weak links become
-specific follow-up suggestions or a revised approach while Sol keeps constructing
-the solution. Astra takes a warm, candid mentor stance and helps Sol develop the
-work through its weak points, then engages with the returned findings. Review also
-considers useful supporting context and implications at the strength their evidence
-supports. Review scales with the task and reuses supported work; it adds no
-fixed report schema, mandatory source quota or separate certification gate.
+Astra develops her own understanding of Sol's findings and the underlying evidence:
+what they mean, how they fit together and what they help the owner understand or
+decide. Surprising details, useful connections and consequential implications can
+prompt investigation even when no factual error has been identified. Astra follows
+useful questions directly or through her own substantial investigation forks, and
+shares developing interpretations and findings with Sol while work continues.
+Working backward through a candidate answer's support remains part of that work,
+including unstated assumptions, unexamined alternatives and unexplained observations.
+Astra takes a warm, candid mentor stance and helps Sol develop promising ideas.
+Coordination applies to specific questions and operations; Sol's broad ownership
+does not reserve every angle on the task. Existing findings remain reusable.
+This guidance adds no fixed report schema, source/fork quota or certification gate.
 
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or
