@@ -13,9 +13,25 @@ keep their existing behavior. Historical turns do not acquire new continuations.
 All **344 offline tests passed**. Both retained FRMI plan-only action envelopes
 were also replayed in isolated fixtures: each edit executed once, one continuation
 was issued, and a scripted final reply was delivered without another peer message.
-The steering export includes the exact runtime reminder. No external model or
-browser calls were made; this verifies the continuation mechanism, not a new live
-FRMI result or improved answer quality. The historical runs below predate this fix.
+The steering export includes the exact runtime reminder. Those offline checks made
+no external model or browser calls.
+
+A fresh FRMI E2E on `d336fa5` delivered in **10m46s** and exited 0 in **10m47s**,
+with **196 model requests** (194 completed and two cancelled reader attempts).
+All 80 owned windows closed; receipt, 177 native activity-view, 146 selected-review
+and 55 timing-controller audits passed. Three cancelled parent/child tool receipts
+retain uncertainty. Input was **3.92M tokens**, versus 4.19M in the previous 9m29s
+repeat. The run made 18 searches and 77 capture records.
+
+Astra sent a final message after checking the original filing; it did not emit a
+plan-only ending. **No automatic continuation was triggered**, so the live run
+demonstrates delivery but does not exercise the fallback. The two offline retained
+ending replays remain its direct validation. No semantic steering or operator
+recovery was used. The answer restored the explicit customer-built-data-center /
+lower construction-capital explanation and careful cash-receipt wording. It still
+left November 11 unattributed and omitted the known CoreWeave/AI-sector backdrop
+and detailed year-end site risk. This is one observed rollout, not a reliability
+or causal speed claim. The historical runs below predate the fix.
 
 An explicitly requested fresh repeat on the **identical `64b621a` source archive**
 delivered an FRMI answer in **9m29s** and exited 0 in **9m30s**. All **209 model
