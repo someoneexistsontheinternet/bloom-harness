@@ -2,6 +2,29 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+An explicitly requested fresh repeat on the **identical `64b621a` source archive**
+delivered an FRMI answer in **9m29s** and exited 0 in **9m30s**. All **209 model
+requests and 215 tool jobs completed**; input was **4.19M tokens**, with 20 searches,
+75 capture records and all 85 owned windows closed. Receipt, 231 native activity
+views, 253 selected-review observations and 67 timing decisions passed their audits.
+
+The completion hazard nevertheless recurred: Astra emitted another quiet plan-only
+turn with no final message. This time a separate Sol follow-up was already waiting,
+so Astra received a new turn and sent its answer. The run demonstrates successful
+delivery with that queued input, not a repaired completion boundary. No prompt,
+runtime change, operator recovery, answer hint or prior evidence seed was used.
+
+The delivered answer retained the main customer/funding story and contractual
+qualifications, but omitted the first attempt's CoreWeave/AI-sector backdrop,
+explicit customer-built-data-center capital comparison and year-end site deadline.
+The original filing risk was available, and the saved Stocktwits reading already
+said the customer was expected to build its own data centers. A separate attempt
+to download official remarks failed because the sandbox denied OpenSSL's config
+file; two calculation commands also initially used unavailable `python`. These
+were nonzero shell results inside completed jobs. The smaller, faster investigation
+did not retain the first handoff's explanatory coverage, and one successful repeat
+does not establish reliability. Both recordings and the failed run below remain.
+
 The constructive Astra prompt was tested on a fresh six-window FRMI run at
 `64b621a`. **The E2E did not deliver a user answer.** After **17m25s**, Astra's last
 provider response contained only an `explain_self` batch that quietly edited its
