@@ -7,6 +7,7 @@ from pathlib import Path
 from .agents import Actor, Agents, PROFILES
 from . import reports
 from .evidence import SearchResult
+from .evidence_view import EvidenceView, Seen, enabled
 from .models import final_text, visible
 from .messages import Messages
 from .references import project
@@ -23,6 +24,7 @@ class Context:
         self.store = store
         self.agents = Agents(store)
         self.expanded_cache = {}
+        self.evidence = EvidenceView(store)
 
     def memory(self, actor):
         """Accepted file revisions plus an L2 retrieval index, refreshed only at boundaries."""
@@ -427,6 +429,11 @@ class Context:
             for r in self.store.events("source.named")
         }
         found, cache = set(), self.expanded_cache
+        if enabled(self.store):
+            for view in self.evidence.seen(items).views:
+                checksum, section = view.rsplit(":", 1)
+                if section in ("all", "passages"):
+                    found.add(("source:" + checksum, section))
         for item in items:
             if not isinstance(item.get("content"), list):
                 continue
@@ -469,11 +476,15 @@ class Context:
         shown_readings=None,
         shown_activity=None,
         shown_details=None,
+        shown_evidence=None,
     ):
         activity = shown_activity if shown_activity is not None else {}
         details = shown_details if shown_details is not None else set()
         shown_results = set(shown_readings or ())
         exposed = set()
+        modern = self.evidence.applies(package["recipient"])
+        actor = self.evidence.actor(package["recipient"]) if modern else None
+        evidence = shown_evidence if shown_evidence is not None else Seen()
         parts = [
             {
                 "type": "input_text",
@@ -522,6 +533,13 @@ class Context:
                     + short
                 ),
             }
+            if modern and item.get("source_view"):
+                text = self.evidence.file(
+                    actor, self.store.json(item["source"]), evidence, dedup=True
+                )
+                if text:
+                    parts.extend([label, {"type": "input_text", "text": text}])
+                continue
             if item.get("reading_view"):
                 section = item["reading_view"]
                 if section == "passages" and reference_id in complete:
@@ -529,6 +547,14 @@ class Context:
                 if (reference_id, "all") in details or (reference_id, section) in details:
                     continue
                 reading = SearchResult(self.store.read(item["source"]))
+                if modern:
+                    text = self.evidence.full(actor, reading, evidence, section=section)
+                    if text:
+                        parts.extend([label, {"type": "input_text", "text": text}])
+                    details.add((reference_id, section))
+                    shown_results.add(reference_id)
+                    exposed.add(reference_id)
+                    continue
                 parts.extend(
                     [
                         label,
@@ -559,6 +585,13 @@ class Context:
                 if item.get("preview") and reference_id not in shown_results:
                     preview = item["preview"]
                     reading = SearchResult.maybe(self.store.read(item["source"]))
+                    if reading and modern:
+                        text = self.evidence.full(actor, reading, evidence, section="summary")
+                        if text:
+                            parts.extend([label, {"type": "input_text", "text": text}])
+                        shown_results.add(reference_id)
+                        exposed.add(reference_id)
+                        continue
                     if reading and not legacy_paths:
                         preview = reading.preview(render=render)
                     parts.append(label)
@@ -577,6 +610,13 @@ class Context:
                 continue
             raw = self.store.read(item["source"])
             if media in ("image/png", "image/jpeg", "image/webp", "image/gif"):
+                if modern:
+                    if (
+                        item["source"]["sha256"] in evidence.images
+                        and package["sender"] != "tool:read_file"
+                    ):
+                        continue
+                    evidence.images.add(item["source"]["sha256"])
                 parts.append(label)
                 parts.append(
                     {
@@ -592,6 +632,25 @@ class Context:
                         try:
                             value = json.loads(raw)
                             reading = SearchResult.maybe(raw)
+                            if modern:
+                                rendered = (
+                                    self.evidence.full(actor, reading, evidence, section="summary")
+                                    if reading
+                                    else self.evidence.tool(
+                                        actor, value, package["sender"], evidence
+                                    )
+                                    if "job" in item and not item.get("provenance", {}).get("path")
+                                    else None
+                                )
+                                if reading or rendered is not None:
+                                    if rendered:
+                                        parts.extend(
+                                            [label, {"type": "input_text", "text": rendered}]
+                                        )
+                                    if reading:
+                                        shown_results.add(reading.result_id)
+                                        exposed.add(reading.result_id)
+                                    continue
                             if reading:
                                 if reading.result_id in shown_results:
                                     continue
@@ -664,9 +723,14 @@ class Context:
         )
         previous_readings, previous_activity = readings.copy(), activity.copy()
         details = self.reading_details(items)
+        evidence = self.evidence.seen(items) if self.evidence.applies(actor.scope) else None
         for package in packages:
             incoming = self.content(
-                package, shown_readings=readings, shown_activity=activity, shown_details=details
+                package,
+                shown_readings=readings,
+                shown_activity=activity,
+                shown_details=details,
+                shown_evidence=evidence,
             )
             items.append(incoming)
             details.update(self.reading_details([incoming]))

@@ -2,6 +2,46 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The `v41-used-evidence-view` trial adds an opt-in presentation for fresh workspaces:
+`--evidence-view used-markdown`. It shows discoveries briefly and automatically
+attaches complete saved readings that an owner/fork opened or referenced to peer
+updates. Markdown views retain questions, selected quotations, surrounding context
+and qualifications; source ranges already present in the recipient's actual working
+context are reused. Original JSON, source bytes and audit records remain intact.
+Direct web reads without a completed reading forward their exact saved page instead.
+Reader and file-tool line numbers use one stable index; `↪` marks a display wrap
+without a source newline (two tokens in the bundled tokenizer). Existing workspaces
+keep their recorded presentation. The research role prompts are unchanged.
+All 370 offline tests passed, including CLI initialization and repeated report
+delivery. A retained-reading replay delivered the previously missed capital detail
+to Astra automatically, with its question and qualifications, in 1,444 text tokens
+and no additional reader call. An initial live trial exposed a report-key collision;
+it was stopped, preserved separately, and fixed with a regression before the fresh
+evaluation below. It is not an answer-quality comparison.
+
+The fresh original-question FRMI trial `local-20261213_065102_939040`, frozen as
+`270b84e+snapshot-6498c498effa` before a commit, answered in **11m37s** and exited 0
+in **12m55s**. It restored the explicit customer-built-facilities / lower capital
+requirement explanation, distinguishing the previously announced strategy from
+November's specific customer commitments. Contract and funding qualifications
+remained. It still missed the November 11 CoreWeave/sector backdrop.
+
+That narrow analytical improvement came with higher cost: **277 requests and
+5.99M input tokens**, versus 179 and 3.40M in the prior 9m01s answer. The trial made
+30 searches and 116 captures, versus 17 and 72. Astra's final input estimate was
+79.6k tokens, including 50.0k evidence-view text tokens and 52 complete readings.
+Live presentation audits checked 72 Astra/Sol requests with no repeated source
+ranges in automatic handoffs or missing reading questions/qualifications. All 277
+model requests have terminal receipts (276 completed, one cancelled reader); two
+cancelled parent/child tool receipts retain uncertainty. All 126 owned Safari
+windows closed and the preexisting window remained. Receipt, activity, selected
+review, timing-controller and handoff audits passed; no operator recovery was used.
+
+This preserves an opt-in experiment, not a default change or an efficiency claim.
+Research choices differed, and Sol also described the mechanism in its authored
+handoff: one rollout cannot attribute the better wording to automatic forwarding
+alone. The source-range audit does not equate different captures or interpretations.
+
 New owner/fork turns now continue after a settled action batch when every result
 is quiet **or Terra has actually staged every normal callback**, no final message
 was sent, and `explain_self.wait` was not set to true. This closes a handoff gap:

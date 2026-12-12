@@ -5,8 +5,9 @@ import json
 from pathlib import Path
 import re
 
-from .agents import Agents
+from .agents import Actor, Agents
 from .evidence import SearchResult
+from .evidence_view import enabled
 from .messages import Messages
 from .references import MENTION
 from . import reports
@@ -388,6 +389,40 @@ class Delivery:
         metadata = dict(turn.get("message_metadata", {}))
         if recipient != "user":
             trace = reports.build(self.store, actor, turn, recipient, job["id"])
+            branch = self.store.latest("branch.created", recipient)
+            target = Actor(branch["data"]["owner"], recipient) if branch else Actor(recipient)
+            if (
+                enabled(self.store)
+                and self.agents.get(actor)["role"] in ("astra", "sol")
+                and self.agents.get(target)["role"] in ("astra", "sol")
+            ):
+                for ref in trace.get("used_readings", []):
+                    try:
+                        selected = await self.attach_file(
+                            actor, job, {"path": ref, "reference": True, "reading_view": "all"}
+                        )
+                    except (FileNotFoundError, PermissionError) as exc:
+                        missing.append({"source_id": ref, "error": str(exc)})
+                        continue
+                    for ident in [selected["id"], *selected.get("related", [])]:
+                        if ident not in attachments:
+                            attachments.append(ident)
+                            items.append(self.store.by_key(ident)["data"])
+                metadata["used_readings"] = trace.get("used_readings", [])
+                for ref in trace.get("used_source_pages", []):
+                    try:
+                        selected = await self.attach_file(actor, job, {"path": ref})
+                    except (FileNotFoundError, PermissionError) as exc:
+                        missing.append({"source_id": ref, "error": str(exc)})
+                        continue
+                    for ident in [selected["id"], *selected.get("related", [])]:
+                        if ident not in attachments:
+                            attachments.append(ident)
+                            item = self.store.by_key(ident)["data"]
+                            items.append(
+                                {**item, "source_view": True} if ident == selected["id"] else item
+                            )
+                metadata["used_source_pages"] = trace.get("used_source_pages", [])
             record = await self.attach_value(
                 actor, job, {"name": "activity-timeline.json", "value": trace}
             )

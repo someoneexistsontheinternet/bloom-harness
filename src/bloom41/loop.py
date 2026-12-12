@@ -19,6 +19,7 @@ from .reader_watch import ReaderReviews
 from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
+from .evidence_view import configure
 
 
 class Loop:
@@ -31,8 +32,14 @@ class Loop:
         trusted_tools=False,
         services=None,
         output=None,
+        evidence_view=None,
     ):
         self.store = Store(root)
+        try:
+            configure(self.store, evidence_view)
+        except ValueError:
+            self.store.close()
+            raise
         self.agents = Agents(self.store)
         self.agents.bootstrap()
         for row in self.store.events("branch.created"):

@@ -53,6 +53,13 @@ latest user corrections over inherited v3/v4 assumptions.
   existing access grants, private memory boundaries and independent identity lifetime.
   Transitive evidence grants do not imply inline previews. Deduplicate views only
   against evidence actually present in the current working context.
+  The opt-in used-markdown trial forwards opened/referenced saved readings and
+  preserves full evidence content in Markdown. Receipt-verified source-range
+  coverage, not reading ID alone, controls repeated passages. Summary exposure
+  never claims passage exposure. Routine audit metadata stays retrievable by ID.
+  Keep discovery entries brief, private memory excluded, and new questions and
+  qualifications intact. Synthetic source-line wraps use the two-token ↪ marker;
+  source bytes and character-coordinate maps remain authoritative internally.
   send_message attachments.review explicitly expands selected saved readings or
   passages with their question and qualifications. attachments.references stays
   compact. A prior summary must not suppress an explicitly requested full view.

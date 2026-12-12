@@ -5,6 +5,7 @@ import json
 import sys
 
 from bloom41.agents import Actor
+from bloom41.evidence import NumberedSource
 from bloom41.loop import Loop
 from test_delivery import done, turn
 from test_models_context import Scripted
@@ -16,9 +17,14 @@ async def test_large_file_pages_preserve_exact_requested_range_without_readers(t
     text = "outside prefix\r\n" + ('quoted "x" \\ café ' * 5000) + "\r\noutside suffix\n"
     path = loop.agents.path(owner) / "work/source.txt"
     path.write_bytes(text.encode())
+    indexed = NumberedSource.index(text)
+    final_body_line = len(indexed.ends) - 1
+    assert final_body_line > 2  # One large physical paragraph spans stable logical lines.
     await loop.jobs.start()
     try:
-        first = loop.jobs.submit(owner, "read_file", {"path": "source.txt", "start": 2, "end": 2})
+        first = loop.jobs.submit(
+            owner, "read_file", {"path": "source.txt", "start": 2, "end": final_body_line}
+        )
         record = await done(loop.jobs, first["id"])
         assert record["status"] == "completed", record
         result = loop.store.json(record["result"])

@@ -8,6 +8,7 @@ import sys
 
 from .agents import Agents
 from .loop import Loop
+from .evidence_view import configure
 from .messages import Messages
 from .models import Responses
 from .store import Store, uid
@@ -84,6 +85,7 @@ async def execute(args):
         heartbeat=0.01 if args.command == "demo" else args.heartbeat,
         trusted_tools=args.trusted_tools,
         output=lambda text: print(text, flush=True),
+        evidence_view=args.evidence_view,
     )
     browser = browser_service(args, loop.store)
     loop.services["safari"] = browser
@@ -176,6 +178,11 @@ def main():
         help="Reuse a separately prepared Safari helper root; evidence stays in --root",
     )
     parser.add_argument("--provider", choices=("codex", "openai"), default="codex")
+    parser.add_argument(
+        "--evidence-view",
+        choices=("legacy", "used-markdown"),
+        help="Select evidence presentation for a fresh workspace; later runs retain it",
+    )
     parser.add_argument("--browser-mode", choices=("tabs", "windows"), default="tabs")
     parser.add_argument(
         "--browser-tabs", type=int, default=DEFAULT_TABS, help="Concurrent page tabs (default: 6)"
@@ -247,6 +254,7 @@ def main():
             raise SystemExit(asyncio.run(execute(args)))
         store = Store(args.root)
         try:
+            configure(store, args.evidence_view)
             if args.command == "browser":
                 from bloom_safari.safari_helper import SafariHelper, prepare
                 from bloom_safari.tab_helper import TabHelper

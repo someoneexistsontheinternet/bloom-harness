@@ -1,5 +1,30 @@
 # The v4.1 implementation contract
 
+The used-markdown experiment is selected once at fresh workspace creation with
+`--evidence-view used-markdown`; existing workspaces cannot silently change policy.
+Its model-facing evidence has a small YAML header and ordinary Markdown body.
+Source/reading IDs, question, selected quotes, surrounding summaries, material
+qualifications and image references remain visible. Capture geometry and reader
+purchase metadata remain in the immutable reading instead of every context copy.
+Brief discovery views do not claim that the recipient has seen the detailed evidence.
+
+Owner/fork peer messages automatically carry readings explicitly opened/extracted
+or referenced in authored work within the current assignment. A child’s used
+readings propagate through its delivered report even if the lead does not cite them
+again. Private memory/history readings remain excluded. Raw web-file pages are a
+fallback when no corresponding completed reading exists; unrelated work-file reads
+are not automatically broadcast. No extra reader call or report acceptance gate is
+introduced. Message text stays exactly as authored.
+
+Presentation receipts bind exact displayed text to immutable source spans and
+reading views. Only receipts whose text is actually present in the current native
+input contribute coverage; delivery alone, fabricated front matter and discarded
+pre-compaction context do not. Overlapping ranges can be reused across readings
+and direct source reads while new questions, interpretations and caveats remain.
+Canonical JSON and native histories are unchanged. File retrieval and Luna use
+the same stable logical-line index; unusually long rows are split before selection,
+with `↪` marking that no physical source newline exists at the display boundary.
+
 The common loop is filesystem inbox → Terra timing decision → agent → outbound.
 Arrivals are always recorded immediately. Direct user/urgent input and missing-body
 repairs bypass timing review, with optional supplemental context for user input.

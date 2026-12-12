@@ -4,7 +4,8 @@ from pathlib import Path
 import json
 
 from .evidence import SearchResult
-from .references import FULL, project
+from .references import FULL, MENTION, project
+from .evidence_view import enabled
 from .store import encoded
 
 
@@ -313,6 +314,118 @@ def build(store, actor, turn, recipient, current_job):
                         findings.setdefault(
                             finding["result_id"], {**finding, "obtained": set(finding["obtained"])}
                         )
+    used_readings, used_pages = [], set()
+    if enabled(store):
+        names = {
+            e["data"]["prefix"] + str(e["seq"]): "source:" + e["subject"]
+            for e in events
+            if e["kind"] == "source.named"
+        }
+        used, prose = {}, []
+        web_sources = {
+            "source:" + e["data"]["source"]["sha256"]
+            for e in events
+            if e["kind"] == "web.file" and e["data"]["path"].endswith("page.txt")
+        }
+        page_results = {
+            e["data"]["job"]: e["data"]["source"]
+            for e in events
+            if e["kind"] == "attachment.value" and e["data"].get("job") in jobs
+        }
+
+        def mark(ref, seq):
+            if not isinstance(ref, str):
+                return
+            tail = ref.removeprefix("source:").rsplit("/", 1)[-1]
+            canonical = names.get(tail, ref if FULL.fullmatch(ref) else "source:" + tail)
+            used[canonical] = max(seq, used.get(canonical, 0))
+
+        def mentioned(text, seq):
+            prose.append((text, seq))
+            for ref in MENTION.findall(text):
+                mark(ref, seq)
+
+        for e in events:
+            d = e["data"]
+            if e["kind"] == "turn.explained" and d["turn"] in selected:
+                mentioned(store.read(d["explanation"]).decode(), e["seq"])
+                for action in d.get("tools_calling", []):
+                    if not isinstance(action, dict):
+                        continue
+                    args = action.get("arguments", {})
+                    if (
+                        action["name"] == "edit_file"
+                        and "memory" not in Path(args.get("path", "")).parts
+                    ):
+                        mentioned(args.get("text") or "", e["seq"])
+                        for change in args.get("replacements", []):
+                            mentioned(change.get("new", ""), e["seq"])
+            elif e["kind"] == "message.prepared" and e["subject"] in inputs:
+                for ref in d["metadata"].get("used_readings", []):
+                    mark(ref, e["seq"])
+                granted_pages = {
+                    "source:" + a["source"]["sha256"]
+                    for a in d["attachments"]
+                    if a.get("source_view")
+                }
+                used_pages.update(
+                    ref
+                    for ref in d["metadata"].get("used_source_pages", [])
+                    if ref in granted_pages
+                )
+        for ident, t in selected.items():
+            if t.get("final"):
+                mentioned(
+                    store.read(t["final"]).decode(), first_turn.get(ident, {"seq": through})["seq"]
+                )
+        for e in jobs.values():
+            j = e["data"]
+            if j.get("parent") or j["status"] != "completed":
+                continue
+            args = j["arguments"]
+            if j["name"] in ("read_file", "read_result", "extract"):
+                for field in ("path", "result_id"):
+                    mark(args.get(field), e["seq"])
+                if j.get("result"):
+                    result = store.json(j["result"])
+                    if isinstance(result, dict):
+                        mark(result.get("source_id"), e["seq"])
+                        mark(result.get("result_id"), e["seq"])
+                        if (
+                            j["name"] == "read_file"
+                            and result.get("source_id") in web_sources
+                            and j["id"] in page_results
+                        ):
+                            used_pages.add("source:" + page_results[j["id"]]["sha256"])
+            elif j["name"] == "search" and args.get("urls"):
+                mentioned("\n".join(args["urls"]), e["seq"])
+        for finding in findings.values():
+            seq = max(
+                finding.get("used_seq", 0),
+                used.get(finding["result_id"], 0),
+                used.get(finding["source_id"], 0),
+                max(
+                    (seq for text, seq in prose if finding.get("url") and finding["url"] in text),
+                    default=0,
+                ),
+            )
+            if seq:
+                finding.update(used=True, used_seq=seq, revision=max(seq, finding["revision"]))
+                used_readings.append(finding["result_id"])
+        curated_sources = {f["source_id"] for f in findings.values() if f.get("used")}
+        valid_pages = set()
+        for ref in used_pages:
+            try:
+                page = store.json({"sha256": ref.removeprefix("source:")})
+                if (
+                    isinstance(page, dict)
+                    and page.get("source_id") in web_sources
+                    and page["source_id"] not in curated_sources
+                ):
+                    valid_pages.add(ref)
+            except (ValueError, OSError, UnicodeError):
+                continue
+        used_pages = valid_pages
     for finding in findings.values():
         finding["obtained"] = sorted(finding["obtained"])
     latest = {}
@@ -326,6 +439,8 @@ def build(store, actor, turn, recipient, current_job):
     )
     steps, findings, children = delta["steps"], delta["findings"], delta["forks"]
     references = {f["result_id"] for f in findings}
+    references.update(used_readings)
+    references.update(used_pages)
     for child in children:
         # Forward only new child packages; previous-delta pointers are retrieval
         # links, deliberately absent from reference_files to avoid recursive growth.
@@ -338,6 +453,11 @@ def build(store, actor, turn, recipient, current_job):
         "origin": origin,
         "report_turn": turn["id"],
         "through_receipt": through,
+        **(
+            {"used_readings": sorted(used_readings), "used_source_pages": sorted(used_pages)}
+            if enabled(store)
+            else {}
+        ),
         "previous": previous_trace,
         "scope": "Current recorded assignment"
         if origin

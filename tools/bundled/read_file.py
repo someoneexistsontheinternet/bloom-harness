@@ -2,6 +2,8 @@ import hashlib
 import json
 from bisect import bisect_left, bisect_right
 
+from bloom41.evidence import FORMAT, NumberedSource
+
 INTERACTIVE = True
 
 
@@ -13,7 +15,7 @@ async def run(
     start_char: int | None = None,
     end_char: int | None = None,
 ):
-    """Read exact text without inference, list a directory, or expose a native image. Use 1-based inclusive line ranges OR 0-based half-open character ranges. Large ranges return an exact page with next_start_char and requested_end_char; continue with those character bounds. Paths accept granted short s/r references, legacy source:<sha256> IDs, work-relative paths, or explicit memory/tools/inbox/history paths."""
+    """Read exact text without inference, list a directory, or expose a native image. Use 1-based inclusive source line ranges, with long physical lines split into the same stable logical lines used by readers; ↪ marks a display wrap without a source newline. Large reads are paginated. Character bounds remain available for exact byte-preserving text slices. Paths accept granted short s/r references, legacy source:<sha256> IDs, work-relative paths, or explicit memory/tools/inbox/history paths."""
     target = tool.path(path)
     if target.is_dir():
         return {
@@ -32,11 +34,8 @@ async def run(
             "sha256": hashlib.sha256(raw).hexdigest(),
         }
     text = raw.decode()
-    lines = text.splitlines(keepends=True)
-    ends, position = [], 0
-    for line in lines:
-        position += len(line)
-        ends.append(position)
+    document = NumberedSource.index(text)
+    ends = list(document.ends)
     if start_char is not None or end_char is not None:
         if start != 1 or end is not None:
             raise ValueError("Choose line bounds or character bounds, not both")
@@ -45,11 +44,12 @@ async def run(
             raise ValueError("Character bounds are outside the file")
         first_line, last_line = None, None
     else:
-        last = len(lines) if end is None else end
-        if start < 1 or last < start and lines or start > len(lines) + 1:
+        last = len(ends) if end is None else end
+        if start < 1 or last < start and ends or start > len(ends) + 1:
             raise ValueError("Invalid 1-based inclusive line range")
-        left, right = len("".join(lines[: start - 1])), len("".join(lines[:last]))
-        first_line, last_line = start, min(last, len(lines))
+        left = document.line_start(start)
+        right = ends[min(last, len(ends)) - 1] if ends and last else 0
+        first_line, last_line = start, min(last, len(ends))
     checksum = hashlib.sha256(raw).hexdigest()
     result = {
         "path": str(target),
@@ -60,7 +60,8 @@ async def run(
         "start_char": left,
         "requested_end_char": right,
         "total_chars": len(text),
-        "total_lines": len(lines),
+        "total_lines": len(ends),
+        "line_format": FORMAT,
         "reference_files": [str(target)],
     }
     # Bound the serialized page as well as its text. Quotes/newlines in a JSON
@@ -78,6 +79,12 @@ async def run(
             low = take
         else:
             high = take - 1
+    # Prefer a complete logical line at a pagination boundary. Explicit character
+    # requests still retain their exact requested endpoint when it fits.
+    if low < right:
+        boundary = bisect_right(ends, low)
+        if boundary and ends[boundary - 1] > left:
+            low = ends[boundary - 1]
     return {
         **result,
         "text": text[left:low],
@@ -85,4 +92,5 @@ async def run(
         "end": bisect_left(ends, low) + 1 if low > left else 0,
         "end_char": low,
         "next_start_char": low if low < right else None,
+        "next_start_line": bisect_right(ends, low) + 1 if low < right else None,
     }
