@@ -8,8 +8,44 @@ explicit contiguous coverage and a bottom-corner margin. Tab navigation, ownersh
 claiming, release and final text refresh can overlap another tab's visible capture;
 selection, resize and screenshots retain the per-window mutex and native lease
 checks. Observed window clamps and sticky-header offsets are reused only after
-checking the current geometry. All 410 offline tests pass. Live capture parity, throughput
-measurement and the same-prefix AVGO repeat are still pending; no speedup is claimed.
+checking the current geometry. All 410 offline tests pass. On the fixed six-page
+native fixture, optimized tabs took **19.12s / 107 native calls**, versus original
+tabs at **30.29s / 169 calls** and original windows at **34.24s / 156 calls**.
+Full source text matched byte-for-byte; lazy content, tables, native-image ranges
+and owned cleanup passed. Optimized windows took 18.67s, slightly faster than tabs
+on this fixture. These single measurements isolate local capture overhead, not
+real-site or model latency. Native queued-page cancellation, promotion and active
+job cleanup also passed.
+
+The AVGO repeat restored the exact pre-AVGO FRMI state and excluded the earlier
+AVGO answer. It answered in **22m43s**, versus **21m09s** before, added a useful
+financing-attribution clarification at **24m30s**, and exited 0 at **24m35s**
+(previously 25m30s). It retained the November 11 CoreWeave/AI-sector backdrop and
+Fermi's customer-built-facilities/lower-capital explanation. The identical answer
+reached Sol for review, which returned useful feedback. The 21,783 original
+immutable files verified unchanged; continuity, relay, routing, evidence and
+controller audits passed.
+
+This is **not an end-to-end answer-speed improvement**. Median content-page queue
+wait fell from 147.7s to 131.0s, but slot occupancy rose from 75.4s to 78.0s.
+Maximum page queue wait was 538.4s versus 598.7s. The two-window pool added a median
+27.1s capture-lock wait. Native commands had 2.52s median caller-observed latency
+against 0.17s execution and 0.20s native queue timing; these overlapping measures
+are not additive. A read-only reproduction of the scheduler's repeated full
+turn-state scans took 3.51s for two lookups across each of 12 scopes. This identifies
+additional synchronous scheduler work to investigate, not a measured attribution
+of the entire browser delay. No scheduler/Terra change was included in this trial.
+
+The repeat used 24 browser operations and 81 source records, versus 28 and 99.
+Two candidate promotions and four queued-page cancellations were exercised live;
+late-admission rejection is covered by focused tests, not observed in this run.
+All 94 opened tab leases were released and both owned windows closed, preserving
+two preexisting windows. All **234 model requests have terminal receipts**: 233
+completed and one reader deliberately cancelled with its owning search. Tools
+ended as 228 completed, two cancelled and two uncertain cancellation receipts;
+those uncertainties remain preserved. There were no receipt replays or operator
+inference recovery. Research/provider variation prevents a causal whole-run speed
+claim. This run is `local-20261213_190440_427986`, frozen source `e86cb88`.
 
 Searches expose multi-page candidates as non-waking availability updates. The
 standalone `browser_pages` tool lists this identity's live pages and can promote or
