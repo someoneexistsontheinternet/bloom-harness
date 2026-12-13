@@ -10,11 +10,25 @@ attachments. An absent header no longer replaces those destinations with the
 parent fallback. Explicit new routing and new user directions take precedence;
 ambiguous repair batches request an address. The decision is frozen before sends,
 and only delivered same-question drafts are marked used. Outgoing `reply_to`
-identifies the actual sender. Focused offline checks pass; a fresh FRMI routing
-trial is pending. The previous trial below verified only Astra's answer-copy case,
-not all peer routing.
+identifies the actual sender. Sixty-eight focused offline checks pass, and replay
+of all eight historical repair cases corrects all five wrong destinations.
 
-The fresh FRMI E2E on `8db49cc` exercised that recovery path: Astra first issued two
+The fresh routing trial on `57a5bae` answered in **9m41s** and exited 0 in **10m05s**:
+**238 completed model requests, 264 completed tool jobs and 5.16M input tokens**,
+with no failures or unsettled receipts. All eleven repair responses with final
+bodies reached their recorded recipients; fifteen draft intents resolved. Two
+preparations remained unused after tools-only responses, and are not counted as
+delivered. All 87 owned Safari windows closed; two preexisting windows remained.
+
+The exact answer reached Sol for a 19.4-second review, which completed empty.
+The answer retained the lower construction-capital explanation and again omitted
+the November 11 sector backdrop. This verifies transport recovery, not improved
+coverage or useful peer feedback. The answer was 49.6 seconds later than the prior
+run; research choices and provider timings make this observational, not causal.
+The latest context audit proposes compact operational aliases/headers/status rows;
+those format changes remain offline estimates, not installed runtime behavior.
+
+The preceding FRMI E2E on `8db49cc` exercised only the answer-copy recovery path: Astra first issued two
 bodyless sends, then supplied a plain final. The exact answer reached Sol at
 **8m49s** and the user at **8m51s**. Sol consumed it in a **21.2-second** turn that
 completed normally with empty final text and no tools. The CLI exited 0 at
