@@ -26,6 +26,16 @@ the same stable logical-line index; unusually long rows are split before selecti
 with `↪` marking that no physical source newline exists at the display boundary.
 
 The common loop is filesystem inbox → Terra timing decision → agent → outbound.
+
+Browser timing receipts keep per-page phase durations and native-action dispatch,
+queue and execution observations, without copying source bodies into telemetry.
+These intervals can be nested and must not be summed as elapsed time. Capture uses
+the available viewport in contiguous image segments, excluding rounded bottom
+corners and repeated sticky-header regions. Background tab navigation, lease
+claiming/reset and final DOM extraction do not hold the visible-capture mutex;
+selection, viewport changes and screenshots do. Native layout/document checks and
+acknowledged cancellation remain authoritative.
+
 Arrivals are always recorded immediately. Direct user/urgent input and missing-body
 repairs bypass timing review, with optional supplemental context for user input.
 Other eligible updates are

@@ -2,6 +2,14 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Browser capture now records page phases and native-command timing metadata without
+retaining duplicate DOM payloads. Image strips use the available viewport with
+explicit contiguous coverage and a bottom-corner margin. Tab navigation, ownership
+claiming, release and final text refresh can overlap another tab's visible capture;
+selection, resize and screenshots retain the per-window mutex and native lease
+checks. Fifty-three focused offline checks pass. Live capture parity, throughput
+measurement and the same-prefix AVGO repeat are still pending; no speedup is claimed.
+
 The original AVGO follow-up then continued the successful `1edc62b` FRMI
 workspace in place. Astra and Sol retained the exact prior answer, native histories
 and evidence; 21,783 earlier immutable event/object files verified unchanged.

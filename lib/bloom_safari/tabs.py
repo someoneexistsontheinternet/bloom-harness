@@ -5,11 +5,14 @@ from dataclasses import dataclass, field
 import fcntl
 import json
 from pathlib import Path
+import time
 import uuid
 
 from .safari import NavigationChanged, Safari, lease, validate_url
 from .store import atomic, encoded, now
 from .tab_helper import TabHelper
+from .privacy import clean
+from .timing import phase
 
 DEFAULT_CAPTURE_WINDOWS = 2
 DEFAULT_TABS = 6
@@ -140,23 +143,26 @@ class TabPool:
         if page.tab_token not in self.active:
             return
         try:
-            async with window.lock:
-                await self.helper.call(
-                    "reset",
-                    *window.args,
-                    page.slot,
-                    page.tab_token,
-                    page.last_url,
-                    page.navigation_target or page.last_url,
-                )
-                async with asyncio.timeout(10):
-                    while True:
-                        state = await page.state()
-                        if state["native_url"] == state["url"] == window.idle(page.slot):
-                            break
-                        await asyncio.sleep(0.05)
-                page.checkpoint("released")
-                self.available.put_nowait((window, page.slot))
+            if page.capturing:
+                raise RuntimeError("Cannot release a document during its visible capture")
+            # Reset only this leased slot; it neither selects a tab nor resizes
+            # the window. Other slots can continue capturing while it drains.
+            await self.helper.call(
+                "reset",
+                *window.args,
+                page.slot,
+                page.tab_token,
+                page.last_url,
+                page.navigation_target or page.last_url,
+            )
+            async with asyncio.timeout(10):
+                while True:
+                    state = await page.state()
+                    if state["native_url"] == state["url"] == window.idle(page.slot):
+                        break
+                    await asyncio.sleep(0.05)
+            page.checkpoint("released")
+            self.available.put_nowait((window, page.slot))
         except Exception as exc:
             self.broken = True
             window.status = "cleanup_needs_review"
@@ -281,17 +287,20 @@ class TabPage(Safari):
             return await self.native.call("resize", *window.args, *args)
         raise ValueError("Unsupported tab bridge action: " + action)
 
-    async def navigate(self, url):
+    async def _navigate(self, url):
         validate_url(url)
         if self.loaded_request == url and self.claimed:
-            if await self.bridge("url") != self.last_url:
+            # The eval bridge checks the fixed layout and this document's lease.
+            state = await self.metrics()
+            if state["url"] != self.last_url:
                 raise NavigationChanged("Tab navigated after loading")
-            return await self.metrics()
+            return state
         self.navigation_target = url
-        async with self.pool_window.lock:
-            await acknowledged(
-                self.native.call("navigate", *self.pool_window.args, self.slot, self.last_url, url)
-            )
+        # Navigating another fixed background slot does not mutate the selected
+        # viewport. Its native ownership checks still run for every operation.
+        await acknowledged(
+            self.native.call("navigate", *self.pool_window.args, self.slot, self.last_url, url)
+        )
         self.checkpoint("navigating", requested_url=url)
         async with asyncio.timeout(self.settings.get("page_timeout_seconds", 20)):
             while True:
@@ -302,16 +311,15 @@ class TabPage(Safari):
                     and state["url"] != self.last_url
                     and state["ready"] in ("interactive", "complete")
                 ):
-                    async with self.pool_window.lock:
-                        await acknowledged(
-                            self.native.call(
-                                "claim",
-                                *self.pool_window.args,
-                                self.slot,
-                                state["url"],
-                                self.tab_token,
-                            )
+                    await acknowledged(
+                        self.native.call(
+                            "claim",
+                            *self.pool_window.args,
+                            self.slot,
+                            state["url"],
+                            self.tab_token,
                         )
+                    )
                     self.last_url = state["url"]
                     self.claimed = True
                     self.loaded_request = url
@@ -326,23 +334,76 @@ class TabPage(Safari):
 
     async def capture(self, url, destination, **geometry):
         async with self.document_lock:
+            started, clock = now(), time.monotonic()
             await self.navigate(url)
             # Full DOM extraction does not need a visible tab. Only viewport
             # mutation and screenshots wait for this window's capture mutex.
             page = await self.evaluate("extract")
-            async with self.pool_window.lock:
+            with phase("capture_lock_wait"):
+                await self.pool_window.lock.acquire()
+            try:
                 await self.native.call("select", *self.pool_window.args, self.slot, self.tab_token)
                 self.capturing = True
                 try:
                     await asyncio.sleep(0.15)
-                    result = await self._capture(url, destination, page=page, **geometry)
-                    result["safari_session"] = (
-                        "ordinary signed-in Safari, leased tab in task-owned window; no cookie export"
-                    )
-                    result["tab_slot"] = self.slot
-                    return result
+                    state = await self.metrics()
+                    if state["url"] != page["url"]:
+                        raise NavigationChanged("Tab changed before visible capture")
+                    width = geometry.get("width", 512)
+                    height = self.viewport_height(geometry.get("height", 2048))
+                    if state.get("outerWidth") != width or state.get("outerHeight") != height:
+                        with phase("resize"):
+                            await self.bridge("resize", width, height)
+                        state = await self.metrics()
+                        if state["url"] != page["url"]:
+                            raise NavigationChanged("Tab changed during viewport preparation")
+                    with phase("visible_capture"):
+                        result = await self._capture(
+                            url, destination, page=page, geometry=state, refresh=False, **geometry
+                        )
                 finally:
                     self.capturing = False
+            finally:
+                self.pool_window.lock.release()
+            # Text refresh is scoped to this leased document and does not need
+            # the window's visible-capture mutex. Another tab may render meanwhile.
+            try:
+                refreshed = await self.evaluate("extract")
+                if refreshed["url"] != self.last_url:
+                    raise NavigationChanged("Tab changed during final extraction")
+                if len(refreshed.get("text", "")) > self.settings.get(
+                    "max_source_chars", 2_000_000
+                ):
+                    raise ValueError("Page text exceeded the source limit after scrolling")
+                capture_fields = {
+                    k: result[k]
+                    for k in ("images", "capture_coverage", "more_below", "error")
+                    if k in result
+                }
+                status = result.get("status", "ok")
+                result = {
+                    **refreshed,
+                    **capture_fields,
+                    "status": refreshed["status"] if status == "ok" else status,
+                }
+                if refreshed["status"] != "ok":
+                    result["images"] = []
+            except NavigationChanged:
+                raise
+            except Exception as exc:
+                result.update(
+                    status="partial",
+                    images=[],
+                    error="Final DOM refresh failed: " + clean(str(exc)),
+                )
+            return {
+                **result,
+                "capture_started_at": started,
+                "captured_at": now(),
+                "elapsed_seconds": round(time.monotonic() - clock, 3),
+                "safari_session": "ordinary signed-in Safari, leased tab in task-owned window; no cookie export",
+                "tab_slot": self.slot,
+            }
 
     async def reset(self):
         await acknowledged(self.pool.release(self))

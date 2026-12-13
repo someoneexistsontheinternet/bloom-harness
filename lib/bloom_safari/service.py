@@ -13,6 +13,7 @@ from bloom41.store import atomic, digest, encoded, now
 from .privacy import clean
 from .pages import DEFAULT_WINDOWS, PagePool
 from .safari import Safari, NavigationChanged, validate_url
+from .timing import MeasuredContext, Timings, recording
 
 
 def canonical(url):
@@ -79,24 +80,14 @@ class BrowserService:
             "browser_mode": self.browser_mode,
         }
         queued = time.monotonic()
+        timing = Timings()
         self.store.event("web.page_queued", actor.scope, details, key="web-page-queued:" + page_id)
         status = "cancelled"
         try:
-            async with self.pages.slot(operation, page_id, direct=direct):
-                details["queue_seconds"] = round(time.monotonic() - queued, 3)
-                self.store.event(
-                    "web.page_started", actor.scope, details, key="web-page-started:" + page_id
-                )
-                async with self.browser_factory(
-                    self.browser_workspace, operation + "/" + page_id
-                ) as browser:
-                    details["window_id"] = getattr(browser, "window", None)
-                    if getattr(browser, "slot", None) is not None:
-                        details["tab_slot"] = browser.slot
-                    self.store.event(
-                        "web.page_opened", actor.scope, details, key="web-page-opened:" + page_id
-                    )
-                    yield browser
+            with recording(timing):
+                async with self.pages.slot(operation, page_id, direct=direct):
+                    async with self.open_page(actor, details, queued) as browser:
+                        yield browser
                 status = "completed"
         except Exception as exc:
             status = "failed"
@@ -110,9 +101,28 @@ class BrowserService:
                     **details,
                     "status": status,
                     "elapsed_seconds": round(time.monotonic() - queued, 3),
+                    "timings": timing.result(),
                 },
                 key="web-page-finished:" + page_id,
             )
+
+    @asynccontextmanager
+    async def open_page(self, actor, details, queued):
+        operation, page_id = details["operation"], details["page"]
+        details["queue_seconds"] = round(time.monotonic() - queued, 3)
+        self.store.event(
+            "web.page_started", actor.scope, details, key="web-page-started:" + page_id
+        )
+        async with MeasuredContext(
+            self.browser_factory(self.browser_workspace, operation + "/" + page_id)
+        ) as browser:
+            details["window_id"] = getattr(browser, "window", None)
+            if getattr(browser, "slot", None) is not None:
+                details["tab_slot"] = browser.slot
+            self.store.event(
+                "web.page_opened", actor.scope, details, key="web-page-opened:" + page_id
+            )
+            yield browser
 
     def snapshot_key(self, actor, url, geometry):
         return digest(encoded([actor.agent, canonical(url), geometry]))

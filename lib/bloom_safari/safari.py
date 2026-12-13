@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 import fcntl
 import hashlib
 import json
+import math
 import os
 import time
 from pathlib import Path
@@ -19,6 +20,7 @@ from urllib.parse import urlsplit
 from .privacy import clean
 from .safari_helper import SafariHelper
 from .store import atomic, encoded, now
+from .timing import phase
 
 ASSETS = Path(__file__).with_name("web_assets")
 
@@ -196,6 +198,10 @@ class Safari:
         self.checkpoint("owned")
 
     async def evaluate(self, mode, **options):
+        with phase("dom_" + mode):
+            return await self._evaluate(mode, **options)
+
+    async def _evaluate(self, mode, **options):
         # Files avoid shell/AppleScript interpolation of untrusted URLs or text.
         code = "(function(){\nconst module = undefined;\n"
         if mode == "extract":
@@ -217,6 +223,10 @@ class Safari:
         return self.last
 
     async def navigate(self, url):
+        with phase("navigation"):
+            return await self._navigate(url)
+
+    async def _navigate(self, url):
         validate_url(url)
         if self.window is None:
             raise RuntimeError("Safari is not open")
@@ -290,17 +300,36 @@ class Safari:
 
     async def capture(self, url, destination, *, start=0, width=512, height=2048):
         async with self.document_lock:
-            return await self._capture(url, destination, start=start, width=width, height=height)
+            with phase("capture"):
+                return await self._capture(
+                    url, destination, start=start, width=width, height=height
+                )
 
-    async def _capture(self, url, destination, *, start=0, width=512, height=2048, page=None):
+    def viewport_height(self, height):
+        return self.settings.get("viewport_height", min(2048, max(950, height + 128)))
+
+    async def _capture(
+        self,
+        url,
+        destination,
+        *,
+        start=0,
+        width=512,
+        height=2048,
+        page=None,
+        geometry=None,
+        refresh=True,
+    ):
         if start < 0 or width not in (512, 1024) or height not in (512, 1024, 2048, 4096):
             raise ValueError("Invalid capture geometry")
         destination = Path(destination)
         destination.mkdir(parents=True, exist_ok=True)
         started = now()
         clock = time.monotonic()
-        await self.bridge("resize", width, 950)
-        await self.navigate(url)
+        if geometry is None:
+            with phase("resize"):
+                await self.bridge("resize", width, self.viewport_height(height))
+            await self.navigate(url)
         page = page if page is not None else await self.evaluate("extract")
         self.last_url = page["url"]
         if page["status"] != "ok":
@@ -315,9 +344,9 @@ class Safari:
             raise ValueError(
                 "Page text exceeds the configured source limit; original not silently shortened"
             )
-        # Crop 512px sections from a taller viewport, avoiding rounded bottom
-        # window corners and leaving room to exclude repeated sticky headers.
-        geometry = await self.metrics()
+        # Use the visible viewport while leaving the rounded bottom corners out.
+        # The output still covers the exact requested source range without gaps.
+        geometry = geometry or await self.metrics()
         if geometry["width"] != width or geometry["height"] < 512:
             raise RuntimeError("Safari did not provide the requested viewport geometry")
         parts, coverage = [], []
@@ -334,18 +363,21 @@ class Safari:
                     state = await self.metrics()
                 if state["url"] != self.last_url:
                     raise NavigationChanged("Page navigated during screenshot capture")
-                available = min(512, start + height - cursor, state["page_height"] - cursor)
+                available = min(start + height - cursor, state["page_height"] - cursor)
                 if available <= 0:
                     break
                 scroll = state["scroll_y"]
                 dpr = state["dpr"]
-                if scroll > cursor or cursor - scroll + available > state["height"]:
+                visible = math.floor(state["height"] - (cursor - scroll) - 32)
+                available = min(available, visible, self.settings.get("segment_height", height))
+                if scroll > cursor or available <= 0:
                     raise RuntimeError("Requested screenshot range is not visible")
                 # macOS screencapture silently skips dot-prefixed filenames.
                 path = destination / f"viewport-{cursor}.png"
-                await command(
-                    "/usr/sbin/screencapture", "-x", "-o", "-l", self.window, path, timeout=10
-                )
+                with phase("screenshot"):
+                    await command(
+                        "/usr/sbin/screencapture", "-x", "-o", "-l", self.window, path, timeout=10
+                    )
                 if not path.is_file():
                     raise RuntimeError("Window screenshot returned no image file")
                 parts.append(
@@ -369,9 +401,11 @@ class Safari:
             output = destination / f"render-{start:06d}-{cursor:06d}-{width}px.png"
             job = self.directory / "image-job.json"
             atomic(job, encoded({"output": str(output), "width": width, "parts": parts}))
-            image_size = json.loads(await command(await self.image_helper(), job))
+            with phase("compose_image"):
+                image_size = json.loads(await command(await self.image_helper(), job))
             # Extract again after scrolling: newly loaded text is included explicitly.
-            page = await self.evaluate("extract")
+            if refresh:
+                page = await self.evaluate("extract")
             if page["url"] != self.last_url:
                 raise NavigationChanged("Page changed during extraction")
             if len(page.get("text", "")) > self.settings.get("max_source_chars", 2_000_000):

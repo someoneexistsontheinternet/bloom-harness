@@ -24,7 +24,13 @@ class Native:
         if action == "open":
             token, count = args
             ident = len(self.windows) + 1
-            self.windows[ident] = {"token": token, "count": count, "slots": {}}
+            self.windows[ident] = {
+                "token": token,
+                "count": count,
+                "slots": {},
+                "width": 512,
+                "height": 950,
+            }
             self.opened.set()
             if self.open_ack:
                 await self.open_ack.wait()
@@ -45,10 +51,28 @@ class Native:
                 raise RuntimeError("active or modified content")
             del self.windows[ident]
             return "quit" if rest == ["quit-if-last"] and not self.windows else "closed"
+        if action == "resize":
+            window["width"], window["height"] = rest
+            return "resized"
         slot, *rest = rest
         state = window["slots"][slot]
         if action == "state":
-            return state["url"] + "\n" + json.dumps(state)
+            return (
+                state["url"]
+                + "\n"
+                + json.dumps(
+                    {
+                        **state,
+                        "outerWidth": window["width"],
+                        "outerHeight": window["height"],
+                        "width": window["width"],
+                        "height": window["height"] - 52,
+                        "dpr": 1,
+                        "page_height": 5000,
+                        "scroll_y": 0,
+                    }
+                )
+            )
         if action == "navigate":
             before, url = rest
             assert state["url"] == before
@@ -142,7 +166,7 @@ async def test_capture_mutex_is_per_window_not_per_pool(tmp_path):
     class Capture(Page):
         async def evaluate(self, mode, **options):
             assert mode == "extract"
-            return {"text": "background DOM"}
+            return {"text": "background DOM", "url": self.last_url, "status": "ok"}
 
         async def _capture(self, *args, **kwargs):
             assert kwargs["page"]["text"] == "background DOM"
@@ -211,3 +235,57 @@ async def test_unrelated_window_prevents_quit_even_with_exclusive_lease(tmp_path
     await pool.close()
     assert helper.windows == {99: sentinel}
     assert json.loads((pool.directory / "pool.json").read_text())["application"] == "preserved"
+
+
+async def test_background_navigation_does_not_wait_for_another_tabs_capture(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=2, helper=helper)
+    first, second = [await Page(pool, str(i), {"settle_seconds": 0}).__aenter__() for i in range(2)]
+    try:
+        async with first.pool_window.lock:
+            await asyncio.wait_for(second.navigate("https://example.test/background"), 2)
+            assert second.claimed and second.last_url.endswith("/background")
+            assert "selected" not in helper.windows[first.window]
+            await asyncio.wait_for(second.__aexit__(), 2)
+            assert second.tab_token not in pool.active
+    finally:
+        await asyncio.gather(first.__aexit__(), second.__aexit__())
+        await pool.close()
+
+
+async def test_final_text_refresh_releases_capture_mutex(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=2, helper=helper)
+    second_capture = asyncio.Event()
+
+    class Capture(Page):
+        extracts = 0
+
+        async def evaluate(self, mode, **options):
+            assert mode == "extract"
+            self.extracts += 1
+            if self.operation == "first" and self.extracts == 2:
+                assert not self.capturing
+                await second_capture.wait()
+            return {"text": "complete refreshed DOM", "url": self.last_url, "status": "ok"}
+
+        async def _capture(self, *args, **kwargs):
+            if self.operation == "second":
+                second_capture.set()
+            return {"status": "ok", "images": [{"native": True}], "capture_coverage": []}
+
+    pages = [
+        await Capture(pool, name, {"settle_seconds": 0}).__aenter__()
+        for name in ("first", "second")
+    ]
+    try:
+        results = await asyncio.wait_for(
+            asyncio.gather(
+                *(p.capture("https://example.test/" + p.operation, tmp_path) for p in pages)
+            ),
+            3,
+        )
+        assert all(r["text"] == "complete refreshed DOM" and r["images"] for r in results)
+    finally:
+        await asyncio.gather(*(p.__aexit__() for p in pages))
+        await pool.close()

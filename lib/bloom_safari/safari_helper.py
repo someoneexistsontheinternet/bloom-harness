@@ -12,6 +12,7 @@ import re
 import shutil
 import subprocess
 import time
+from .timing import CURRENT, native_call
 import uuid
 from pathlib import Path
 
@@ -303,6 +304,7 @@ class SafariHelper:
         identity = uuid.uuid4().hex
         directory = self.spool / identity
         directory.mkdir(mode=0o700)
+        began, submitted_at = time.monotonic(), time.time()
         payload = {
             "protocol": self.protocol,
             "id": identity,
@@ -315,8 +317,10 @@ class SafariHelper:
         atomic(directory / "request.json", encoded(payload))
         response = None
         succeeded = False
+        dispatched = queued = execution = None
         try:
             await self.dispatch(directory / "request.json")
+            dispatched = time.monotonic() - began
             deadline = time.monotonic() + timeout
             while not (directory / "response.json").exists():
                 if time.monotonic() >= deadline:
@@ -340,6 +344,17 @@ class SafariHelper:
             )
             raise
         finally:
+            if CURRENT.get() is not None and response is not None:
+                try:
+                    started = json.loads((directory / "started.json").read_text())
+                    queued = response["at"] - submitted_at
+                    if started.get("stage") == "executing":
+                        execution = (directory / "response.json").stat().st_mtime - started["at"]
+                except (OSError, ValueError, KeyError, TypeError):
+                    pass  # Older/fake helpers may not retain these timing fields.
+            native_call(
+                action, began, ok=succeeded, dispatch=dispatched, queued=queued, execution=execution
+            )
             if response is not None:
                 self.retire(directory, failed=not succeeded)
 
