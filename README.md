@@ -6,9 +6,32 @@ The default Safari tab pool now gives each of its six active pages a reusable
 capture window. Loading capacity remains six; `--browser-windows` can select a
 smaller pool. Turn/job state queries incrementally read new indexed events and
 return defensive copies, keeping journal authority and rebuild recovery intact.
-All 416 offline tests pass; retained-history native benchmarks and AVGO validation
-are pending. `scripts/benchmark_browser.py --history-workspace WORKSPACE` adds a
-read-only retained-history lookup load to the capture experiment.
+All 416 offline tests pass. In the retained-history native fixture, two windows took
+**119.67s before → 20.39s after** the scheduler fix; six reusable windows took 22.41s,
+including their extra initial setup. Full source text hashes, image coverage and
+owned cleanup passed. Native scrollbar appearance differed between some images.
+`scripts/benchmark_browser.py --history-workspace WORKSPACE` exercises that read-only
+lookup load, rather than measuring only an otherwise-idle browser.
+
+The same-prefix AVGO repeat on `17e7ddd` answered in **10m36s**, added a source
+qualification at **12m04s**, and exited 0 at **12m15s**, versus 22m43s/24m35s for
+the previous two-window trial. Median content-page queue wait fell **131.0s → 43.4s**,
+slot occupancy **78.0s → 20.4s**, and native caller latency **2.52s → 0.87s**.
+The per-window capture-lock wait became negligible. The new run produced 84 source
+records versus 81 and used 187 model requests versus 234. All **187 model requests
+and 212 tool jobs completed**, with no failed/uncertain receipts. All 99 opened tab
+leases were released; six owned windows closed and two preexisting windows remained.
+Profiles, efforts, source/image handling and analytical prompts were unchanged.
+Research/provider variation still prevents a controlled whole-answer speed claim.
+
+The answer retained the November 11 CoreWeave backdrop and lower-capital mechanism.
+The exact answer reached Sol, whose useful review produced an addendum. Continuity,
+routing, investigation-relay and controller audits passed. **The evidence-presentation
+audit failed after an existing Sol compaction:** 175,034 source characters repeated
+inside each of three later Sol inputs (315 overlap observations total), all after
+the first user answer. The original audit and requests remain preserved; the
+compaction implementation was unchanged and has not been fixed by this browser work.
+The trial is `local-20261213_200605_111328`; the old FRMI prefix was verified unchanged.
 
 Browser capture now records page phases and native-command timing metadata without
 retaining duplicate DOM payloads. Image strips use the available viewport with
