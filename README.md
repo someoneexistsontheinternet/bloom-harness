@@ -8,7 +8,27 @@ The investigation update appears immediately after the authored body, ahead of b
 evidence. Reporting guidance favors concrete synthesis questions and changed
 conclusions/assumptions rather than routine restated drafts, retaining useful detail.
 Forty-two focused offline checks pass. An in-memory replay restores all fourteen
-notes lost in the preceding run without changing its records; the fresh E2E is pending.
+notes lost in the preceding run without changing its records.
+
+The fresh FRMI run on `1edc62b` answered in **10m45s** and exited 0 in **12m46s**.
+It retained both the November 11 CoreWeave/AI-sector backdrop and the lower
+construction-capital explanation. All **292 model requests completed**; **306 tool
+jobs completed and four were cancelled**, with none unfinished. All 118 owned
+Safari windows closed. The exact answer reached Sol for an empty 19.2-second review.
+
+Astra received all 37 Sol notes that had been shared upstream before its answer;
+five optional short-interest notes were first reported afterward. The new coverage
+audit found no relay losses across 26 messages, including four parent/peer relays,
+and all 346 observed investigation blocks precede bulk evidence. This run chose
+two investigation leaves and no drafting leaf; the historical replay and focused
+tests cover the exact previously broken drafting path. Presentation and routing
+checks passed, with three body-repair turns and no unused prepared sends.
+
+The answer was 64 seconds later than the prior run and input volume rose from
+5.16M to 6.96M tokens. More research and provider variation prevent a causal speed
+claim. Coverage improved in this rollout; lower latency, lower token use and useful
+post-answer feedback are not established. Optional short-interest work accounted
+for the remaining post-answer tail. The alias/CSV redesign remains separate.
 
 The current profiles ask Astra to copy its initial user answer to the Sol lead
 for concurrent omission/correction review. User delivery proceeds independently.
