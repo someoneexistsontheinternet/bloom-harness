@@ -171,7 +171,9 @@ async def test_twenty_pages_overlap_and_late_direct_read_overtakes_batch(browser
     gates[starts[2]].set()
     await wait_for(lambda: direct_url in starts)
     assert starts[3] == direct_url and not batch.done()
-    assert emitted[0]["source"]["rank"] == 3 and emitted[0]["source_count"] == 20
+    first_source = next(p for p in emitted if p["kind"] == "source")
+    assert first_source["source"]["rank"] == 3 and first_source["source_count"] == 20
+    assert any(p["kind"] == "candidates" and len(p["candidates"]) == 20 for p in emitted)
     gates[direct_url].set()
     assert (await direct)["capture_complete"]
     while not batch.done():

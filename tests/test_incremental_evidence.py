@@ -211,7 +211,8 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
     try:
         await wait(lambda: all(e.is_set() for e in entered.values()))
         captures = loop.messages.pending("astra")
-        assert len(captures) == 4 and not owner_inputs and not loop.ready(Actor("astra"))
+        # Candidate availability joins captured-but-unread sources without a wake.
+        assert len(captures) == 5 and not owner_inputs and not loop.ready(Actor("astra"))
         for packet in captures:
             content = json.dumps(Context(loop.store).content(packet))
             assert "unread" in content and "Unique validated fact" not in content

@@ -2,12 +2,25 @@
 
 import asyncio
 from contextlib import asynccontextmanager
+import time
 
 DEFAULT_WINDOWS = 6
 
 
+class PageSkipped(RuntimeError):
+    """A queued page ended before any native browser effect was accepted."""
+
+
+class PageBudgetExpired(PageSkipped):
+    pass
+
+
+class PageCancelled(PageSkipped):
+    pass
+
+
 class PagePool:
-    def __init__(self, limit=DEFAULT_WINDOWS):
+    def __init__(self, limit=DEFAULT_WINDOWS, *, clock=time.monotonic):
         if type(limit) is not int or limit < 1:
             raise ValueError("Browser window limit must be a positive integer")
         self.limit = limit
@@ -16,6 +29,7 @@ class PagePool:
         self.last_served = {}
         self.admissions = 0
         self.sequence = 0
+        self.clock = clock
 
     def pump(self):
         while self.active < self.limit and self.waiting:
@@ -36,6 +50,15 @@ class PagePool:
             del self.waiting[ticket["page"]]
             if ticket["ready"].cancelled():
                 continue
+            required = ticket["required_seconds"]
+            required = required() if callable(required) else required
+            if ticket["deadline"] is not None and ticket["deadline"] - self.clock() < required:
+                ticket["ready"].set_exception(
+                    PageBudgetExpired(
+                        f"Page not started: less than {required:.1f}s remains in its capture operation"
+                    )
+                )
+                continue
             ticket["admitted"] = True
             self.active += 1
             self.admissions += 1
@@ -48,11 +71,19 @@ class PagePool:
             ticket["direct"] = True
         return bool(ticket)
 
+    def cancel_queued(self, page):
+        ticket = self.waiting.pop(page, None)
+        if ticket is None:
+            return False
+        if not ticket["ready"].done():
+            ticket["ready"].set_exception(PageCancelled("Queued page cancelled by its owner"))
+        return True
+
     def forget(self, operation):
         self.last_served.pop(operation, None)
 
     @asynccontextmanager
-    async def slot(self, operation, page, *, direct=False):
+    async def slot(self, operation, page, *, direct=False, deadline=None, required_seconds=0):
         ticket = {
             "operation": operation,
             "page": page,
@@ -60,6 +91,8 @@ class PagePool:
             "sequence": self.sequence,
             "ready": asyncio.get_running_loop().create_future(),
             "admitted": False,
+            "deadline": deadline,
+            "required_seconds": required_seconds,
         }
         self.sequence += 1
         if page in self.waiting:

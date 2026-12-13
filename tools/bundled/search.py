@@ -24,6 +24,7 @@ async def run(
     expected_sources = len(urls) if urls else None
     capture_finished = False
     published_evidence = set()
+    progress_errors = []
     usable = 0
 
     def selection(source, document, view):
@@ -70,7 +71,7 @@ async def run(
                     raise ValueError("Captured native image changed before reading")
             document = page_document({**source, "text": raw.decode()})
             if source["status"] not in ("ok", "partial"):
-                candidate.update(reader_status="capture_failed", error=source.get("error"))
+                candidate.update(reader_status=source["status"], error=source.get("error"))
                 return None
             usable += 1
             projected = document["text"].encode()
@@ -206,7 +207,25 @@ async def run(
 
     async def captured(event):
         nonlocal expected_sources
-        if event.get("kind") == "source":
+        if event.get("kind") == "candidates":
+            expected_sources = event["source_count"]
+            if expected_sources <= 1:
+                return  # A single target needs no separate candidate-selection packet.
+            try:
+                await tool.publish(
+                    {
+                        "status": "queued",
+                        "reader_status": "unread",
+                        "query": query,
+                        "summary": "Discovered candidates, not evidence yet. browser_pages can inspect, promote or cancel your queued page IDs.",
+                        "candidates": event["candidates"],
+                    },
+                    key="candidates-" + event["operation"],
+                    notify=False,
+                )
+            except Exception as exc:
+                progress_errors.append(type(exc).__name__ + ": " + str(exc))
+        elif event.get("kind") == "source":
             expected_sources = event.get("source_count", expected_sources)
             source = event["source"]
             if source["id"] not in tasks:
@@ -240,6 +259,7 @@ async def run(
         "candidates": sorted(candidates, key=lambda c: c.get("rank", 0)),
         "files": [],
         "reference_files": [],
+        **({"progress_errors": progress_errors} if progress_errors else {}),
     }
     if not usable:
         return {
@@ -257,6 +277,7 @@ async def run(
         for c in candidates
         if c.get("reader_status") == "unavailable"
     ]
+    limitations.extend("Candidate notice unavailable: " + e for e in progress_errors)
     limitations.extend(
         "Early delivery unavailable for " + c["id"] + ": " + c["progress_error"]
         for c in candidates

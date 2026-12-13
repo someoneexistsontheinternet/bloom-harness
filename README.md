@@ -7,8 +7,17 @@ retaining duplicate DOM payloads. Image strips use the available viewport with
 explicit contiguous coverage and a bottom-corner margin. Tab navigation, ownership
 claiming, release and final text refresh can overlap another tab's visible capture;
 selection, resize and screenshots retain the per-window mutex and native lease
-checks. Fifty-three focused offline checks pass. Live capture parity, throughput
+checks. All 405 offline tests pass. Live capture parity, throughput
 measurement and the same-prefix AVGO repeat are still pending; no speedup is claimed.
+
+Searches expose multi-page candidates as non-waking availability updates. The
+standalone `browser_pages` tool lists this identity's live pages and can promote or
+cancel its queued page IDs. Other identities, running pages and captures joined by
+another request are preserved. Controls have durable intent/result receipts.
+Admission checks a conservative duration estimate against the operation's remaining
+deadline; skipped/cancelled candidates remain explicit in incomplete results.
+`scripts/benchmark_browser.py` compares fixed local documents with full text,
+native-image coverage, lazy content and owned-window cleanup, without model calls.
 
 The original AVGO follow-up then continued the successful `1edc62b` FRMI
 workspace in place. Astra and Sol retained the exact prior answer, native histories

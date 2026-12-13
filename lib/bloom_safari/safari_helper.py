@@ -12,12 +12,12 @@ import re
 import shutil
 import subprocess
 import time
-from .timing import CURRENT, native_call
 import uuid
 from pathlib import Path
 
 from .privacy import clean
 from .store import atomic, encoded
+from .timing import CURRENT, native_call
 
 ASSETS = Path(__file__).with_name("web_assets")
 IDENTIFIER = "dev.bloom.v41.browser-helper"

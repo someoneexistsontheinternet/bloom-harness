@@ -1,6 +1,7 @@
 """Scoped Safari capture service. Selection and extraction belong to search.py."""
 
 import asyncio
+from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
@@ -11,7 +12,7 @@ from bloom41.agents import Agents
 from bloom41.store import atomic, digest, encoded, now
 
 from .privacy import clean
-from .pages import DEFAULT_WINDOWS, PagePool
+from .pages import DEFAULT_WINDOWS, PagePool, PageSkipped, PageBudgetExpired, PageCancelled
 from .safari import Safari, NavigationChanged, validate_url
 from .timing import MeasuredContext, Timings, recording
 
@@ -54,6 +55,15 @@ class BrowserService:
         self.cancelling = set()
         self.browser_mode = "windows"
         self.window_limit = window_limit
+        self.page_info = {}
+        self.page_durations = defaultdict(lambda: deque(maxlen=32))
+
+    def page_budget(self, kind):
+        values = sorted(self.page_durations[kind])
+        if len(values) < 3:
+            return 90.0 if kind == "capture" else 40.0
+        observed = values[min(len(values) - 1, int(len(values) * 0.9))]
+        return max(30.0 if kind == "capture" else 10.0, observed * 1.15 + 5)
 
     async def close(self):
         await self.cancel_jobs(set(self.operations.values()))
@@ -67,7 +77,9 @@ class BrowserService:
         await asyncio.gather(*tasks, return_exceptions=True)
 
     @asynccontextmanager
-    async def window(self, actor, job, operation, page_id, url, *, kind, direct=False):
+    async def window(
+        self, actor, job, operation, page_id, url, *, kind, direct=False, deadline=None
+    ):
         details = {
             "operation": operation,
             "job": job["id"],
@@ -79,21 +91,40 @@ class BrowserService:
             "page_limit": self.pages.limit,
             "browser_mode": self.browser_mode,
         }
+        self.page_info[page_id] = {**details, "owner": actor.scope, "status": "queued"}
         queued = time.monotonic()
         timing = Timings()
         self.store.event("web.page_queued", actor.scope, details, key="web-page-queued:" + page_id)
         status = "cancelled"
         try:
             with recording(timing):
-                async with self.pages.slot(operation, page_id, direct=direct):
+                async with self.pages.slot(
+                    operation,
+                    page_id,
+                    direct=direct,
+                    deadline=deadline,
+                    required_seconds=lambda: self.page_budget(kind),
+                ):
+                    details["remaining_seconds"] = (
+                        round(deadline - time.monotonic(), 3) if deadline else None
+                    )
+                    details["start_budget_seconds"] = round(self.page_budget(kind), 3)
+                    self.page_info[page_id]["status"] = "running"
+                    admitted = time.monotonic()
                     async with self.open_page(actor, details, queued) as browser:
                         yield browser
+                    self.page_durations[kind].append(time.monotonic() - admitted)
                 status = "completed"
+        except PageSkipped as exc:
+            status = "skipped" if isinstance(exc, PageBudgetExpired) else "cancelled"
+            details["error"] = str(exc)
+            raise
         except Exception as exc:
             status = "failed"
             details["error"] = type(exc).__name__ + ": " + clean(str(exc))
             raise
         finally:
+            self.page_info[page_id]["status"] = status
             self.store.event(
                 "web.page_finished",
                 actor.scope,
@@ -295,6 +326,8 @@ class BrowserService:
         return candidates, pages
 
     async def __call__(self, actor, job, args, *, emit=None):
+        if "control" in args:
+            return self.control(actor, job, args)
         task = asyncio.current_task()
         self.operations[task] = job["id"]
         try:
@@ -302,6 +335,74 @@ class BrowserService:
         finally:
             self.operations.pop(task, None)
             self.cancelling.discard(task)
+
+    def control(self, actor, job, args):
+        self.agents.get(actor)
+        if set(args) - {"control", "pages"}:
+            raise ValueError("Browser page control does not accept capture arguments")
+        action, pages = args["control"], args.get("pages", [])
+        if action not in ("list", "promote", "cancel"):
+            raise ValueError("Choose list, promote or cancel")
+        if (
+            not isinstance(pages, list)
+            or len(pages) > 100
+            or not all(isinstance(p, str) for p in pages)
+        ):
+            raise ValueError("pages must be a list of at most 100 page IDs")
+        pages = list(dict.fromkeys(pages))
+        if action == "list":
+            if pages:
+                raise ValueError("List takes no page IDs")
+            return {
+                "pages": [
+                    dict(p)
+                    for p in self.page_info.values()
+                    if p["owner"] == actor.scope and p["status"] in ("queued", "running")
+                ]
+            }
+        if not pages:
+            raise ValueError("Select at least one queued page")
+        key = "web-page-control:" + digest(encoded([job["id"], args]))
+        old = self.store.by_key(key + ":completed")
+        if old:
+            if old["subject"] != actor.scope:
+                raise PermissionError("Browser page receipt belongs to another identity")
+            return old["data"]
+        # Check the entire selection before any mutation. The authenticated
+        # execution scope, not a supplied owner/job name, grants authority.
+        if any(p not in self.page_info or self.page_info[p]["owner"] != actor.scope for p in pages):
+            raise PermissionError("Browser pages must belong to this execution identity")
+        plan = []
+        for page in pages:
+            shared = next((s for s in self.inflight.values() if s["page"] == page), {})
+            status = (
+                "not_queued"
+                if page not in self.pages.waiting
+                else (
+                    "shared_capture_preserved"
+                    if action == "cancel" and shared.get("joiners", 0)
+                    else action
+                )
+            )
+            plan.append({"page": page, "status": status})
+        self.store.event(
+            "web.page_control_requested",
+            actor.scope,
+            {"action": action, "pages": plan, "job": job["id"]},
+            key=key,
+        )
+        for item in plan:
+            if item["status"] == "promote":
+                self.pages.promote(item["page"])
+                self.page_info[item["page"]]["direct"] = True
+                item["status"] = "promoted"
+            elif item["status"] == "cancel":
+                self.pages.cancel_queued(item["page"])
+                self.page_info[item["page"]]["status"] = "cancelled"
+                item["status"] = "cancelled"
+        result = {"action": action, "pages": plan}
+        self.store.event("web.page_control_completed", actor.scope, result, key=key + ":completed")
+        return result
 
     async def capture_operation(self, actor, job, args, *, emit=None):
         if set(args) - {"query", "urls", "start", "width", "height", "refresh", "max_sources"}:
@@ -365,6 +466,7 @@ class BrowserService:
         sources, candidates, pages, error = [], [], [], None
         discovered = bool(urls)
         started = time.monotonic()
+        deadline = started + 720
 
         async def ready(manifest):
             sources.append(manifest)
@@ -390,7 +492,11 @@ class BrowserService:
                         },
                         key="web-page-promoted:" + operation + ":" + shared["page"],
                     )
-                prior = await asyncio.shield(shared["result"])
+                shared["joiners"] = shared.get("joiners", 0) + 1
+                try:
+                    prior = await asyncio.shield(shared["result"])
+                finally:
+                    shared["joiners"] -= 1
                 if prior is None:
                     raise RuntimeError(
                         "Shared capture stopped without a source receipt; no automatic replay"
@@ -432,6 +538,7 @@ class BrowserService:
                         source["url"],
                         kind="capture",
                         direct=bool(urls),
+                        deadline=deadline,
                     ) as browser:
                         try:
                             page = await browser.capture(source["url"], destination, **geometry)
@@ -442,7 +549,11 @@ class BrowserService:
                             )
                 except Exception as exc:
                     page = {
-                        "status": "capture_failed",
+                        "status": "capture_skipped"
+                        if isinstance(exc, PageBudgetExpired)
+                        else "capture_cancelled"
+                        if isinstance(exc, PageCancelled)
+                        else "capture_failed",
                         "url": source["url"],
                         "text": "",
                         "images": [],
@@ -490,11 +601,13 @@ class BrowserService:
         tasks = []
         cancelled = False
         try:
-            async with asyncio.timeout(720):
+            async with asyncio.timeout_at(deadline):
                 if not urls:
 
                     def open_page(page_id, url):
-                        return self.window(actor, job, operation, page_id, url, kind="discovery")
+                        return self.window(
+                            actor, job, operation, page_id, url, kind="discovery", deadline=deadline
+                        )
 
                     candidates, pages = await self.discover(
                         open_page, query, operation, max_sources=max_sources
@@ -508,7 +621,22 @@ class BrowserService:
                         encoded({"candidates": candidates, "pages": pages}),
                         "application/json",
                     )
+                self.store.event(
+                    "web.candidates",
+                    actor.scope,
+                    {"operation": operation, "job": job["id"], "candidates": candidates},
+                    key="web-candidates:" + operation,
+                )
                 tasks = [asyncio.create_task(capture(source)) for source in candidates]
+                if emit:
+                    await emit(
+                        {
+                            "kind": "candidates",
+                            "operation": operation,
+                            "candidates": candidates,
+                            "source_count": len(candidates),
+                        }
+                    )
                 results = await asyncio.gather(*tasks, return_exceptions=True)
                 failures = [r for r in results if isinstance(r, BaseException)]
                 if failures:
@@ -555,6 +683,7 @@ class BrowserService:
             else "Discovery did not finish; see error. No invented candidates.",
             "capture_complete": not cancelled
             and len(sources) == len(candidates)
+            and not any(s["status"] in ("capture_skipped", "capture_cancelled") for s in sources)
             and bool(candidates),
             "error": error,
             "elapsed_seconds": round(time.monotonic() - started, 3),

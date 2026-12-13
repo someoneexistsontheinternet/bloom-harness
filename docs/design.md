@@ -36,6 +36,17 @@ claiming/reset and final DOM extraction do not hold the visible-capture mutex;
 selection, viewport changes and screenshots do. Native layout/document checks and
 acknowledged cancellation remain authoritative.
 
+The standalone browser_pages tool controls only queued pages owned by its
+authenticated execution scope. Inspection does not wake another identity;
+promotion retains fairness, and page cancellation cannot stop an active page or
+a capture currently joined by another request. Intent precedes each mutation and
+completed controls replay their receipt. Candidate availability is staged without
+an inference wake. At admission, recent observed page durations provide a
+conservative start budget; insufficient remaining operation time produces an
+explicit skipped source rather than an accepted navigation. This is an estimate,
+not a promise that network/native operations cannot exceed it. The enclosing
+deadline, cancellation cleanup and incomplete-result receipts remain in force.
+
 Arrivals are always recorded immediately. Direct user/urgent input and missing-body
 repairs bypass timing review, with optional supplemental context for user input.
 Other eligible updates are

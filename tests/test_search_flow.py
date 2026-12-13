@@ -144,7 +144,7 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
         search = next(j for j in loop.jobs.states() if j["name"] == "search")
         await until(loop, lambda: second_capture.is_set() and bool(loop.ready(Actor("astra"))))
         pending = loop.messages.pending("astra")
-        assert len(pending) == 2 and all(p["metadata"]["partial"] for p in pending)
+        assert len(pending) == 3 and all(p["metadata"]["partial"] for p in pending)
         assert sum(loop.needs_attention(p) for p in pending) == 1
         assert loop.jobs.get(search["id"])["status"] == "running"
         assert not loop.store.events("service.completed")
@@ -157,13 +157,13 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
         terminal = await done(loop.jobs, search["id"])
         assert terminal["status"] == "completed", terminal
         progress = loop.store.events("job.progress")
-        assert len(progress) == 3
+        assert len(progress) == 4  # Candidates, two captures, one useful reading.
         assert sum(e["data"].get("notify", True) for e in progress) == 1
         await loop.notify_jobs()
         final = loop.messages.pending("astra")
         assert len(final) == 2
         assert len([p for p in final if not p["metadata"].get("partial")]) == 1
-        assert len(loop.store.events("service.progress")) == 2
+        assert len(loop.store.events("service.progress")) == 3
         assert len(loop.store.events("reader.sources")) == 2
     finally:
         release_capture.set()
