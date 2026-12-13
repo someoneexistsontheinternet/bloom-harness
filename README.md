@@ -7,7 +7,31 @@ observations sustained attention and time, develops promising ideas with it, and
 engages with useful disagreement. Sol is encouraged to contribute its own judgment
 when feedback overlooks evidence or dismisses a question too early. This tunes the
 existing role wording; the core runtime, tools, permissions and model settings are
-unchanged. A fresh FRMI E2E evaluation is pending.
+unchanged.
+
+The fresh FRMI trial on `1904f61` delivered in **11m05s** and exited 0 in **13m13s**,
+using **345 model requests and 8.19M input tokens**, versus 227 and 4.09M in the
+preceding 10m49s answer. Astra created a complementary market/sector fork at 1m38s;
+Sol retained three investigation/drafting leaves. Their exchange developed the
+customer-built-data-centers/lower-capital mechanism and a distinction between the
+positive November 11 peer rebound and the negative full-window comparison.
+
+The final answer clearly restored the construction-capital explanation with primary
+support and contractual qualifications. It still omitted the November 11 peer
+rebound despite that evidence and Astra's own explanation being present in its
+final input. A CoreWeave-specific cause was not established. This is a partial
+improvement in one observational rollout: more substantive complementary work and
+a better economic explanation, with continued synthesis loss and nearly twice
+the input tokens. No general causal or efficiency claim follows from this run.
+
+All 345 model purchases have terminal receipts: 343 completed and two reader
+repetition-guard failures with uncertainty retained. 332 tool jobs completed and
+four file/PDF handling attempts failed; none remained unfinished. Receipt,
+activity, selected-review, controller, handoff and presentation audits passed.
+108 of 109 owned Safari windows closed automatically. One error-page/tab-URL
+mismatch required an identity-checked post-run close; its original failure record
+is preserved. An untracked window remained untouched. The run is
+`local-20261213_093950_389486`; no inference recovery or semantic steering was used.
 
 Astra's role guidance now emphasizes active understanding of Sol's developing work:
 interpreting the underlying evidence, following useful connections and implications,
