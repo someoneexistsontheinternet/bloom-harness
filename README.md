@@ -7,8 +7,32 @@ interpreting the underlying evidence, following useful connections and implicati
 and investigating promising questions directly or with her own forks. Coordination
 applies to specific checks, leaving room for another angle on the same task. Sol
 retains the bulk investigation. This is general prompt guidance, with no required
-fork count or new review workflow. Its live behavioral effect has not been tested;
-the completed FRMI trial below predates this prompt revision.
+fork count or new review workflow.
+
+A fresh FRMI E2E on `c5defb6` delivered in **10m49s** and exited 0 in **10m51s**,
+using **227 requests and 4.09M input tokens**, versus 277 and 5.99M in the previous
+11m37s answer. Astra made one search and six saved-source/reading opens, versus
+zero and two; it created no forks in either run. Its own filing review contributed
+the liquidity/dilution/project-debt interpretation and a cash-versus-capex contrast
+to Sol's developing work. Sol used three leaf forks, versus four previously.
+
+The answer-quality result is mixed. It kept contractual qualifications and the
+funding mechanism, and explicitly qualified the late-session Amazon report. It
+still missed the November 11 sector explanation and omitted the prior answer's
+explicit customer-built-facilities/lower-construction-capital mechanism. Astra's
+own cash/capex comparison also disappeared from the final answer. Relevant source
+text was present in its final input. More direct investigation therefore did not
+establish a better final explanation. This is one observational trial with differing
+research choices, not a causal speed or general quality claim.
+
+All 227 requests have terminal receipts: 226 completed and one reader stopped by
+the repetition safeguard, with uncertainty retained. All 244 tool jobs completed;
+all 96 owned Safari windows closed and the preexisting window remained. Receipt,
+activity, selected-review, controller, handoff and source-presentation audits
+passed. No operator recovery or semantic steering was used. The run is
+`local-20261213_081307_533712`; source and prior recordings remain preserved.
+Fresh FRMI E2E is now the default after harness, bundled-tool or role-prompt changes
+unless the user explicitly asks to skip it.
 
 The `v41-used-evidence-view` trial adds an opt-in presentation for fresh workspaces:
 `--evidence-view used-markdown`. It shows discoveries briefly and automatically
