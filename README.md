@@ -10,7 +10,20 @@ All 420 offline tests pass. A memory-only replay of the recorded failure reduces
 the retained prefix from 205,582 to 8,849 tokens and removes all 315 automatic
 overlap findings across the three affected inputs, while retaining all ten
 authored messages, the exact approved memo and 89 retrievable references. Original
-requests/audits remain unchanged. Fresh FRMI validation is pending.
+requests/audits remain unchanged. The fresh FRMI run on `415adcf` answered in
+**7m40s** and exited 0 in **8m55s**. All **228 model requests and 251 tool jobs**
+completed. The unchanged evidence audit found **zero repeated automatic source
+characters across 63 Astra/Sol requests**. One actual answer-continuation prefix
+retained its two authored messages and seven readable attachment references without
+expanding old evidence. This run did not trigger compaction; the recorded replay
+and forced regression provide direct coverage of that path. Routing, activity,
+relay, timing-controller, answer-copy and browser-cleanup checks passed. All 108
+page leases released, six owned windows closed, and two unrelated windows remained.
+The answer retained the lower-construction-capital explanation but left November 11
+unresolved. No CoreWeave/CRWV mention was present in its final input; the only such
+mention among 95 saved readings was an unrelated later stock-list title. Prompts,
+models and research tools were unchanged. One rollout is not a causal speed or
+answer-quality estimate. Trial: `local-20261214_064937_901551`.
 
 The default Safari tab pool now gives each of its six active pages a reusable
 capture window. Loading capacity remains six; `--browser-windows` can select a
@@ -40,7 +53,8 @@ routing, investigation-relay and controller audits passed. **The evidence-presen
 audit failed after an existing Sol compaction:** 175,034 source characters repeated
 inside each of three later Sol inputs (315 overlap observations total), all after
 the first user answer. The original audit and requests remain preserved; the
-compaction implementation was unchanged and has not been fixed by this browser work.
+compaction implementation was unchanged in that browser work. The later strict
+reference-only fix and its separate verification are described above.
 The trial is `local-20261213_200605_111328`; the old FRMI prefix was verified unchanged.
 
 Browser capture now records page phases and native-command timing metadata without
