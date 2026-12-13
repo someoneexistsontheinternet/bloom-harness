@@ -2,6 +2,23 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The original AVGO follow-up then continued the successful `1edc62b` FRMI
+workspace in place. Astra and Sol retained the exact prior answer, native histories
+and evidence; 21,783 earlier immutable event/object files verified unchanged.
+The **21m09s** answer reused five FRMI readings, retaining the November 11 sector
+backdrop and lower-capital explanation while distinguishing shared sector conditions
+from separate company catalysts. A substantive late update produced a **25m22s**
+addendum; the CLI exited **0 at 25m30s**. All **246 new model requests completed**,
+all 251 new tool jobs are terminal (249 completed/two cancelled), and all 113 newly
+owned Safari windows closed. Relay, routing, evidence and controller audits passed.
+
+Delivery still cost extra turns: the missing-body notices arrived separately, and
+Sol received identical answer prose **59 seconds after the user**, with a different
+addressing header. This was not a same-turn/full-message copy. One leaf-directed send
+preparation remained unused. Performance also remains expensive: **13.72M input
+tokens**, 99 captures, and a **9m59s** maximum browser-page queue wait. No source,
+prompt or recovery changes were made during this continuation.
+
 An unchanged-source repeat of `1edc62b` did **not** reproduce both target
 explanations. Its **8m17s** initial answer retained the lower-capital mechanism but
 omitted the November 11 sector/CoreWeave backdrop. Sol caught a different omission
