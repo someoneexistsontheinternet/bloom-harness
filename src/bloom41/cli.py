@@ -190,7 +190,7 @@ def main():
     parser.add_argument(
         "--browser-windows",
         type=int,
-        help="Capture windows (default: 2 in tabs mode, 6 in windows mode)",
+        help="Capture windows (default: 6; reusable windows in tabs mode)",
     )
     parser.add_argument(
         "--trusted-tools",

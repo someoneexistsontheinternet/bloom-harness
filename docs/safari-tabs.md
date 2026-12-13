@@ -2,8 +2,8 @@
 
 ## Implementation status
 
-The CLI now selects `--browser-mode tabs` by default: six page slots across two
-owned windows (`--browser-tabs 6 --browser-windows 2`). Pages navigate and extract
+The CLI now selects `--browser-mode tabs` by default: six page slots across six
+reusable owned windows (`--browser-tabs 6 --browser-windows 6`). Pages navigate and extract
 DOM text in background tabs. Selection, resizing, scrolling and screenshots hold
 one mutex per window. Text/images/coverage still use the existing source projection.
 `--browser-mode windows` retains the previous six independent windows.
@@ -38,7 +38,7 @@ leave cleanup receipts. A user reorder during initial uncommitted loads cannot b
 identified as reliably as a browser-native stable tab handle; this is a practical
 ownership guard, not a substitute for that API.
 
-All 330 offline tests pass, including duplicate-URL leases, cancellation during
+The earlier 330-test validation passed, including duplicate-URL leases, cancellation during
 accepted open, slot reuse, modified-slot preservation, per-window capture exclusion,
 and preservation of unrelated windows/clients. Native Safari18.5 checks passed:
 

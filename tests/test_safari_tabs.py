@@ -105,12 +105,13 @@ class Page(TabPage):
         return await self.state()
 
 
-async def test_tab_pool_reuses_fixed_slots_and_closes_then_quits(tmp_path):
+@pytest.mark.parametrize("windows", [2, 6])
+async def test_tab_pool_reuses_fixed_slots_and_closes_then_quits(tmp_path, windows):
     helper = Native(tmp_path)
-    pool = TabPool(tmp_path, helper=helper)
+    pool = TabPool(tmp_path, windows=windows, helper=helper)
     pages = [Page(pool, f"page-{n}", {"settle_seconds": 0}) for n in range(6)]
     await asyncio.gather(*(p.__aenter__() for p in pages))
-    assert len(helper.windows) == 2 and len(pool.active) == 6
+    assert len(helper.windows) == windows and len(pool.active) == 6
     assert len({(p.window, p.slot) for p in pages}) == 6
     # Duplicate URLs remain separate leases; neither content nor URL is an ID.
     await asyncio.gather(*(p.navigate("https://example.test/same") for p in pages))
@@ -160,9 +161,11 @@ async def test_modified_slot_preserved_and_new_work_fails_without_hanging(tmp_pa
     assert "quit-if-empty" not in [c[0] for c in helper.calls]
 
 
-async def test_capture_mutex_is_per_window_not_per_pool(tmp_path):
+@pytest.mark.parametrize("windows,pages_count", [(2, 4), (None, 6)])
+async def test_capture_mutex_is_per_window_not_per_pool(tmp_path, windows, pages_count):
     helper = Native(tmp_path)
-    pool = TabPool(tmp_path, windows=2, tabs=4, helper=helper)
+    pool = TabPool(tmp_path, helper=helper, **({"windows": windows, "tabs": pages_count} if windows else {}))
+    capture_lanes = windows or 6
     entered = []
     release = asyncio.Event()
 
@@ -179,19 +182,20 @@ async def test_capture_mutex_is_per_window_not_per_pool(tmp_path):
             return {}
 
     pages = [
-        await Capture(pool, f"capture-{n}", {"settle_seconds": 0}).__aenter__() for n in range(4)
+        await Capture(pool, f"capture-{n}", {"settle_seconds": 0}).__aenter__()
+        for n in range(pages_count)
     ]
     await asyncio.gather(*(p.navigate("https://example.test/page") for p in pages))
     tasks = [asyncio.create_task(p.capture("https://example.test/page", tmp_path)) for p in pages]
     async with asyncio.timeout(3):
-        while len(entered) < 2:
+        while len(entered) < capture_lanes:
             await asyncio.sleep(0.01)
-    assert len({w for w, _ in entered}) == 2
+    assert len({w for w, _ in entered}) == capture_lanes
     await asyncio.sleep(0.05)
-    assert len(entered) == 2
+    assert len(entered) == capture_lanes
     release.set()
     await asyncio.gather(*tasks)
-    assert len(entered) == 4
+    assert len(entered) == pages_count
     await asyncio.gather(*(p.__aexit__() for p in pages))
     await pool.close()
 

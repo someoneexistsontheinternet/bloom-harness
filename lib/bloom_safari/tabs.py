@@ -14,7 +14,7 @@ from .tab_helper import TabHelper
 from .privacy import clean
 from .timing import phase
 
-DEFAULT_CAPTURE_WINDOWS = 2
+DEFAULT_CAPTURE_WINDOWS = 6
 DEFAULT_TABS = 6
 
 

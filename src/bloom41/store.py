@@ -1,6 +1,7 @@
 """Immutable file journal and payloads; SQLite is a rebuildable lookup cache."""
 
 from contextlib import contextmanager
+from copy import deepcopy
 from datetime import datetime, timezone
 import fcntl
 import hashlib
@@ -80,9 +81,11 @@ class Store:
                 seq INTEGER PRIMARY KEY, key TEXT UNIQUE, kind TEXT, subject TEXT,
                 at TEXT, data TEXT, path TEXT, digest TEXT);
             CREATE INDEX IF NOT EXISTS subjects ON events(kind,subject,seq);
+            CREATE INDEX IF NOT EXISTS kinds ON events(kind,seq);
         """)
         self.journal_stamp = None
         self.references = {}
+        self.projections = {}
         self.sync()
 
     @contextmanager
@@ -102,6 +105,7 @@ class Store:
         with self.db:
             if rebuild:
                 self.db.execute("DELETE FROM events")
+                self.projections.clear()
             known = {r[0] for r in self.db.execute("SELECT path FROM events")}
             paths = sorted(self.journal.glob("*.json"))
             actual = {p.name for p in paths}
@@ -189,6 +193,24 @@ class Store:
             (kind, subject),
         ).fetchone()
         return self.decode(row)
+
+    def current(self, kind, **where):
+        """Latest data per subject, in first-seen order, without replaying old rows.
+
+        This is a disposable read projection. Each call sees newly indexed events,
+        including other writers, and returns copies so callers cannot mutate it.
+        Full historical events and original journal files remain authoritative.
+        """
+        cursor, values = self.projections.get(kind, (0, {}))
+        for row in self.events(kind, after=cursor):
+            values[row["subject"]] = row["data"]
+            cursor = row["seq"]
+        self.projections[kind] = cursor, values
+        return [
+            deepcopy(data)
+            for data in values.values()
+            if all(data.get(key) == value for key, value in where.items())
+        ]
 
     def put(self, value, media="application/json"):
         data = (

@@ -99,11 +99,7 @@ class Loop:
         return 1
 
     def turns(self, actor=None):
-        latest = {}
-        for row in self.store.events("turn.state"):
-            if actor is None or row["data"]["scope"] == actor.scope:
-                latest[row["subject"]] = row["data"]
-        return list(latest.values())
+        return self.store.current("turn.state", **({"scope": actor.scope} if actor else {}))
 
     def save_turn(self, turn, **changes):
         value = {**turn, **changes}

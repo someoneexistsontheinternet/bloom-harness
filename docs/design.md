@@ -36,6 +36,14 @@ claiming/reset and final DOM extraction do not hold the visible-capture mutex;
 selection, viewport changes and screenshots do. Native layout/document checks and
 acknowledged cancellation remain authoritative.
 
+The default pool has six active page slots in six reusable owned windows, giving
+each active capture its own viewport. Smaller pools remain configurable. The native
+helper retains its short serialized Apple Event operations; navigation and capture
+orchestration overlap across windows. No new browser installation or session is used.
+Current turn/job lookups incrementally project newly indexed state events, preserving
+first-subject order and returning defensive copies. Reindexing clears this disposable
+cache. Original events and immutable history remain authoritative and retrievable.
+
 The standalone browser_pages tool controls only queued pages owned by its
 authenticated execution scope. Inspection does not wake another identity;
 promotion retains fairness, and page cancellation cannot stop an active page or

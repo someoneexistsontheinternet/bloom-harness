@@ -2,6 +2,14 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The default Safari tab pool now gives each of its six active pages a reusable
+capture window. Loading capacity remains six; `--browser-windows` can select a
+smaller pool. Turn/job state queries incrementally read new indexed events and
+return defensive copies, keeping journal authority and rebuild recovery intact.
+All 416 offline tests pass; retained-history native benchmarks and AVGO validation
+are pending. `scripts/benchmark_browser.py --history-workspace WORKSPACE` adds a
+read-only retained-history lookup load to the capture experiment.
+
 Browser capture now records page phases and native-command timing metadata without
 retaining duplicate DOM payloads. Image strips use the available viewport with
 explicit contiguous coverage and a bottom-corner margin. Tab navigation, ownership
@@ -398,7 +406,7 @@ the controlled native fixtures below did not cover this failure.
 
 ## Safari tabs and verified cleanup
 
-The current CLI defaults to six page tabs in two owned Safari windows. Background
+The current CLI defaults to six page tabs in six reusable owned Safari windows. Background
 navigation and DOM extraction overlap; each window serializes its visible capture.
 `--browser-mode windows` retains the prior six-window path. The separate Tabs Helper
 requires preparation and its own Safari Automation grant; the existing helper and
@@ -1237,7 +1245,7 @@ serial, 11.5s concurrent). This is a capture check, not a full research benchmar
 
 Each CLI browser service admits six page slots by default. Tab mode uses
 `--browser-tabs` for loading capacity and `--browser-windows` for capture windows
-(defaults six and two); legacy window mode uses six independent windows and expects
+(defaults six and six); legacy window mode uses six independent windows and expects
 Safari to be running. Admission is per page, including discovery pages, rather
 than per search batch. Searches take turns within each priority class; direct URL
 reads get preference, and every fourth admission serves the oldest waiting page.

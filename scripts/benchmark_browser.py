@@ -10,12 +10,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
+import sqlite3
 import threading
 import time
 import uuid
 
 import bloom_safari
 from bloom41.agents import Actor, Agents
+from bloom41.jobs import Jobs
+from bloom41.loop import Loop
 from bloom41.store import Store
 from bloom_safari.safari_helper import SafariHelper
 from bloom_safari.service import BrowserService
@@ -53,6 +56,42 @@ def document(number):
         'p.textContent="LAZY-MARKER: material appended after scrolling must be retained.";'
         'document.querySelector("article").appendChild(p)}});</script>'
     ).encode()
+
+
+class HistoryLoad:
+    """Replay read-only scheduler lookups on this event loop, without agent effects."""
+
+    def __init__(self, workspace):
+        self.store = Store.__new__(Store)  # Do not bootstrap or recover the retained run.
+        self.store.db = sqlite3.connect(f"file:{workspace}/index.sqlite3?mode=ro", uri=True)
+        self.store.db.row_factory = sqlite3.Row
+        self.store.db.execute("PRAGMA query_only=ON")
+        self.store.projections = {}
+        self.loop = Loop.__new__(Loop)
+        self.loop.store = self.store
+        self.jobs = Jobs.__new__(Jobs)
+        self.jobs.store = self.store
+        self.actors = [Actor(r["subject"]) for r in self.store.events("agent.created")]
+        self.actors += [
+            Actor(r["data"]["owner"], r["subject"])
+            for r in self.store.events("branch.created")
+        ]
+        self.report = {"workspace": str(workspace), "scopes": len(self.actors), "iterations": []}
+        self.stopped = False
+
+    async def run(self):
+        while not self.stopped:
+            began = time.monotonic()
+            for actor in self.actors:
+                self.loop.turns(actor)
+                self.loop.turns(actor)
+            self.jobs.states()
+            self.jobs.states()
+            self.report["iterations"].append(time.monotonic() - began)
+            await asyncio.sleep(0.25)
+
+    def close(self):
+        self.store.db.close()
 
 
 async def execute(args):
@@ -147,6 +186,8 @@ async def execute(args):
     started_at = datetime.now(timezone.utc).isoformat()
     start = time.monotonic()
     SafariHelper.call, SafariHelper.retire = observe, retire
+    history = HistoryLoad(args.history_workspace) if args.history_workspace else None
+    history_task = asyncio.create_task(history.run()) if history else None
     try:
         result = await service(
             Actor("astra"), {"id": identity}, {"urls": urls, "height": 2048, "refresh": True}
@@ -161,6 +202,12 @@ async def execute(args):
             await service.close()
         finally:
             close_seconds = time.monotonic() - cleanup
+            if history:
+                history.stopped = True
+                try:
+                    await history_task
+                finally:
+                    history.close()
             SafariHelper.call, SafariHelper.retire = original_call, original_retire
             server.shutdown()
             server.server_close()
@@ -257,7 +304,8 @@ async def execute(args):
                 "sources": sources,
                 "error": error,
                 "model_requests": 0,
-                "limits": "Local deterministic pages isolate capture overhead, not real-site network/challenge variance. Before/after counts supplement owned cleanup receipts.",
+                "history_load": history.report if history else None,
+                "limits": "Local deterministic pages do not reproduce real-site network/challenge variance. Optional history load repeats retained turn/job lookups, not a complete scheduler tick. Before/after counts supplement owned cleanup receipts.",
             }
             (output / "report.json").write_text(json.dumps(report, indent=2) + "\n")
             print(
@@ -289,6 +337,7 @@ def main():
     parser.add_argument("--windows", type=int, required=True)
     parser.add_argument("--pages", type=int, default=6)
     parser.add_argument("--label", required=True)
+    parser.add_argument("--history-workspace", type=Path)
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     if not 1 <= args.windows <= args.pages <= 12:
@@ -303,6 +352,7 @@ def main():
                     "model_calls": 0,
                     "browser_calls": 0,
                     "output": str(args.output),
+                    "history_workspace": str(args.history_workspace) if args.history_workspace else None,
                 }
             )
         )

@@ -65,10 +65,7 @@ class Jobs:
         return row["data"]
 
     def states(self):
-        latest = {}
-        for row in self.store.events("job.state"):
-            latest[row["subject"]] = row["data"]
-        return list(latest.values())
+        return self.store.current("job.state")
 
     def state(self, job, status, **extra):
         old = self.get(job)
