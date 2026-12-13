@@ -75,6 +75,16 @@ Coordination applies to specific questions and operations; Sol's broad ownership
 does not reserve every angle on the task. Existing findings remain reusable.
 This guidance adds no fixed report schema, source/fork quota or certification gate.
 
+Astra's initial answer for a request developed with a Sol lead is sent to the user
+and copied to that lead in the same action batch. Existing send_message calls share
+the exact final-field body and run independently; both recipients must be explicit
+because those calls take over routing. The existing urgent header makes the review
+copy actionable without a timing-controller delay. Sol checks the actual answer
+against the shared investigation for useful omissions or corrections. Substantive
+feedback may prompt a user addendum; no issue permits an empty response. User
+delivery does not await that review. Addenda are ordinary messages and do not
+automatically generate another review or replace the initial answer context.
+
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or
 feedback before everything is polished. Astra can review/discuss that material

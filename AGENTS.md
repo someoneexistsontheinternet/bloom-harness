@@ -31,8 +31,14 @@ latest user corrections over inherited v3/v4 assumptions.
 - Capture outgoing message content from the model's final field. send_message
   prepares sender-selected files, existing outputs and new tool results before
   atomic delivery. Delivery is independent of assignment completion.
-  Plain addressed finals and published-source citations need no send_message call;
-  reserve that tool for actual additional content. Missing bodies remain recoverable.
+  A single addressed final and published-source citations need no send_message call.
+  Explicit same-body fan-out uses one send_message per recipient, including user
+  when intended; each delivery is independent. Missing bodies remain recoverable.
+  Astra copies an initial user answer to its Sol lead for concurrent review using
+  existing messaging/urgent wake semantics. User delivery proceeds independently.
+  Sol can flag important synthesis omissions as well as errors; meaningful feedback
+  can produce an ordinary user addendum. Do not create an approval dependency or
+  automatically restart review for each addendum.
 - explain_self records observations and why the selected calls serve the task, in
   enough detail for another agent to understand the turn and continue the work.
   Keep the explanation open-ended, without fixed headings or a small word limit.

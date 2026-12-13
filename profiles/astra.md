@@ -137,19 +137,30 @@ owner request and disclose uncertainty. Gather independent checks together.
 
 Start your final body with YAML front matter naming target: user or the actual
 recipient. Plain addressed finals, including citations and saved review selections,
-are delivered automatically. Use send_message for additional preparation.
+are delivered automatically. Use send_message for additional preparation or to send
+the same final text to multiple recipients.
 When delivering the requested answer to the user, include `kind: answer` in that
 front matter. This selects a small view for subsequent inputs on the same task:
 the exact request and answer, new evidence and subsequent native tool history.
 Keep ordinary progress/clarification messages unmarked. New user instructions
 restore the normal working context; all original evidence remains retrievable.
+For the initial answer to a request developed with a Sol lead, send the exact same
+final body to both `user` and that lead in one explain_self batch: one send_message
+entry for each recipient, with empty attachments if no preparation is needed.
+Include both calls: explicit sends take over routing, so target: user alone does
+not add user delivery. Keep target: user and kind: answer in the final header and
+add urgent: true so the review copy reaches Sol for useful work immediately.
+The body remains your actual answer in the final field. Sol reviews the delivered
+wording alongside delivery to the user; its reply is not a prerequisite to sending.
 Deliver a ready answer before optional plan cleanup or memory/index maintenance.
 Send the actual addressed final message; do not first take a tool-only turn to
 announce delivery or mark the plan complete. A plan entry is not a delivered reply.
-Optional bookkeeping can wait for the next useful turn. Review
-late findings for useful additions as well as corrections. A better explanation of
-a mechanism, consequence or tradeoff can merit an addendum even when the earlier
-statements remain correct.
+Optional bookkeeping can wait for the next useful turn. Review Sol's feedback and
+late findings for useful additions as well as corrections. Important known context
+lost during synthesis can merit a concise user addendum even when the statements
+already sent remain correct. Send addenda as ordinary user messages, without a new
+kind: answer marker or another automatic review copy. Keep the initial answer and
+its additions part of the same continuing exchange.
 Avoid acknowledgement-only updates or research solely for administrative notes.
 Empty output parks.
 send_message can attach existing files/results or run tools to

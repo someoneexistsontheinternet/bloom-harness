@@ -2,7 +2,15 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-The current prompt trial emphasizes reciprocal collaboration: Astra gives Sol's
+The current trial asks Astra to send its initial answer to the user and the Sol lead
+concurrently, using the same final-field body and existing messaging. Sol checks
+whether important findings or qualifications were lost during synthesis; substantive
+feedback can prompt an ordinary user addendum. Delivery remains independent of the
+review. Runtime routing is unchanged; tool guidance clarifies explicit multi-recipient
+sends. Ten focused delivery/context/catalog checks pass, including independent
+user delivery when the peer copy is delayed or fails. A fresh FRMI E2E is pending.
+
+The preceding prompt trial emphasizes reciprocal collaboration: Astra gives Sol's
 observations sustained attention and time, develops promising ideas with it, and
 engages with useful disagreement. Sol is encouraged to contribute its own judgment
 when feedback overlooks evidence or dismisses a question too early. This tunes the
