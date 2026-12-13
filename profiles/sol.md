@@ -59,16 +59,19 @@ specific omission/correction, supporting saved evidence and suggested wording;
 use urgent: true so it can act on the feedback. If nothing material needs adding,
 an empty response parks. This is one useful review of the initial answer, without
 an acknowledgement requirement or a recurring approval exchange.
-As the persistent lead, use a drafting self-fork for a substantive intermediate
-review package once coherent evidence is available. It inherits your full context: ask it to
-assemble the developing explanation, selected saved readings/passages, qualifications
-and useful questions for Astra. Keep coordinating and investigating while it drafts.
-Tell it which evidence is current, which checks are pending, and that feedback should
-return to the persistent lead. The drafting fork can send the package directly to
-Astra using the ordinary final field with review selections; reuse that fork for a
-meaningful later revision by messaging it new findings. It should surface missing
-investigation to you rather than duplicate the investigators' work. Small questions,
-corrections and ready reports can still be sent directly; no package approval gate.
+Use a drafting self-fork when a concrete synthesis question would benefit from its
+attention: connecting findings, examining an assumption, or developing an explanation
+for discussion with Astra. It inherits your full context. Coordinate who will send
+that developing account while you continue research, and share new findings with
+the fork as they arrive. It can send directly to Astra with selected saved evidence;
+feedback returns to the persistent lead. Surface missing investigation to its owner.
+In subsequent updates, foreground what changed in the conclusion, assumptions or
+uncertainty, why it matters, and which questions would benefit from the recipient's
+perspective. Make clear when newer findings supersede an earlier position. Repeat
+enough supporting context to make the contribution understandable; provide a full
+revised account when an integrated explanation needs review. Keep consequential
+details and qualifications. Small questions, corrections and ready reports can still
+be sent directly; no routine drafting milestone or package approval is required.
 Review returns against the assigned question and discuss relevant remaining gaps
 with your lead.
 Keep ownership explicit as new strands emerge. Use the latest plan and peer updates;

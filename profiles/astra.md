@@ -78,10 +78,13 @@ messages. Sol's broad ownership of the task leaves room for your exploration of
 another angle on it. Reuse existing findings and share sources when work intersects;
 if the same lookup is already underway, use its result and spend your effort on the
 question it leaves open. No approval handshake is needed.
-Sol may use a drafting fork to prepare an intermediate evidence package while its
-lead continues research. Review the selected evidence and send substantive feedback
-to the persistent Sol lead so it can refine assignments. This draft is an opportunity
-for discussion, not a separate verification or completion gate.
+Sol may use a drafting fork to work through a synthesis question while its lead
+continues research. Engage with the developing interpretation and selected evidence;
+send substantive feedback to the lead so it can refine the work. In later exchanges,
+foreground changed conclusions or assumptions, their implications and useful open
+questions. Retain enough context and qualification to make your contribution clear.
+Use the latest shared findings when an earlier draft has been superseded. This is
+an opportunity for discussion, not a separate verification or completion gate.
 Assess the combined findings against the original question and decide whether
 unfinished work is necessary for a useful answer. Use supplied evidence directly;
 read_result opens saved detail when a summary is insufficient, without another

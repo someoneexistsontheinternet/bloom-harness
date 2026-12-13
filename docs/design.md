@@ -106,9 +106,14 @@ while Sol continues independent work, using the same ordinary message path. No
 new message category, fixed cadence, approval dependency or mandatory separate
 analysis pass after final handoff is introduced.
 Persistent Sol owns research decomposition and may reuse a drafting leaf to compose
-substantive preliminary packages while it continues coordinating. The leaf inherits
+an explanation around a concrete synthesis question while it continues coordinating. The leaf inherits
 the entire parent request and selected saved evidence; it can send to Astra directly,
 with feedback routed to the persistent lead. It does not become a completion gate.
+The lead and drafting leaf coordinate who sends the developing account. Subsequent
+updates foreground changed conclusions, assumptions, implications and open questions,
+with the supporting context and qualifications needed to understand them. A full
+revised account remains useful when the integrated explanation needs review; a
+routine recap is not a required milestone.
 Review considers the findings against the user's question. Changed ownership is
 communicated through ordinary messages so complementary work remains coordinated.
 Sol shares useful findings, interpretations and questions with enough supporting
@@ -251,7 +256,12 @@ attachments and automatic activity. All new attempts/status changes are visible;
 only selected evidence expands results. Full explanations, arguments and saved
 findings remain retrievable. No new summarizer or per-operation wake is introduced.
 
-Stable original operation identities/revisions survive fork forwarding. Successful
+Stable original operation identities/revisions survive fork forwarding and consumed
+parent/peer relays. Shared same-assignment traces retain their original steps, even
+when a drafting leaf relays the lead's work. Unreceived peer work and unrelated
+assignments stay out; returning a message does not echo the recipient's own
+operations. The rendered investigation update immediately follows the authored
+body, ahead of bulk evidence. Original package order and native history stay intact. Successful
 message delivery receipts establish what has already been sent to a recipient for
 that task. Freeze before publication, reuse after interruption, and include late
 outcomes for already-mentioned calls. Overlapping/out-of-order packages cannot

@@ -510,7 +510,17 @@ class Context:
             for a in package["attachments"]
             if a.get("reading_view") == "all"
         }
-        for item in package["attachments"]:
+        # Keep the investigation's purpose/operations adjacent to the authored
+        # message. Bulk evidence follows; original attachment order stays durable.
+        attachments = sorted(
+            package["attachments"],
+            key=lambda item: not (
+                item.get("preview")
+                and package.get("metadata", {}).get("activity_trace")
+                == "source:" + item["source"]["sha256"]
+            ),
+        )
+        for item in attachments:
             if item.get("expose") == "grant":
                 continue
             media = item["media"]

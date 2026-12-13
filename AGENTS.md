@@ -58,7 +58,10 @@ latest user corrections over inherited v3/v4 assumptions.
   Avoid appending duplicate protocol tutorials after each workflow correction.
 - Every authored peer message includes a deterministic assignment-scoped activity
   delta with actual operations, late outcomes and original child operation identities
-  in the durable record. Its input view contains investigation notes, direct
+  in the durable record. Consumed parent/peer reports relay their already-shared
+  steps with the same identities and revisions; do not drop them at a drafting hop
+  or echo a recipient's own operations back to it. Do not import unreceived peer
+  work or cross-assignment traces. Its input view places investigation notes before bulk evidence, with direct
   research actions and material outcomes, without routine lifecycle rows, timestamps
   or capture plumbing. Preserve full authored explanations and research questions;
   never blindly trim argument JSON before its purpose. Internal reader failures
@@ -155,8 +158,11 @@ latest user corrections over inherited v3/v4 assumptions.
   explanation. Keep default reading previews compact and retrieve saved detail
   without new inference. More context does not mean forwarding every source again.
 - Sol owns decomposition and investigation forks; Astra can own complementary work.
-  For substantive preliminary packages, the lead can reuse a drafting leaf with its
-  full inherited context while continuing research. Feedback returns to the lead.
+  A drafting leaf keeps full inherited context and works on a concrete synthesis
+  question while the lead continues research. Coordinate who sends the developing
+  account; subsequent updates foreground changed conclusions, assumptions and
+  useful questions, retaining supporting detail and qualifications. Full revised
+  accounts remain useful when an integrated explanation needs review. Feedback returns to the lead.
   Keep this ordinary asynchronous collaboration, never a package approval gate.
   Review what was actually tested against the observation's scope, period and scale;
   an aggregate does not resolve every component, and a narrowly unsuccessful search

@@ -2,6 +2,14 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Investigation-trace relays now preserve shared parent/peer steps through a drafting
+fork, using their original identities/revisions and per-recipient deduplication.
+The investigation update appears immediately after the authored body, ahead of bulk
+evidence. Reporting guidance favors concrete synthesis questions and changed
+conclusions/assumptions rather than routine restated drafts, retaining useful detail.
+Forty-two focused offline checks pass. An in-memory replay restores all fourteen
+notes lost in the preceding run without changing its records; the fresh E2E is pending.
+
 The current profiles ask Astra to copy its initial user answer to the Sol lead
 for concurrent omission/correction review. User delivery proceeds independently.
 The runtime now recovers destinations from the missing-body notices actually

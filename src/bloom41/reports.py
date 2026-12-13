@@ -293,24 +293,28 @@ def build(store, actor, turn, recipient, current_job):
         d = e["data"]
         if (
             e["kind"] == "message.prepared"
-            and d["sender"] in children
+            and (d["sender"] in children or e["subject"] in inputs)
             and d["recipient"] == actor.scope
             and d["metadata"].get("origin") == origin
             and store.by_key("message-delivered:" + e["subject"])
         ):
             trace = d["metadata"].get("activity_trace") or d["metadata"].get("investigation_trace")
-            children[d["sender"]]["revision"] = e["seq"]
-            children[d["sender"]]["reports"].append(
-                {"message": e["subject"], "seq": e["seq"], "at": e["at"], "trace": trace}
-            )
+            if d["sender"] in children:
+                children[d["sender"]]["revision"] = e["seq"]
+                children[d["sender"]]["reports"].append(
+                    {"message": e["subject"], "seq": e["seq"], "at": e["at"], "trace": trace}
+                )
             if trace:
                 references.add(trace)
-                child = store.json({"sha256": trace.removeprefix("source:")})
-                # Forward only the activity the child actually sent, preserving
-                # original identities so a direct child message can deduplicate it.
-                if child.get("type") == "activity_delta":
-                    steps.extend(child["steps"])
-                    for finding in child["findings"]:
+                shared = store.json({"sha256": trace.removeprefix("source:")})
+                # Parent/peer reports already consumed by this sender carry the
+                # same shared steps as owned-child reports. Preserve their original
+                # IDs/revisions so relays and return paths deduplicate normally.
+                if shared.get("type") == "activity_delta" and shared.get("origin") == origin:
+                    # An actor already owns its original operations; a reply must
+                    # not echo that actor's trail back through another sender.
+                    steps.extend(s for s in shared["steps"] if s.get("actor") != recipient)
+                    for finding in shared["findings"]:
                         findings.setdefault(
                             finding["result_id"], {**finding, "obtained": set(finding["obtained"])}
                         )
