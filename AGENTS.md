@@ -12,6 +12,11 @@ latest user corrections over inherited v3/v4 assumptions.
 - Commit coherent features after focused verification; update README with actual
   behavior and limits. Use this project's .venv, uv and explicit changed-file
   compilation plus runtime smoke checks. Offline tests make no paid requests.
+- After harness, bundled-tool or role-prompt changes, run a fresh FRMI end-to-end
+  evaluation by default unless the user explicitly asks to skip it. Retain the
+  established per-run budget, frozen source, receipts and comparison; distinguish
+  changed behavior from improved answer quality. Documentation-only updates and
+  recording results do not require another paid run.
 - Files are authoritative; indexes are rebuildable. Preserve original messages,
   model requests, responses, tool versions, outputs, receipts and uncertain effects.
   No blind replay of accepted model purchases, commands or message delivery.
