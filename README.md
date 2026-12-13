@@ -2,6 +2,13 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The current prompt trial emphasizes reciprocal collaboration: Astra gives Sol's
+observations sustained attention and time, develops promising ideas with it, and
+engages with useful disagreement. Sol is encouraged to contribute its own judgment
+when feedback overlooks evidence or dismisses a question too early. This tunes the
+existing role wording; the core runtime, tools, permissions and model settings are
+unchanged. A fresh FRMI E2E evaluation is pending.
+
 Astra's role guidance now emphasizes active understanding of Sol's developing work:
 interpreting the underlying evidence, following useful connections and implications,
 and investigating promising questions directly or with her own forks. Coordination
