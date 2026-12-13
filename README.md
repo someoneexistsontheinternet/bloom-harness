@@ -2,19 +2,33 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-The current trial asks Astra to copy its initial user answer to the Sol lead for
-concurrent omission/correction review. The fresh FRMI prompt-only run delivered an
-answer in9m25s and exited0 in11m01s. It included the November11 AI-infrastructure
-backdrop, but the copy failed: Astra emitted both send calls without a body, then
-repaired with a plain user final. All248 model requests settled; one file range
-request failed. The answer also received a later legal-status clarification.
+The current profiles ask Astra to copy its initial user answer to the Sol lead
+for concurrent omission/correction review. User delivery proceeds independently.
+The runtime preserves explicitly requested plain-message recipients when a later
+final response repairs that complete send batch's missing body. New user directions,
+explicit rerouting, partial/ambiguous repairs and unfinished attachment preparation
+retain their existing routing behavior. Twenty-one focused checks pass.
 
-The repair now retains an explicitly requested same-body fan-out when the model
-supplies its missing final body in response to that batch's repair notices. It
-uses existing durable receipts and independent deliveries. It does not inherit
-recipients across new user directions, changed routing, partial/ambiguous repairs
-or unfinished attachment preparation. Twenty-one focused checks pass; a fresh
-follow-up E2E is pending storage headroom. User delivery never waits for peer review.
+The fresh FRMI E2E on `8db49cc` exercised that recovery path: Astra first issued two
+bodyless sends, then supplied a plain final. The exact answer reached Sol at
+**8m49s** and the user at **8m51s**. Sol consumed it in a **21.2-second** turn that
+completed normally with empty final text and no tools. The CLI exited 0 at
+**9m14s**, with **249 completed model requests, 257 completed tool jobs and 4.54M
+input tokens**; no model/tool failures or unsettled receipts remained.
+
+Delivery is verified; useful peer feedback is not demonstrated by this rollout.
+The answer retained the customer-built-data-centers/lower-capital explanation but
+omitted the November 11 broader rebound. Sol's actual review input contained both
+the exact answer and Astra's earlier day-one QQQ rebound note, together with the
+omission-review guidance. It sent no feedback or addendum. This was an empty
+completed response, not a timeout or interrupted provider response. The original
+answer and evidence are preserved for inspection.
+
+The preceding prompt-only run answered in 9m25s and exited in 11m01s using 248
+requests, but lost the intended peer copy during missing-body repair. Research and
+provider variation mean the timing difference is observational, not a causal
+speedup estimate. Runtime views now separate the earlier operator pause from CLI
+execution while preserving every original event and timestamp in the full ledger.
 
 The preceding prompt trial emphasizes reciprocal collaboration: Astra gives Sol's
 observations sustained attention and time, develops promising ideas with it, and
