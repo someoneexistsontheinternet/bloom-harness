@@ -25,6 +25,13 @@ Canonical JSON and native histories are unchanged. File retrieval and Luna use
 the same stable logical-line index; unusually long rows are split before selection,
 with `↪` marking that no physical source newline exists at the display boundary.
 
+Compaction and answer-continuation views use an explicit reference-only rendering
+mode. It preserves authored message bodies and source handles while bypassing all
+attachment expansion, including saved reading/source-view flags, previews and
+images. One reference set spans the rebuilt prefix. Ordinary selected reviews keep
+their full-detail behavior, and references do not mark passages as already exposed;
+a later deliberate review can expand its saved evidence without new inference.
+
 The common loop is filesystem inbox → Terra timing decision → agent → outbound.
 
 Browser timing receipts keep per-page phase durations and native-action dispatch,

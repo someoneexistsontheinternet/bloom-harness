@@ -88,6 +88,10 @@ latest user corrections over inherited v3/v4 assumptions.
   preparation call. Header review entries can only select saved readings, not tools.
   Recognize previously expanded detail only against the exact saved reading;
   inherit it with the full parent context and reset deduplication after compaction.
+  Compaction and answer-continuation prefixes retain exact authored bodies and
+  retrievable attachment handles. Their strict reference-only rendering overrides
+  every full-reading/source/image expansion flag and shares reference tracking
+  across the prefix. References alone must never count as evidence already read.
 - Short s/r references are durable workspace-local names over full internal hashes.
   Never rewrite original evidence or native history merely to shorten display IDs.
 - Wait locally. Wake only for material input/results or explicitly continuing

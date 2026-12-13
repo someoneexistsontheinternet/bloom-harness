@@ -2,6 +2,16 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Compaction and answer-continuation prefixes now use strict reference-only attachment
+rendering, with shared reference tracking across their retained messages. Full-reading
+flags can no longer override that mode. Exact message bodies, original evidence and
+access grants remain intact; ordinary selected reviews still expand their evidence.
+All 420 offline tests pass. A memory-only replay of the recorded failure reduces
+the retained prefix from 205,582 to 8,849 tokens and removes all 315 automatic
+overlap findings across the three affected inputs, while retaining all ten
+authored messages, the exact approved memo and 89 retrievable references. Original
+requests/audits remain unchanged. Fresh FRMI validation is pending.
+
 The default Safari tab pool now gives each of its six active pages a reusable
 capture window. Loading capacity remains six; `--browser-windows` can select a
 smaller pool. Turn/job state queries incrementally read new indexed events and

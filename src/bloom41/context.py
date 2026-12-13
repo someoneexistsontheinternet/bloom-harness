@@ -170,17 +170,15 @@ class Context:
             return row
         return None
 
-    def references_only(self, package):
+    def references_only(self, package, *, shown_references=None):
+        """Keep the authored body and handles, regardless of attachment view flags."""
         return self.content(
-            {
-                **package,
-                "attachments": [
-                    {**a, "expose": "reference", "preview": None}
-                    for a in package["attachments"]
-                    if a.get("expose") != "grant"
-                ],
-            }
+            package, reference_only=True, shown_references=shown_references
         )
+
+    def reference_messages(self, packages):
+        references = set()
+        return [self.references_only(p, shown_references=references) for p in packages]
 
     def answer_history(self, actor, answer, *, readings, activity=None):
         package = answer["data"]
@@ -207,8 +205,7 @@ class Context:
                     "Use source IDs or read_file for specific omitted evidence. Pending jobs remain "
                     "active and memory edits still require your exact approval.",
                 },
-                *[self.references_only(p) for p in directions],
-                self.references_only(package),
+                *self.reference_messages([*directions, package]),
             ]
             # A same-response action may still be running. Keep its real native
             # call/output pair, rather than replacing it with a prose description.
@@ -477,6 +474,8 @@ class Context:
         shown_activity=None,
         shown_details=None,
         shown_evidence=None,
+        reference_only=False,
+        shown_references=None,
     ):
         activity = shown_activity if shown_activity is not None else {}
         details = shown_details if shown_details is not None else set()
@@ -485,6 +484,7 @@ class Context:
         modern = self.evidence.applies(package["recipient"])
         actor = self.evidence.actor(package["recipient"]) if modern else None
         evidence = shown_evidence if shown_evidence is not None else Seen()
+        references = shown_references if shown_references is not None else set()
         parts = [
             {
                 "type": "input_text",
@@ -543,6 +543,13 @@ class Context:
                     + short
                 ),
             }
+            if reference_only:
+                # This rendering intent overrides full readings, source views,
+                # previews and images without changing the original package.
+                if reference_id not in references:
+                    parts.append(label)
+                    references.add(reference_id)
+                continue
             if modern and item.get("source_view"):
                 text = self.evidence.file(
                     actor, self.store.json(item["source"]), evidence, dedup=True
@@ -932,7 +939,7 @@ class Context:
         # Input bodies carry exact instructions. Attachments retain their paths
         # and immutable originals instead of pinning bulk evidence in every memo.
         protected = (
-            [self.references_only(p) for p in self.protected_instructions(actor, through)]
+            self.reference_messages(self.protected_instructions(actor, through))
             if role != "terra"
             else []
         )
