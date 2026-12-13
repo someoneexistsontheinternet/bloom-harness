@@ -35,6 +35,8 @@ class PoolWindow:
     window: int | None = None
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     status: str = "opening"
+    capture_request: tuple | None = None
+    capture_observed: tuple | None = None
 
     @property
     def args(self):
@@ -351,12 +353,23 @@ class TabPage(Safari):
                         raise NavigationChanged("Tab changed before visible capture")
                     width = geometry.get("width", 512)
                     height = self.viewport_height(geometry.get("height", 2048))
-                    if state.get("outerWidth") != width or state.get("outerHeight") != height:
+                    requested = (width, height)
+                    observed = (state.get("outerWidth"), state.get("outerHeight"))
+                    cached = (
+                        self.pool_window.capture_request == requested
+                        and self.pool_window.capture_observed == observed
+                    )
+                    if observed != requested and not cached:
                         with phase("resize"):
                             await self.bridge("resize", width, height)
                         state = await self.metrics()
                         if state["url"] != page["url"]:
                             raise NavigationChanged("Tab changed during viewport preparation")
+                    self.pool_window.capture_request = requested
+                    self.pool_window.capture_observed = (
+                        state.get("outerWidth"),
+                        state.get("outerHeight"),
+                    )
                     with phase("visible_capture"):
                         result = await self._capture(
                             url, destination, page=page, geometry=state, refresh=False, **geometry

@@ -3,7 +3,7 @@ import asyncio
 import pytest
 
 from bloom41.agents import Actor, Agents
-from bloom41.store import Store
+from bloom41.store import Store, digest, encoded
 from bloom_safari.pages import PagePool, PageBudgetExpired
 from bloom_safari.service import BrowserService
 from test_search_flow import Pages
@@ -68,6 +68,12 @@ async def test_owned_queue_controls_cancel_one_page_and_replay_without_effects(s
                 {"id": "mixed"},
                 {"control": "cancel", "pages": [page_ids[0], "foreign-page"]},
             )
+        assert len(service.pages.waiting) == 2
+        interrupted = {"control": "cancel", "pages": page_ids[:1]}
+        key = "web-page-control:" + digest(encoded(["interrupted", interrupted]))
+        store.event("web.page_control_requested", "astra", {"accepted": True}, key=key)
+        with pytest.raises(RuntimeError, match="Unsettled"):
+            await service(Actor("astra"), {"id": "interrupted"}, interrupted)
         assert len(service.pages.waiting) == 2
         promoted = await service(
             Actor("astra"), {"id": "promote"}, {"control": "promote", "pages": page_ids[:1]}

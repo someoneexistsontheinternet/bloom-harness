@@ -368,6 +368,8 @@ class BrowserService:
             if old["subject"] != actor.scope:
                 raise PermissionError("Browser page receipt belongs to another identity")
             return old["data"]
+        if self.store.by_key(key):
+            raise RuntimeError("Unsettled browser-page control retained; inspect before repeating")
         # Check the entire selection before any mutation. The authenticated
         # execution scope, not a supplied owner/job name, grants authority.
         if any(p not in self.page_info or self.page_info[p]["owner"] != actor.scope for p in pages):

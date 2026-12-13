@@ -7,7 +7,8 @@ retaining duplicate DOM payloads. Image strips use the available viewport with
 explicit contiguous coverage and a bottom-corner margin. Tab navigation, ownership
 claiming, release and final text refresh can overlap another tab's visible capture;
 selection, resize and screenshots retain the per-window mutex and native lease
-checks. All 405 offline tests pass. Live capture parity, throughput
+checks. Observed window clamps and sticky-header offsets are reused only after
+checking the current geometry. All 410 offline tests pass. Live capture parity, throughput
 measurement and the same-prefix AVGO repeat are still pending; no speedup is claimed.
 
 Searches expose multi-page candidates as non-waking availability updates. The

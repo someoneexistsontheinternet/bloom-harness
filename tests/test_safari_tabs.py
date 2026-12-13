@@ -18,6 +18,7 @@ class Native:
         self.calls = []
         self.opened = asyncio.Event()
         self.open_ack = None
+        self.maximum_height = None
 
     async def call(self, action, *args):
         self.calls.append((action, args))
@@ -53,6 +54,8 @@ class Native:
             return "quit" if rest == ["quit-if-last"] and not self.windows else "closed"
         if action == "resize":
             window["width"], window["height"] = rest
+            if self.maximum_height:
+                window["height"] = min(window["height"], self.maximum_height)
             return "resized"
         slot, *rest = rest
         state = window["slots"][slot]
@@ -288,4 +291,30 @@ async def test_final_text_refresh_releases_capture_mutex(tmp_path):
         assert all(r["text"] == "complete refreshed DOM" and r["images"] for r in results)
     finally:
         await asyncio.gather(*(p.__aexit__() for p in pages))
+        await pool.close()
+
+
+@pytest.mark.parametrize("external_resize", [False, True])
+async def test_clamped_viewport_is_reused_only_while_actual_geometry_stays_equal(
+    tmp_path, external_resize
+):
+    helper = Native(tmp_path)
+    helper.maximum_height = 979
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+
+    class Capture(Page):
+        async def evaluate(self, mode, **options):
+            return {"url": self.last_url, "status": "ok", "text": "Full source"}
+
+        async def _capture(self, *args, **kwargs):
+            return {"status": "ok", "images": [], "capture_coverage": []}
+
+    try:
+        for index in range(2):
+            async with Capture(pool, str(index), {"settle_seconds": 0}) as page:
+                if index and external_resize:
+                    helper.windows[page.window]["height"] = 900
+                await page.capture("https://example.test/" + str(index), tmp_path)
+        assert len([c for c in helper.calls if c[0] == "resize"]) == (2 if external_resize else 1)
+    finally:
         await pool.close()

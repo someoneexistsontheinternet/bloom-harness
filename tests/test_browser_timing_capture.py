@@ -9,10 +9,12 @@ from bloom_safari.timing import Timings, native_call, phase, recording
 
 
 @pytest.mark.parametrize("height,start", [(512, 0), (2048, 0), (4096, 1000)])
+@pytest.mark.parametrize("sticky_from_start", [True, False])
 async def test_adaptive_images_cover_exact_range_without_sticky_header_or_corner_overlap(
-    tmp_path, monkeypatch, height, start
+    tmp_path, monkeypatch, height, start, sticky_from_start
 ):
     frames = []
+    scrolls = []
 
     async def command(*args, **kwargs):
         if str(args[0]) == "/usr/sbin/screencapture":
@@ -50,12 +52,13 @@ async def test_adaptive_images_cover_exact_range_without_sticky_header_or_corner
                 "dpr": 1,
                 "page_height": 10000,
                 "scroll_y": self.scroll,
-                "occlusion_top": 48 if self.scroll else 0,
+                "occlusion_top": 48 if sticky_from_start or self.scroll else 0,
             }
 
         async def evaluate(self, mode, **options):
             if mode == "scroll":
                 self.scroll = options["start"]
+                scrolls.append(self.scroll)
                 return {}
             assert mode == "extract"
             return {
@@ -78,6 +81,8 @@ async def test_adaptive_images_cover_exact_range_without_sticky_header_or_corner
     assert all(f["y"] >= 52 + (48 if c["start_y"] else 0) for f, c in zip(frames, coverage))
     if height == 2048:
         assert len(frames) == 2
+        if sticky_from_start:
+            assert len(scrolls) == len(frames)
 
 
 async def test_timing_scopes_do_not_mix_parallel_pages():

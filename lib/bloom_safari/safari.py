@@ -352,15 +352,17 @@ class Safari:
         parts, coverage = [], []
         success = False
         cursor = start
+        occlusion = geometry.get("occlusion_top", 0)
         try:
             while cursor < start + height:
-                await self.evaluate("scroll", start=cursor)
+                await self.evaluate("scroll", start=max(0, cursor - occlusion) if cursor else 0)
                 await asyncio.sleep(0.2)
                 state = await self.metrics()
-                if cursor and state.get("occlusion_top", 0):
+                if cursor and cursor - state["scroll_y"] < state.get("occlusion_top", 0):
                     await self.evaluate("scroll", start=max(0, cursor - state["occlusion_top"]))
                     await asyncio.sleep(0.1)
                     state = await self.metrics()
+                occlusion = state.get("occlusion_top", 0)
                 if state["url"] != self.last_url:
                     raise NavigationChanged("Page navigated during screenshot capture")
                 available = min(start + height - cursor, state["page_height"] - cursor)
