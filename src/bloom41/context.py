@@ -337,7 +337,7 @@ class Context:
         return {
             "episode": (turn.get("context_request") or {}).get("request_id") or turn["origin"],
             "recipient": (turn.get("context_request") or {}).get("context_for")
-            or turn.get("reply_to"),
+            or turn.get("default_recipient", turn.get("reply_to")),
             "origin": turn["origin"],
             "text": limit(self.store.read(turn["final"]).decode(), 512),
             "history": f"history/{history['seq']:012d}.json",

@@ -84,12 +84,20 @@ against the shared investigation for useful omissions or corrections. Substantiv
 feedback may prompt a user addendum; no issue permits an empty response. User
 delivery does not await that review. Addenda are ordinary messages and do not
 automatically generate another review or replace the initial answer context.
-If a plain multi-recipient send batch omitted its final body, the next matching
-repair response retains those explicit recipients. Recovery is scoped to the
-same actor, origin and complete batch of received missing-body notices; a new user
-instruction or explicit rerouting takes precedence. Existing per-recipient
-attachment preparation is unchanged. No empty body is delivered and deterministic
-message identities keep a repeated dispatch idempotent.
+If a send omitted its final body, the next matching repair response uses the
+pending destinations from its actually received notices, before applying any
+parent fallback. Single sends and separately arriving notices work the same way;
+prepared attachments retain their frozen bytes. Recovery is scoped to the same
+actor and question. A header naming a member of one same-body batch retains the
+other received destinations; a new target or new user input supersedes that batch.
+Multiple unrelated batches or invalid associations require an explicit address.
+The routing decision is saved before effects and reused on replay. All bodyless
+sends retain pending draft intent; only delivered drafts are marked used, and
+attachments cannot follow a message for a different question. No empty body is
+delivered and deterministic message identities keep dispatch idempotent.
+Outgoing reply_to identifies the actual sender; the sender's default outbound
+recipient is a separate turn field. Historical turn fallbacks remain readable.
+
 
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or
@@ -193,7 +201,7 @@ addressed final and source citations need no preparation tool. Exact text replac
 support small plan changes; quiet success is an explicit caller choice via notify=false,
 not an automatic loss of a needed continuation. The result still enters the inbox
 as background, and failure or a missing-final-message repair always needs attention.
-Empty preparations do not create draft state. Missing final text remains an
+Bodyless preparations retain a pending destination even without attachments. Missing final text remains an
 explicit recovery outcome, never an invented message or silently lost send intent.
 That outcome directly wakes the sender without a Terra timing gate. Its body states
 that nothing was sent and requests the addressed final-field message; tool status

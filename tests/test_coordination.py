@@ -224,7 +224,7 @@ async def test_plain_final_delivers_once_without_preparation_or_sender_acknowled
         loop.store.close()
 
 
-async def test_frozen_empty_send_recovers_without_fabricating_a_body_or_empty_draft(tmp_path):
+async def test_frozen_empty_send_retains_destination_without_fabricating_a_body(tmp_path):
     provider = Scripted(
         {"status": "completed", "output": [call("send_message", {"recipient": "astra"}, "legacy")]}
     )
@@ -249,8 +249,9 @@ async def run(tool, recipient: str, additional_content: dict | None = None):
         state = await done(loop.jobs, job["id"])
         assert state["status"] == "completed"
         result = loop.store.json(state["result"])
-        assert result["status"] == "needs_final_message" and "draft" not in result
-        assert not loop.store.events("message.draft") and not loop.messages.pending("astra")
+        assert result["status"] == "needs_final_message" and result["draft"] == job["id"]
+        assert loop.store.by_key("draft:" + job["id"])["data"]["attachments"] == []
+        assert not loop.messages.pending("astra")
         await loop.notify_jobs()
         body = "---\ntarget: astra\n---\nThe checked finding."
         provider.result = {"status": "completed", "output": [final(body)]}

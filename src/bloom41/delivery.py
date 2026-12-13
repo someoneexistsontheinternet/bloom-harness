@@ -343,29 +343,33 @@ class Delivery:
             if not row or row["kind"] != "attachment.prepared" or row["subject"] != actor.scope:
                 raise PermissionError("Attachment is outside the sender's prepared evidence")
         if not text.strip():
-            if attachments:
+            if not self.store.by_key("draft:" + job["id"]):
                 self.store.event(
                     "message.draft",
                     actor.scope,
-                    {"job": job["id"], "recipient": recipient, "attachments": attachments},
+                    {"job": job["id"], "recipient": recipient, "attachments": attachments,
+                     "turn": turn["id"], "origin": turn.get("origin")},
                     key="draft:" + job["id"],
                 )
             return {
                 "status": "needs_final_message",
                 "recipient": recipient,
-                **({"draft": job["id"]} if attachments else {}),
+                "draft": job["id"],
                 "instruction": (
                     "Selected content is prepared. "
                     if attachments
                     else "No message was sent and no additional content was prepared. "
                 )
-                + "Put the addressed message directly in your final response, without another send_message call. Plain text and source citations need no preparation call. If there is nothing useful to say, an empty response parks.",
+                + f"Put the message directly in your final response, without another send_message call. Its pending destination is {recipient}; an explicit new target redirects it. Plain text and source citations need no preparation call. If there is nothing useful to say, an empty response parks.",
             }
+        route = turn.get("message_routing", {})
         drafts = [
             r
             for r in self.store.events("message.draft", actor.scope)
             if r["data"]["recipient"] == recipient
             and not self.store.by_key("draft-used:" + r["data"]["job"])
+            and self.turn(actor, self.jobs.get(r["data"]["job"])).get("origin") == turn.get("origin")
+            and (route.get("reason") != "pending-send" or r["data"]["job"] in route["repair_jobs"])
         ]
         attachments = list(
             dict.fromkeys([*attachments, *(i for r in drafts for i in r["data"]["attachments"])])
@@ -458,7 +462,7 @@ class Delivery:
             message_id=message_id,
             attachments=items,
             kind=turn.get("message_kind", "message"),
-            reply_to=turn.get("reply_to"),
+            reply_to=actor.scope,
             metadata={
                 "turn": turn["id"],
                 "origin": turn.get("origin"),

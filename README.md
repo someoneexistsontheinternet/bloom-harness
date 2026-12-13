@@ -4,10 +4,15 @@ Development and integration branch: `cli-v4.1-experimental`.
 
 The current profiles ask Astra to copy its initial user answer to the Sol lead
 for concurrent omission/correction review. User delivery proceeds independently.
-The runtime preserves explicitly requested plain-message recipients when a later
-final response repairs that complete send batch's missing body. New user directions,
-explicit rerouting, partial/ambiguous repairs and unfinished attachment preparation
-retain their existing routing behavior. Twenty-one focused checks pass.
+The runtime now recovers destinations from the missing-body notices actually
+received by the sender, including single sends, split arrivals and prepared
+attachments. An absent header no longer replaces those destinations with the
+parent fallback. Explicit new routing and new user directions take precedence;
+ambiguous repair batches request an address. The decision is frozen before sends,
+and only delivered same-question drafts are marked used. Outgoing `reply_to`
+identifies the actual sender. Focused offline checks pass; a fresh FRMI routing
+trial is pending. The previous trial below verified only Astra's answer-copy case,
+not all peer routing.
 
 The fresh FRMI E2E on `8db49cc` exercised that recovery path: Astra first issued two
 bodyless sends, then supplied a plain final. The exact answer reached Sol at
@@ -760,7 +765,7 @@ no second send call is needed. A missing final body still produces an explicit
 recovery result that directly wakes the sender without a Terra timing gate. The
 notification states that nothing was sent and requests the addressed final-field
 message. Compact previews retain tool status and required instructions, including
-when a separate summary is present. Empty preparations do not create draft records. Frozen
+when a separate summary is present. Bodyless sends retain their destination as a pending draft, even without attachments. Frozen
 old tool versions remain executable; complete final messages are never rejected
 merely for omitting an unnecessary preparation payload. Terra's explicit final
 target also overrides the default requester, without forwarding that requester's

@@ -34,8 +34,11 @@ latest user corrections over inherited v3/v4 assumptions.
   A single addressed final and published-source citations need no send_message call.
   Explicit same-body fan-out uses one send_message per recipient, including user
   when intended; each delivery is independent. Missing-body recovery preserves a
-  complete, matching no-preparation fan-out batch without carrying recipients
-  across new user instructions or explicit rerouting.
+  matching received pending-send destinations, including single sends and split
+  arrival, without carrying recipients across new user instructions or explicit
+  rerouting. Freeze repair routing before effects; ambiguity needs an explicit
+  address. Drafts and attachments remain scoped to sender, recipient and assignment.
+  Outgoing reply_to is the sender, distinct from its default outbound destination.
   Astra copies an initial user answer to its Sol lead for concurrent review using
   existing messaging/urgent wake semantics. User delivery proceeds independently.
   Sol can flag important synthesis omissions as well as errors; meaningful feedback

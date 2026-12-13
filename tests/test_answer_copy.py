@@ -16,14 +16,14 @@ from test_models_context import Scripted
 from test_turn_provenance import dispatch as dispatch_turn
 
 
-def dispatch(loop, actor, ident, output, *, inputs=()):
+def dispatch(loop, actor, ident, output, *, inputs=(), origin="question"):
     # Reproduce the real scheduler's receipt boundary so consumed older user or
     # urgent messages cannot look like newly arrived preemption of this turn.
     loop.store.event(
         "turn.received", actor.scope, {"turn": ident, "inputs": list(inputs)},
         key="turn-received:" + ident,
     )
-    return dispatch_turn(loop, actor, ident, output, inputs=inputs)
+    return dispatch_turn(loop, actor, ident, output, inputs=inputs, origin=origin)
 
 
 def setup(path):

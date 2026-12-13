@@ -672,7 +672,7 @@ class Loop:
                     "tool:" + job["name"],
                     actor.scope,
                     (
-                        "Tool send_message needs your final message; nothing was sent. "
+                        f"Tool send_message to {value['recipient']} needs your final message; nothing was sent. "
                         + value.get(
                             "instruction", "Put the addressed message in your final response."
                         )
@@ -947,7 +947,7 @@ class Loop:
                     "request": self.store.put(request),
                     "tools": definitions,
                     "origin": origin,
-                    "reply_to": default_target,
+                    "default_recipient": default_target,
                     "context_request": request_context,
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
                     # Record the policy before inference. Older completed/prepared
@@ -996,45 +996,51 @@ class Loop:
                     key=uid("actor-blocked"),
                 )
 
-    def repair_recipients(self, actor, turn, target):
-        """Keep an explicit same-body fan-out when its missing body is repaired."""
+    def message_route(self, actor, turn, target, fallback):
+        """Resolve received pending sends before applying an unaddressed fallback."""
         packages = [self.package(i) for i in turn["input_ids"]]
+        direct = {"recipients": [target or fallback], "reason": "explicit" if target else "default"}
         if any(p["sender"] == "user" for p in packages):
-            return {target}
-        received = {
-            p["metadata"]["job"]
-            for p in packages
-            if p["sender"] == "tool:send_message"
-            and p["metadata"].get("required_action") == "final_message"
-        }
-        jobs = self.jobs.states()
-        sources = {j.get("turn") for j in jobs if j["id"] in received}
-        if len(sources) != 1:
-            return {target}
-        source_id = sources.pop()
-        source = self.turn(source_id) if source_id else None
-        if (
-            not source
-            or source["scope"] != actor.scope
-            or source["origin"] != turn["origin"]
-            or self.store.read(source["final"]).decode().strip()
-        ):
-            return {target}
-        sends = [j for j in jobs if j.get("turn") == source["id"] and j["name"] == "send_message"]
-        # Only an unambiguous, fully received no-preparation batch is repaired
-        # here. Attachment preparation retains its existing per-recipient path.
-        if len(sends) < 2 or any(
-            j["id"] not in received
-            or j["status"] != "completed"
-            or j["arguments"].get("attachments")
-            or j["arguments"].get("additional_content")
-            or not j.get("result")
-            or self.store.json(j["result"]).get("status") != "needs_final_message"
-            for j in sends
-        ):
-            return {target}
-        recipients = {self.messages.canonical(j["arguments"]["recipient"]) for j in sends}
-        return recipients if target in recipients else {target}
+            return direct
+        notices = [p for p in packages if p["sender"] == "tool:send_message"
+                   and p["metadata"].get("required_action") == "final_message"]
+        if not notices:
+            return direct
+        received = {j for p in notices for j in (
+            [p["metadata"]["job"]] if p["metadata"].get("job")
+            else p["metadata"].get("message_repair_jobs", [])
+        )}
+        jobs = {j["id"]: j for j in self.jobs.states()}
+        sources, recipients, pending = set(), set(), []
+        invalid = any(p["recipient"] != actor.scope for p in notices)
+        for ident in sorted(received):
+            job = jobs.get(ident)
+            source = self.turn(job["turn"]) if job and job.get("turn") else None
+            if (not job or job["name"] != "send_message"
+                or self.jobs.actor(job) != actor or not source
+                or source["scope"] != actor.scope or source["origin"] != turn["origin"]
+                or self.store.read(source["final"]).strip()
+                or job["status"] != "completed" or not job.get("result")
+                or self.store.json(job["result"]).get("status") != "needs_final_message"):
+                invalid = True
+                continue
+            if self.store.by_key("draft-used:" + ident):
+                continue
+            sources.add(source["id"])
+            recipients.add(self.messages.canonical(job["arguments"]["recipient"]))
+            pending.append(ident)
+        if invalid or len(sources) != 1:
+            if target:
+                return direct
+            return {
+                "recipients": [], "repair_jobs": sorted(received), "reason": "ambiguous",
+                "error": "The final text was retained but not sent: its pending sends do not identify one current message batch. Add an explicit target in the final response header, or send explicit send_message calls with the body. An empty response parks.",
+            }
+        # An explicit new destination supersedes the pending batch. A header
+        # naming a member of this same-body batch retains its other received sends.
+        if target and target not in recipients:
+            return direct
+        return {"recipients": sorted(recipients), "repair_jobs": pending, "reason": "pending-send"}
 
     def dispatch(self, actor, turn):
         response = self.store.json(turn["response"])
@@ -1170,16 +1176,29 @@ class Loop:
                 metadata={"origin": turn["origin"]},
             )
         if text.strip() and not stale and not protocol_error:
-            default_target = target or (info["context_for"] if info else turn["reply_to"])
-            default_target = self.messages.canonical(default_target)
+            fallback = info["context_for"] if info else turn.get("default_recipient", turn.get("reply_to"))
+            default_target = self.messages.canonical(target or fallback)
             if (info and default_target not in explicit_recipients) or not handles_message:
                 spec = definitions["send_message"]
-                recipients = (
-                    {default_target}
-                    if info or handles_message
-                    else self.repair_recipients(actor, turn, default_target)
-                )
-                for recipient in sorted(recipients):
+                # Freeze before effects: replay must not choose a new fallback
+                # after one recipient has consumed its pending draft.
+                route = turn.get("message_routing")
+                if route is None:
+                    route = ({"recipients": [default_target], "reason": "context"}
+                             if info or handles_message else self.message_route(
+                                 actor, turn, self.messages.canonical(target) if target else None,
+                                 default_target,
+                             ))
+                    turn = self.save_turn(turn, message_routing=route)
+                if route.get("error"):
+                    self.messages.deliver(
+                        "tool:send_message", actor.scope, route["error"],
+                        message_id="routing_repair_" + digest(turn["id"].encode())[:24],
+                        kind="tool_result",
+                        metadata={"origin": turn["origin"], "required_action": "final_message",
+                                  "message_repair_jobs": route["repair_jobs"]},
+                    )
+                for recipient in route["recipients"]:
                     self.jobs.submit(
                         actor,
                         "send_message",
