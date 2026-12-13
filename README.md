@@ -2,6 +2,23 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+An unchanged-source repeat of `1edc62b` did **not** reproduce both target
+explanations. Its **8m17s** initial answer retained the lower-capital mechanism but
+omitted the November 11 sector/CoreWeave backdrop. Sol caught a different omission
+and Astra added depressed-price-base context at **9m19s**. The research plan focused
+on company news and positioning; its macro check covered November 13, and Astra
+explicitly accepted November 11 as unattributed. The text audit found no CoreWeave
+finding in the 112 saved readings or Astra's answer input. The earlier success is
+not a consistent quality result yet.
+
+The repeat used the exact same archive/prompts/settings with a fresh workspace.
+Relay, ordering, routing, evidence and cleanup checks passed. **289 model calls
+completed and one Terra timing call failed with provider 504**; its first fallback
+delivered normally, but a later timing review remained undecided at shutdown.
+The controller audit failed and the CLI exited **2 at 10m35s**. All tool jobs are
+terminal and all 130 owned Safari windows closed. The failure record and both
+answers are retained; no recovery, prompt change or selective rerun was performed.
+
 Investigation-trace relays now preserve shared parent/peer steps through a drafting
 fork, using their original identities/revisions and per-recipient deduplication.
 The investigation update appears immediately after the authored body, ahead of bulk
