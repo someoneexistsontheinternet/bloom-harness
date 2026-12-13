@@ -996,6 +996,46 @@ class Loop:
                     key=uid("actor-blocked"),
                 )
 
+    def repair_recipients(self, actor, turn, target):
+        """Keep an explicit same-body fan-out when its missing body is repaired."""
+        packages = [self.package(i) for i in turn["input_ids"]]
+        if any(p["sender"] == "user" for p in packages):
+            return {target}
+        received = {
+            p["metadata"]["job"]
+            for p in packages
+            if p["sender"] == "tool:send_message"
+            and p["metadata"].get("required_action") == "final_message"
+        }
+        jobs = self.jobs.states()
+        sources = {j.get("turn") for j in jobs if j["id"] in received}
+        if len(sources) != 1:
+            return {target}
+        source_id = sources.pop()
+        source = self.turn(source_id) if source_id else None
+        if (
+            not source
+            or source["scope"] != actor.scope
+            or source["origin"] != turn["origin"]
+            or self.store.read(source["final"]).decode().strip()
+        ):
+            return {target}
+        sends = [j for j in jobs if j.get("turn") == source["id"] and j["name"] == "send_message"]
+        # Only an unambiguous, fully received no-preparation batch is repaired
+        # here. Attachment preparation retains its existing per-recipient path.
+        if len(sends) < 2 or any(
+            j["id"] not in received
+            or j["status"] != "completed"
+            or j["arguments"].get("attachments")
+            or j["arguments"].get("additional_content")
+            or not j.get("result")
+            or self.store.json(j["result"]).get("status") != "needs_final_message"
+            for j in sends
+        ):
+            return {target}
+        recipients = {self.messages.canonical(j["arguments"]["recipient"]) for j in sends}
+        return recipients if target in recipients else {target}
+
     def dispatch(self, actor, turn):
         response = self.store.json(turn["response"])
         text = self.store.read(turn["final"]).decode()
@@ -1134,15 +1174,21 @@ class Loop:
             default_target = self.messages.canonical(default_target)
             if (info and default_target not in explicit_recipients) or not handles_message:
                 spec = definitions["send_message"]
-                self.jobs.submit(
-                    actor,
-                    "send_message",
-                    {"recipient": default_target, "attachments": {}},
-                    job_id="send_" + digest(encoded([turn["id"], default_target]))[:24],
-                    turn=turn["id"],
-                    wake=False,
-                    frozen=spec,
+                recipients = (
+                    {default_target}
+                    if info or handles_message
+                    else self.repair_recipients(actor, turn, default_target)
                 )
+                for recipient in sorted(recipients):
+                    self.jobs.submit(
+                        actor,
+                        "send_message",
+                        {"recipient": recipient, "attachments": {}},
+                        job_id="send_" + digest(encoded([turn["id"], recipient]))[:24],
+                        turn=turn["id"],
+                        wake=False,
+                        frozen=spec,
+                    )
         packages = [self.package(i) for i in turn["input_ids"]]
         inputs = (
             self.store.json(turn["request"])["input"][turn["input_start"] :]

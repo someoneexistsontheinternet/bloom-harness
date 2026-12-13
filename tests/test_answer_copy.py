@@ -138,3 +138,68 @@ async def test_review_addendum_keeps_initial_answer_context_and_does_not_recopy(
     finally:
         await loop.jobs.close()
         loop.store.close()
+
+
+async def missing_body(loop):
+    dispatch(
+        loop, Actor("astra"), "missing-body",
+        [batch(entry("send_message", recipient="user"), entry("send_message", recipient="lead"))],
+    )
+    for job in list(loop.jobs.states()):
+        assert (await done(loop.jobs, job["id"]))["status"] == "completed"
+    await loop.notify_jobs()
+    repairs = [p for p in loop.messages.pending("astra") if p["metadata"].get("required_action") == "final_message"]
+    assert len(repairs) == 2
+    assert not loop.messages.pending("user") and not loop.messages.pending("lead")
+    return repairs
+
+
+async def test_missing_body_fanout_survives_restart_and_repairs_once(tmp_path):
+    loop = setup(tmp_path)
+    await loop.jobs.start()
+    repairs = await missing_body(loop)
+    await loop.jobs.close()
+    loop.store.close()
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    await loop.jobs.start()
+    try:
+        body = "---\ntarget: user\nkind: answer\nurgent: true\n---\nThe actual answer, supplied after the missing-body repair."
+        dispatch(loop, Actor("astra"), "repaired", [final(body)], inputs=[p["id"] for p in repairs])
+        sends = [j for j in loop.jobs.states() if j["turn"] == "repaired"]
+        assert {j["arguments"]["recipient"] for j in sends} == {"user", "lead"}
+        for job in sends:
+            assert (await done(loop.jobs, job["id"]))["status"] == "completed"
+        (user,), (peer,) = loop.messages.pending("user"), loop.messages.pending("lead")
+        assert user["body"] == peer["body"] and loop.store.read(user["body"]).decode() == body
+        loop.dispatch(Actor("astra"), loop.turn("repaired"))
+        assert len(loop.messages.pending("user")) == len(loop.messages.pending("lead")) == 1
+        assert bypass(peer) and not loop.store.events("model.started")
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+@pytest.mark.parametrize("mode", ["new-user", "different-target", "explicit-routing", "partial-repair"])
+async def test_missing_body_fanout_does_not_capture_an_unrelated_or_redirected_message(tmp_path, mode):
+    loop = setup(tmp_path)
+    loop.agents.create("other", "sol", "A separate task", principal=Actor("astra"))
+    await loop.jobs.start()
+    try:
+        repairs = await missing_body(loop)
+        inputs = [p["id"] for p in repairs]
+        target, actions = "user", []
+        if mode == "new-user":
+            inputs.append(loop.messages.deliver("user", "astra", "New request", message_id="new")["id"])
+        elif mode == "different-target":
+            target = "other"
+        elif mode == "explicit-routing":
+            actions = [batch(entry("send_message", recipient="user"))]
+        else:
+            inputs = inputs[:1]
+        dispatch(loop, Actor("astra"), "next", [*actions, final(f"---\ntarget: {target}\n---\nA different message.")], inputs=inputs)
+        sends = [j for j in loop.jobs.states() if j["turn"] == "next" and j["name"] == "send_message"]
+        assert [j["arguments"]["recipient"] for j in sends] == [target]
+        assert not loop.messages.pending("lead")
+    finally:
+        await loop.jobs.close()
+        loop.store.close()

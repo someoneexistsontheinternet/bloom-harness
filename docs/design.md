@@ -84,6 +84,12 @@ against the shared investigation for useful omissions or corrections. Substantiv
 feedback may prompt a user addendum; no issue permits an empty response. User
 delivery does not await that review. Addenda are ordinary messages and do not
 automatically generate another review or replace the initial answer context.
+If a plain multi-recipient send batch omitted its final body, the next matching
+repair response retains those explicit recipients. Recovery is scoped to the
+same actor, origin and complete batch of received missing-body notices; a new user
+instruction or explicit rerouting takes precedence. Existing per-recipient
+attachment preparation is unchanged. No empty body is delivered and deterministic
+message identities keep a repeated dispatch idempotent.
 
 Collaboration also happens while the work is developing. Sol shares intermediate
 evidence, tentative interpretations and ideas, and asks Astra for useful help or

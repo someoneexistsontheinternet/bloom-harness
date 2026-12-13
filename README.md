@@ -2,13 +2,19 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-The current trial asks Astra to send its initial answer to the user and the Sol lead
-concurrently, using the same final-field body and existing messaging. Sol checks
-whether important findings or qualifications were lost during synthesis; substantive
-feedback can prompt an ordinary user addendum. Delivery remains independent of the
-review. Runtime routing is unchanged; tool guidance clarifies explicit multi-recipient
-sends. Ten focused delivery/context/catalog checks pass, including independent
-user delivery when the peer copy is delayed or fails. A fresh FRMI E2E is pending.
+The current trial asks Astra to copy its initial user answer to the Sol lead for
+concurrent omission/correction review. The fresh FRMI prompt-only run delivered an
+answer in9m25s and exited0 in11m01s. It included the November11 AI-infrastructure
+backdrop, but the copy failed: Astra emitted both send calls without a body, then
+repaired with a plain user final. All248 model requests settled; one file range
+request failed. The answer also received a later legal-status clarification.
+
+The repair now retains an explicitly requested same-body fan-out when the model
+supplies its missing final body in response to that batch's repair notices. It
+uses existing durable receipts and independent deliveries. It does not inherit
+recipients across new user directions, changed routing, partial/ambiguous repairs
+or unfinished attachment preparation. Twenty-one focused checks pass; a fresh
+follow-up E2E is pending storage headroom. User delivery never waits for peer review.
 
 The preceding prompt trial emphasizes reciprocal collaboration: Astra gives Sol's
 observations sustained attention and time, develops promising ideas with it, and

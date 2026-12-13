@@ -33,7 +33,9 @@ latest user corrections over inherited v3/v4 assumptions.
   atomic delivery. Delivery is independent of assignment completion.
   A single addressed final and published-source citations need no send_message call.
   Explicit same-body fan-out uses one send_message per recipient, including user
-  when intended; each delivery is independent. Missing bodies remain recoverable.
+  when intended; each delivery is independent. Missing-body recovery preserves a
+  complete, matching no-preparation fan-out batch without carrying recipients
+  across new user instructions or explicit rerouting.
   Astra copies an initial user answer to its Sol lead for concurrent review using
   existing messaging/urgent wake semantics. User delivery proceeds independently.
   Sol can flag important synthesis omissions as well as errors; meaningful feedback
