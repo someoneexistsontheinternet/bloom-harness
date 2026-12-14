@@ -2,6 +2,15 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Astra and Sol's stopping guidance now keeps consequential unanswered parts of the
+user's question owned. A completed fork assignment does not settle the broader
+question: an unsuccessful approach prompts reconsideration and a useful next lead.
+Evidence and user priorities determine readiness, with honest uncertainty and actual
+resource constraints preserved. Efficiency means avoiding duplicated work and
+unnecessary coordination, without inventing a delivery deadline. This replaces the
+previous secondary-check/delivery framing; it adds no domain checklist, research
+quota or completion gate. Fresh FRMI validation is pending.
+
 Compaction and answer-continuation prefixes now use strict reference-only attachment
 rendering, with shared reference tracking across their retained messages. Full-reading
 flags can no longer override that mode. Exact message bodies, original evidence and

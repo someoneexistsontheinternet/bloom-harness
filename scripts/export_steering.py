@@ -94,9 +94,9 @@ def export():
         "Collaboration: Sol shares preliminary interpretations and selected evidence; Astra gives feedback during the investigation.\n"
         "Delegation: the persistent lead launches useful independent leaves; drafting can proceed in a fork while research continues.\n"
         "Reuse: build on supported findings with their qualifications; reopen evidence for a concrete gap or a new inference.\n"
-        "Completion: distinguish necessary facts from optional corroboration; deliver a useful supported answer and add material late findings.\n"
+        "Completion: keep consequential unanswered parts owned; reconsider unsuccessful approaches and let evidence and user priorities determine readiness.\n"
         "Waiting: empty output parks; real input wakes the actor. No sleep/polling calls or acknowledgement loops.\n"
-        "The exact wording follows, so the tension between deeper work and prompt delivery is inspectable.\n"
+        "The exact ownership, uncertainty, coordination and stopping guidance follows.\n"
     ]
 
     def add(title, source, text):

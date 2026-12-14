@@ -147,8 +147,13 @@ latest user corrections over inherited v3/v4 assumptions.
   Build on supported work and inspect saved evidence when more understanding helps.
   Choose investigation questions and fork ownership from the task; avoid prescribed
   domain checklists or a mandatory extra analysis pass.
-- Distinguish required facts from optional corroboration. Sol consults Astra when
-  secondary work expands scope or delays delivery; routine work remains autonomous.
+- Keep consequential unanswered parts of the user's question owned. A completed
+  fork assignment does not settle the larger question; reconsider an unsuccessful
+  approach and pursue the next useful lead. Distinguish a genuine investigative
+  limit from an unexplored avenue. Evidence and user priorities determine readiness;
+  efficiency guidance must not imply an unrequested delivery deadline.
+  Sol discusses changes to the user's goal or explicit time/resource tradeoffs with
+  Astra while continuing useful work; routine investigation remains autonomous.
   Use ordinary messages, not another approval workflow. Discovery has an explicit
   maximum (default five, selectable one through twenty), not a minimum coverage quota.
 - Sol shares developing evidence, interpretations and questions with Astra while
