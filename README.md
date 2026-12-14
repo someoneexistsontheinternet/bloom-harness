@@ -9,7 +9,28 @@ Evidence and user priorities determine readiness, with honest uncertainty and ac
 resource constraints preserved. Efficiency means avoiding duplicated work and
 unnecessary coordination, without inventing a delivery deadline. This replaces the
 previous secondary-check/delivery framing; it adds no domain checklist, research
-quota or completion gate. Fresh FRMI validation is pending.
+quota or completion gate.
+
+The fresh `e3aa9ec` FRMI trial showed continued investigation: Astra attempted a
+benchmark check after her fork's browser failures, and Sol pursued alternate public-file
+retrieval and new chronology work. Three user addenda incorporated land-lease risk,
+lower construction-capital requirements and stronger Amazon reporting. The November 11
+sector explanation remained absent; the run does **not** establish that premature closure is fixed.
+The initial answer arrived in **5m34s**, with additions at **6m19s, 8m42s and 11m51s**;
+CLI exit was **2 at 11m52s**. A single tab-reset failure disabled the browser pool,
+producing **36 failed captures among 58 source records** and an automatic cleanup
+exception. After the run, operator review confirmed the same requested article with
+added query parameters; the existing ownership guards allowed the task window to be
+reclaimed and closed, preserving two unrelated windows and the original failures.
+No browser implementation changed in this trial.
+
+All **244 model requests completed**; **260 tools completed and two extraction tools
+failed**, with no unsettled receipts. **35 focused tests** and exact fresh-profile/
+restart checks passed; the updated roles reached all **99 actual Astra/Sol requests**.
+Presentation, routing, relay, timing-controller and answer-copy audits passed, with
+**zero repeated automatic source characters**. Browser failure materially limits the
+quality comparison, and one observational rollout cannot isolate prompt causality.
+Trial: `local-20261214_082033_222654`; no selective repeat or operator semantic steering.
 
 Compaction and answer-continuation prefixes now use strict reference-only attachment
 rendering, with shared reference tracking across their retained messages. Full-reading
