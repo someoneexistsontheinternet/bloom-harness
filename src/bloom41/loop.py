@@ -586,7 +586,7 @@ class Loop:
                     "original_ids": ids,
                     "request_id": ident,
                     "supplemental": True,
-                    "origin": pending[0]["metadata"].get("origin") or pending[0]["id"],
+                    "origin": self.agents.task_origin(actor, pending),
                 },
             )
             self.store.event(
@@ -909,15 +909,12 @@ class Loop:
                     ),
                     None,
                 )
+                origin = self.agents.task_origin(actor, packages)
                 request, definitions = self.context.request(
                     actor,
                     packages,
-                    episode=(request_context or {}).get("request_id"),
+                    episode=(request_context or {}).get("request_id") or origin,
                     answer=answer,
-                )
-                origin = next(
-                    (p["metadata"].get("origin") for p in packages if p["metadata"].get("origin")),
-                    packages[0]["id"],
                 )
                 parent = (
                     (self.store.latest("branch.created", actor.branch) or {})
@@ -1215,6 +1212,7 @@ class Loop:
             inputs + response.get("output", []) + outputs,
             key="turn-history:" + turn["id"],
             episode=(turn.get("context_request") or {}).get("request_id")
+            or turn.get("origin")
             or self.context.episode(packages),
         )
         self.context.remember_note(actor, turn, history)

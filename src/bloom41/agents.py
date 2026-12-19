@@ -103,6 +103,30 @@ class Agents:
     def all(self):
         return [row["data"] for row in self.store.events("agent.created")]
 
+    def instruction_senders(self, actor):
+        allowed = {"user"}
+        if self.get(actor)["role"] == "sol":
+            allowed.add("astra")
+        if actor.branch:
+            allowed.add(self.store.latest("branch.created", actor.branch)["data"]["parent_scope"])
+        return allowed
+
+    def task_origin(self, actor, packages):
+        """Prefer the latest user direction, then an owner assignment with a known origin."""
+        senders = self.instruction_senders(actor)
+        user = assignment = inherited = None
+        for packet in packages:
+            origin = packet["metadata"].get("origin")
+            inherited = inherited or origin
+            if packet["kind"] != "message":
+                continue
+            # A late result can arrive on either side of a new instruction.
+            if packet["sender"] == "user":
+                user = origin or packet["id"]
+            elif packet["sender"] in senders and origin:
+                assignment = origin
+        return user or assignment or inherited or packages[0]["id"]
+
     def can_fork(self, actor):
         return self.get(actor)["role"] in ("astra", "sol") and (
             not actor.branch or DELEGATION_POLICY == "recursive"

@@ -384,11 +384,7 @@ class Context:
 
     def instruction_inputs(self, actor, *, after=0, through=None):
         """Actual owner directions, not every tool/peer message wrapped as user input."""
-        allowed = {"user"}
-        if self.agents.get(actor)["role"] == "sol":
-            allowed.add("astra")
-        if actor.branch:
-            allowed.add(self.store.latest("branch.created", actor.branch)["data"]["parent_scope"])
+        allowed = self.agents.instruction_senders(actor)
         chosen = {}
         for row in self.store.events("turn.received", actor.scope, after=after):
             if through is not None and row["seq"] > through:

@@ -350,13 +350,14 @@ class Inbox:
             "id": ident,
             "owner": actor.scope,
             "terra": self.agents.terra(actor).scope,
+            "origin": self.agents.task_origin(actor, pending),
             "message_ids": ids,
             "job_ids": [j["id"] for j in jobs],
             "snapshot": self.store.put(snapshot),
             "deadline_at": self.clock() + REVIEW_SECONDS,
         }
         self.store.event("inbox.requested", ident, request, key="inbox-request:" + ident)
-        self.publish(request, pending[0]["metadata"].get("origin") or pending[0]["id"])
+        self.publish(request, request["origin"])
         self.sync()
 
     def publish(self, request, origin):
@@ -385,5 +386,9 @@ class Inbox:
         for ident, row in list(self.requests.items()):
             if ident in self.decisions or self.store.by_key("message-prepare:" + ident):
                 continue
-            p = self.store.by_key("message-prepare:" + row["data"]["message_ids"][0])["data"]
-            self.publish(row["data"], p["metadata"].get("origin") or p["id"])
+            request = row["data"]
+            origin = request.get("origin")
+            if not origin:  # Older reviews used the first queued packet.
+                first = self.store.by_key("message-prepare:" + request["message_ids"][0])["data"]
+                origin = first["metadata"].get("origin") or first["id"]
+            self.publish(request, origin)
