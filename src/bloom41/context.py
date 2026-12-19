@@ -172,9 +172,7 @@ class Context:
 
     def references_only(self, package, *, shown_references=None):
         """Keep the authored body and handles, regardless of attachment view flags."""
-        return self.content(
-            package, reference_only=True, shown_references=shown_references
-        )
+        return self.content(package, reference_only=True, shown_references=shown_references)
 
     def reference_messages(self, packages):
         references = set()
@@ -510,10 +508,12 @@ class Context:
         # message. Bulk evidence follows; original attachment order stays durable.
         attachments = sorted(
             package["attachments"],
-            key=lambda item: not (
-                item.get("preview")
-                and package.get("metadata", {}).get("activity_trace")
-                == "source:" + item["source"]["sha256"]
+            key=lambda item: (
+                not (
+                    item.get("preview")
+                    and package.get("metadata", {}).get("activity_trace")
+                    == "source:" + item["source"]["sha256"]
+                )
             ),
         )
         for item in attachments:

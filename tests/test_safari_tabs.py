@@ -164,7 +164,9 @@ async def test_modified_slot_preserved_and_new_work_fails_without_hanging(tmp_pa
 @pytest.mark.parametrize("windows,pages_count", [(2, 4), (None, 6)])
 async def test_capture_mutex_is_per_window_not_per_pool(tmp_path, windows, pages_count):
     helper = Native(tmp_path)
-    pool = TabPool(tmp_path, helper=helper, **({"windows": windows, "tabs": pages_count} if windows else {}))
+    pool = TabPool(
+        tmp_path, helper=helper, **({"windows": windows, "tabs": pages_count} if windows else {})
+    )
     capture_lanes = windows or 6
     entered = []
     release = asyncio.Event()

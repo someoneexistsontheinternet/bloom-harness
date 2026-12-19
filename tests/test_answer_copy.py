@@ -20,7 +20,9 @@ def dispatch(loop, actor, ident, output, *, inputs=(), origin="question"):
     # Reproduce the real scheduler's receipt boundary so consumed older user or
     # urgent messages cannot look like newly arrived preemption of this turn.
     loop.store.event(
-        "turn.received", actor.scope, {"turn": ident, "inputs": list(inputs)},
+        "turn.received",
+        actor.scope,
+        {"turn": ident, "inputs": list(inputs)},
         key="turn-received:" + ident,
     )
     return dispatch_turn(loop, actor, ident, output, inputs=inputs, origin=origin)
@@ -56,7 +58,9 @@ def answer(loop, *, inputs=()):
 
 
 @pytest.mark.parametrize("peer_fails", [False, True])
-async def test_user_answer_does_not_wait_for_peer_copy_and_replay_is_idempotent(tmp_path, peer_fails):
+async def test_user_answer_does_not_wait_for_peer_copy_and_replay_is_idempotent(
+    tmp_path, peer_fails
+):
     loop = setup(tmp_path)
     gate, entered = asyncio.Event(), asyncio.Event()
     publish = loop.jobs.handlers["publish_message"]
@@ -106,7 +110,9 @@ async def test_review_addendum_keeps_initial_answer_context_and_does_not_recopy(
     loop = setup(tmp_path)
     await loop.jobs.start()
     try:
-        question = loop.messages.deliver("user", "astra", "Explain the plan and its constraints.", message_id="question")
+        question = loop.messages.deliver(
+            "user", "astra", "Explain the plan and its constraints.", message_id="question"
+        )
         text, sends = answer(loop, inputs=[question["id"]])
         for send in sends.values():
             assert (await done(loop.jobs, send["id"]))["status"] == "completed"
@@ -127,7 +133,11 @@ async def test_review_addendum_keeps_initial_answer_context_and_does_not_recopy(
         assert len(replies) == 2 and not replies[-1]["metadata"].get("answer")
         assert not loop.messages.pending("lead")
         later = loop.messages.deliver(
-            "lead", "astra", "A later useful result.", message_id="later", metadata={"origin": "question"}
+            "lead",
+            "astra",
+            "A later useful result.",
+            message_id="later",
+            metadata={"origin": "question"},
         )
         request, _ = loop.context.request(Actor("astra"), [loop.package(later["id"])])
         view = loop.context.request_view(loop.store.put(request))
@@ -142,13 +152,19 @@ async def test_review_addendum_keeps_initial_answer_context_and_does_not_recopy(
 
 async def missing_body(loop):
     dispatch(
-        loop, Actor("astra"), "missing-body",
+        loop,
+        Actor("astra"),
+        "missing-body",
         [batch(entry("send_message", recipient="user"), entry("send_message", recipient="lead"))],
     )
     for job in list(loop.jobs.states()):
         assert (await done(loop.jobs, job["id"]))["status"] == "completed"
     await loop.notify_jobs()
-    repairs = [p for p in loop.messages.pending("astra") if p["metadata"].get("required_action") == "final_message"]
+    repairs = [
+        p
+        for p in loop.messages.pending("astra")
+        if p["metadata"].get("required_action") == "final_message"
+    ]
     assert len(repairs) == 2
     assert not loop.messages.pending("user") and not loop.messages.pending("lead")
     return repairs
@@ -179,8 +195,12 @@ async def test_missing_body_fanout_survives_restart_and_repairs_once(tmp_path):
         loop.store.close()
 
 
-@pytest.mark.parametrize("mode", ["new-user", "different-target", "explicit-routing", "partial-repair"])
-async def test_missing_body_fanout_does_not_capture_an_unrelated_or_redirected_message(tmp_path, mode):
+@pytest.mark.parametrize(
+    "mode", ["new-user", "different-target", "explicit-routing", "partial-repair"]
+)
+async def test_missing_body_fanout_does_not_capture_an_unrelated_or_redirected_message(
+    tmp_path, mode
+):
     loop = setup(tmp_path)
     loop.agents.create("other", "sol", "A separate task", principal=Actor("astra"))
     await loop.jobs.start()
@@ -189,15 +209,25 @@ async def test_missing_body_fanout_does_not_capture_an_unrelated_or_redirected_m
         inputs = [p["id"] for p in repairs]
         target, actions = "user", []
         if mode == "new-user":
-            inputs.append(loop.messages.deliver("user", "astra", "New request", message_id="new")["id"])
+            inputs.append(
+                loop.messages.deliver("user", "astra", "New request", message_id="new")["id"]
+            )
         elif mode == "different-target":
             target = "other"
         elif mode == "explicit-routing":
             actions = [batch(entry("send_message", recipient="user"))]
         else:
             inputs = inputs[:1]
-        dispatch(loop, Actor("astra"), "next", [*actions, final(f"---\ntarget: {target}\n---\nA different message.")], inputs=inputs)
-        sends = [j for j in loop.jobs.states() if j["turn"] == "next" and j["name"] == "send_message"]
+        dispatch(
+            loop,
+            Actor("astra"),
+            "next",
+            [*actions, final(f"---\ntarget: {target}\n---\nA different message.")],
+            inputs=inputs,
+        )
+        sends = [
+            j for j in loop.jobs.states() if j["turn"] == "next" and j["name"] == "send_message"
+        ]
         assert [j["arguments"]["recipient"] for j in sends] == [target]
         assert not loop.messages.pending("lead")
     finally:
