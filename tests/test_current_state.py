@@ -1,4 +1,5 @@
 """A current-state projection must not weaken durability or mutate prior receipts."""
+
 import pytest
 
 from bloom41.store import Store
@@ -6,7 +7,9 @@ from bloom41.store import Store
 
 def state(store, ident, status, scope="astra"):
     return store.event(
-        "turn.state", ident, {"id": ident, "scope": scope, "status": status, "inputs": ["original"]},
+        "turn.state",
+        ident,
+        {"id": ident, "scope": scope, "status": status, "inputs": ["original"]},
         key=f"turn:{ident}:{status}",
     )
 
@@ -23,7 +26,8 @@ def test_current_preserves_order_filters_and_sees_external_writers(tmp_path):
         assert store.current("turn.state", scope="astra")[0]["status"] == "completed"
         assert [r["id"] for r in store.current("turn.state")] == ["first", "second"]
         assert [r["data"]["status"] for r in store.events("turn.state", "first")] == [
-            "prepared", "completed"
+            "prepared",
+            "completed",
         ]
     finally:
         other.close()

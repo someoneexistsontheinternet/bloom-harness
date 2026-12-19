@@ -172,9 +172,7 @@ class Context:
 
     def references_only(self, package, *, shown_references=None):
         """Keep the authored body and handles, regardless of attachment view flags."""
-        return self.content(
-            package, reference_only=True, shown_references=shown_references
-        )
+        return self.content(package, reference_only=True, shown_references=shown_references)
 
     def reference_messages(self, packages):
         references = set()
@@ -384,11 +382,7 @@ class Context:
 
     def instruction_inputs(self, actor, *, after=0, through=None):
         """Actual owner directions, not every tool/peer message wrapped as user input."""
-        allowed = {"user"}
-        if self.agents.get(actor)["role"] == "sol":
-            allowed.add("astra")
-        if actor.branch:
-            allowed.add(self.store.latest("branch.created", actor.branch)["data"]["parent_scope"])
+        allowed = self.agents.instruction_senders(actor)
         chosen = {}
         for row in self.store.events("turn.received", actor.scope, after=after):
             if through is not None and row["seq"] > through:
@@ -514,10 +508,12 @@ class Context:
         # message. Bulk evidence follows; original attachment order stays durable.
         attachments = sorted(
             package["attachments"],
-            key=lambda item: not (
-                item.get("preview")
-                and package.get("metadata", {}).get("activity_trace")
-                == "source:" + item["source"]["sha256"]
+            key=lambda item: (
+                not (
+                    item.get("preview")
+                    and package.get("metadata", {}).get("activity_trace")
+                    == "source:" + item["source"]["sha256"]
+                )
             ),
         )
         for item in attachments:

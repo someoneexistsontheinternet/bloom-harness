@@ -586,7 +586,7 @@ class Loop:
                     "original_ids": ids,
                     "request_id": ident,
                     "supplemental": True,
-                    "origin": pending[0]["metadata"].get("origin") or pending[0]["id"],
+                    "origin": self.agents.task_origin(actor, pending),
                 },
             )
             self.store.event(
@@ -909,15 +909,12 @@ class Loop:
                     ),
                     None,
                 )
+                origin = self.agents.task_origin(actor, packages)
                 request, definitions = self.context.request(
                     actor,
                     packages,
-                    episode=(request_context or {}).get("request_id"),
+                    episode=(request_context or {}).get("request_id") or origin,
                     answer=answer,
-                )
-                origin = next(
-                    (p["metadata"].get("origin") for p in packages if p["metadata"].get("origin")),
-                    packages[0]["id"],
                 )
                 parent = (
                     (self.store.latest("branch.created", actor.branch) or {})
@@ -998,26 +995,41 @@ class Loop:
         direct = {"recipients": [target or fallback], "reason": "explicit" if target else "default"}
         if any(p["sender"] == "user" for p in packages):
             return direct
-        notices = [p for p in packages if p["sender"] == "tool:send_message"
-                   and p["metadata"].get("required_action") == "final_message"]
+        notices = [
+            p
+            for p in packages
+            if p["sender"] == "tool:send_message"
+            and p["metadata"].get("required_action") == "final_message"
+        ]
         if not notices:
             return direct
-        received = {j for p in notices for j in (
-            [p["metadata"]["job"]] if p["metadata"].get("job")
-            else p["metadata"].get("message_repair_jobs", [])
-        )}
+        received = {
+            j
+            for p in notices
+            for j in (
+                [p["metadata"]["job"]]
+                if p["metadata"].get("job")
+                else p["metadata"].get("message_repair_jobs", [])
+            )
+        }
         jobs = {j["id"]: j for j in self.jobs.states()}
         sources, recipients, pending = set(), set(), []
         invalid = any(p["recipient"] != actor.scope for p in notices)
         for ident in sorted(received):
             job = jobs.get(ident)
             source = self.turn(job["turn"]) if job and job.get("turn") else None
-            if (not job or job["name"] != "send_message"
-                or self.jobs.actor(job) != actor or not source
-                or source["scope"] != actor.scope or source["origin"] != turn["origin"]
+            if (
+                not job
+                or job["name"] != "send_message"
+                or self.jobs.actor(job) != actor
+                or not source
+                or source["scope"] != actor.scope
+                or source["origin"] != turn["origin"]
                 or self.store.read(source["final"]).strip()
-                or job["status"] != "completed" or not job.get("result")
-                or self.store.json(job["result"]).get("status") != "needs_final_message"):
+                or job["status"] != "completed"
+                or not job.get("result")
+                or self.store.json(job["result"]).get("status") != "needs_final_message"
+            ):
                 invalid = True
                 continue
             if self.store.by_key("draft-used:" + ident):
@@ -1029,7 +1041,9 @@ class Loop:
             if target:
                 return direct
             return {
-                "recipients": [], "repair_jobs": sorted(received), "reason": "ambiguous",
+                "recipients": [],
+                "repair_jobs": sorted(received),
+                "reason": "ambiguous",
                 "error": "The final text was retained but not sent: its pending sends do not identify one current message batch. Add an explicit target in the final response header, or send explicit send_message calls with the body. An empty response parks.",
             }
         # An explicit new destination supersedes the pending batch. A header
@@ -1172,7 +1186,9 @@ class Loop:
                 metadata={"origin": turn["origin"]},
             )
         if text.strip() and not stale and not protocol_error:
-            fallback = info["context_for"] if info else turn.get("default_recipient", turn.get("reply_to"))
+            fallback = (
+                info["context_for"] if info else turn.get("default_recipient", turn.get("reply_to"))
+            )
             default_target = self.messages.canonical(target or fallback)
             if (info and default_target not in explicit_recipients) or not handles_message:
                 spec = definitions["send_message"]
@@ -1180,19 +1196,29 @@ class Loop:
                 # after one recipient has consumed its pending draft.
                 route = turn.get("message_routing")
                 if route is None:
-                    route = ({"recipients": [default_target], "reason": "context"}
-                             if info or handles_message else self.message_route(
-                                 actor, turn, self.messages.canonical(target) if target else None,
-                                 default_target,
-                             ))
+                    route = (
+                        {"recipients": [default_target], "reason": "context"}
+                        if info or handles_message
+                        else self.message_route(
+                            actor,
+                            turn,
+                            self.messages.canonical(target) if target else None,
+                            default_target,
+                        )
+                    )
                     turn = self.save_turn(turn, message_routing=route)
                 if route.get("error"):
                     self.messages.deliver(
-                        "tool:send_message", actor.scope, route["error"],
+                        "tool:send_message",
+                        actor.scope,
+                        route["error"],
                         message_id="routing_repair_" + digest(turn["id"].encode())[:24],
                         kind="tool_result",
-                        metadata={"origin": turn["origin"], "required_action": "final_message",
-                                  "message_repair_jobs": route["repair_jobs"]},
+                        metadata={
+                            "origin": turn["origin"],
+                            "required_action": "final_message",
+                            "message_repair_jobs": route["repair_jobs"],
+                        },
                     )
                 for recipient in route["recipients"]:
                     self.jobs.submit(
@@ -1215,6 +1241,7 @@ class Loop:
             inputs + response.get("output", []) + outputs,
             key="turn-history:" + turn["id"],
             episode=(turn.get("context_request") or {}).get("request_id")
+            or turn.get("origin")
             or self.context.episode(packages),
         )
         self.context.remember_note(actor, turn, history)

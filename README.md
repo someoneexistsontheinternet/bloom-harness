@@ -2,6 +2,15 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+If a new user instruction arrives alongside earlier results, the latest user
+message sets the task for that turn, including the objective sent to readers.
+An explicit origin on that instruction is preserved. Without a user message,
+the latest assignment from the agent’s owner with an origin takes precedence
+over background results. Other turns keep the first inherited origin or fall
+back to the first input ID. All inputs remain in order with their original
+metadata. A batch still has one active objective. Prepared turns and pending
+timing reviews retain their recorded choices across restart.
+
 Astra and Sol's stopping guidance now keeps consequential unanswered parts of the
 user's question owned. A completed fork assignment does not settle the broader
 question: an unsuccessful approach prompts reconsideration and a useful next lead.

@@ -1,4 +1,5 @@
 """Rebuilt contexts retain directions and handles without re-expanding old evidence."""
+
 import json
 
 import pytest
@@ -18,18 +19,33 @@ def attachments(loop, actor):
     result, rid, original = reading(loop, actor)
     saved = loop.store.put(result.data, "application/json")
     text = loop.store.read(original).decode()
-    source_view = loop.store.put({
-        "source_id": "source:" + original["sha256"],
-        "start_char": 0, "end_char": len(text), "text": text, "next_start_char": None,
-    })
+    source_view = loop.store.put(
+        {
+            "source_id": "source:" + original["sha256"],
+            "start_char": 0,
+            "end_char": len(text),
+            "text": text,
+            "next_start_char": None,
+        }
+    )
     image = loop.store.put(PNG, "image/png")
     hidden = loop.store.put("Grant-only dependency", "text/plain")
     values = [
-        {"name": "reading.json", "source": saved, "reading_view": "all",
-         "expose": "reference", "preview": result.preview(),
-         "links": ["source:" + original["sha256"]]},
-        {"name": "source-view.json", "source": source_view, "source_view": True,
-         "expose": "inline", "links": ["source:" + original["sha256"]]},
+        {
+            "name": "reading.json",
+            "source": saved,
+            "reading_view": "all",
+            "expose": "reference",
+            "preview": result.preview(),
+            "links": ["source:" + original["sha256"]],
+        },
+        {
+            "name": "source-view.json",
+            "source": source_view,
+            "source_view": True,
+            "expose": "inline",
+            "links": ["source:" + original["sha256"]],
+        },
         {"name": "image.png", "source": image, "expose": "inline"},
         {"name": "original.txt", "source": original, "expose": "grant"},
         {"name": "hidden.txt", "source": hidden, "expose": "grant"},
@@ -39,17 +55,31 @@ def attachments(loop, actor):
 
 def accept(loop, actor, ident, values, *, sender="astra"):
     body = f"Exact direction {ident}: retain the date and the uncertainty."
-    loop.messages.deliver(sender, actor.scope, body, message_id=ident, attachments=values,
-                          metadata={"origin": "question"})
-    loop.store.event("turn.received", actor.scope, {"inputs": [ident], "turn": ident},
-                     key="turn-received:" + ident)
+    loop.messages.deliver(
+        sender,
+        actor.scope,
+        body,
+        message_id=ident,
+        attachments=values,
+        metadata={"origin": "question"},
+    )
+    loop.store.event(
+        "turn.received",
+        actor.scope,
+        {"inputs": [ident], "turn": ident},
+        key="turn-received:" + ident,
+    )
     dispatch(loop, actor, ident, [final("")], inputs=[ident])
     return loop.package(ident), body
 
 
 def texts(items):
-    return [part.get("text", "") for item in items if isinstance(item.get("content"), list)
-            for part in item["content"]]
+    return [
+        part.get("text", "")
+        for item in items
+        if isinstance(item.get("content"), list)
+        for part in item["content"]
+    ]
 
 
 @pytest.mark.parametrize("format", ["legacy", "used-markdown"])
@@ -108,11 +138,20 @@ async def test_sol_compaction_dedups_references_and_later_full_reviews_across_re
         loop = Loop(tmp_path, Scripted())
         assert loop.context.snapshot(actor)["key"] == snap["key"]
         assert loop.delivery.path(actor, rid).read_bytes() == result.data
-        assert loop.delivery.path(actor, "source:" + original["sha256"]).read_bytes() == loop.store.read(original)
+        assert loop.delivery.path(
+            actor, "source:" + original["sha256"]
+        ).read_bytes() == loop.store.read(original)
         for n in range(2):
-            loop.messages.deliver("astra", actor.scope, f"Inspect the saved evidence {n}.",
-                                  message_id=f"review-{n}", attachments=values)
-        request, _ = loop.context.request(actor, [loop.package("review-0"), loop.package("review-1")])
+            loop.messages.deliver(
+                "astra",
+                actor.scope,
+                f"Inspect the saved evidence {n}.",
+                message_id=f"review-{n}",
+                attachments=values,
+            )
+        request, _ = loop.context.request(
+            actor, [loop.package("review-0"), loop.package("review-1")]
+        )
         assert json.dumps(request["input"]).count("customer constructs") == 1
         assert "Who constructs the facility?" in json.dumps(request["input"])
         assert "not a completed project" in json.dumps(request["input"])
@@ -126,15 +165,26 @@ async def test_answer_continuation_uses_shared_reference_only_directions(tmp_pat
     actor = Actor("astra")
     try:
         _, _, _, values = attachments(loop, actor)
-        directions = [accept(loop, actor, f"direction-{n}", values, sender="user") for n in range(2)]
+        directions = [
+            accept(loop, actor, f"direction-{n}", values, sender="user") for n in range(2)
+        ]
         answer = "---\ntarget: user\nkind: answer\n---\nThe qualified answer."
-        loop.store.event("turn.received", actor.scope, {"inputs": [], "turn": "answer"},
-                         key="turn-received:answer")
+        loop.store.event(
+            "turn.received",
+            actor.scope,
+            {"inputs": [], "turn": "answer"},
+            key="turn-received:answer",
+        )
         dispatch(loop, actor, "answer", [final(answer)])
         job = next(j for j in loop.jobs.states() if j["turn"] == "answer")
         await loop.delivery.publish_message(actor, job, {"recipient": "user"})
-        loop.messages.deliver("lead", "astra", "A useful follow-up.", message_id="late",
-                              metadata={"origin": "question"})
+        loop.messages.deliver(
+            "lead",
+            "astra",
+            "A useful follow-up.",
+            message_id="late",
+            metadata={"origin": "question"},
+        )
         history = loop.context.history(actor)
         request, _ = loop.context.request(actor, [loop.package("late")])
         text = "\n".join(texts(request["input"]))
