@@ -2,6 +2,13 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+New executable-batch forks keep their parent's request instructions and inherited
+native input intact. Their reduced action capabilities and later tool-definition
+changes append to context instead of rewriting the inherited catalog. Runtime
+permissions still prevent leaf forks and persistent-agent creation. Historical
+forks keep their original catalog policy. Exact prefix preservation is verified
+offline; actual provider cache credits require a separate controlled measurement.
+
 Safari failures quarantine the affected capture window while healthy windows keep
 serving pages. Waiting callers resume when surviving slots become free, or fail
 explicitly when no usable window remains. A rejected reset can retry the exact

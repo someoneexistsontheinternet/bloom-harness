@@ -89,8 +89,12 @@ timing/context; Luna performs scoped evidence reading.
 The current default uses flat investigations. Persistent Astra and Sol owners can
 create temporary leaf forks, including new investigations as evidence develops.
 Leaves do their assigned work and surface substantial new questions to the owner;
-fork_self is absent from their current action catalog and rejected by the runtime
-at both job submission and branch creation. This changes delegation authority, not
+fork_self is absent from their permitted actions and rejected by the runtime
+at both job submission and branch creation. New executable-batch forks retain the
+parent's instruction/catalog prefix and exact input, appending their current action
+permissions and any branch tool-definition changes. Documentation inherited from a
+parent grants no authority. Recorded legacy forks retain their previous catalog
+projection. This changes delegation authority, not
 model concurrency, ordinary tool autonomy, message acceptance or identity lifetime.
 Recorded workspaces retain their frozen runtime; adoption does not migrate their
 saved instructions, catalogs or history.
@@ -285,7 +289,10 @@ headings or length limit.
 Executable batch requests expose only explain_self as a native callable function.
 Other discovered tools form its action catalog in the request instructions, while
 dispatch retains their exact frozen definitions. Historical informational schemas
-keep their original interface. Branches rebuild the catalog from their own authority.
+keep their original interface. New executable-batch branches append their current
+capability notice while retaining inherited request instructions. Edited tool
+definitions and reversions are explicit appended updates; current runtime authority
+and frozen executable tool source still determine what can actually run.
 The native explain_self description owns the complete explanation purpose and
 executable example. Role profiles retain substantive workflow guidance and a short
 catalog pointer; detailed tool mechanics live in the discovered descriptions.
