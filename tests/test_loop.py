@@ -263,7 +263,10 @@ async def test_new_owner_input_supersedes_unstarted_write(tmp_path):
                     "astra",
                     "Do not write the file; acknowledge cancellation.",
                     message_id="correction",
-                    metadata={"urgent": True},
+                    metadata={
+                        "urgent": True,
+                        "supersedes": {"tasks": ["original"], "reason": "Do not write the file"},
+                    },
                 )
                 output = [
                     call("edit_file", {"path": "obsolete.txt", "text": "obsolete"}, "obsolete")

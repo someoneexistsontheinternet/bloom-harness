@@ -2,6 +2,59 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The semantic-memory module provides nested Markdown L0–L3 repositories: self,
+current collaborative work, recent events/lessons, and detailed project history.
+Private Git objects live under `control/memory/`, outside tool read roots and the
+application repository. Exact raw history/evidence remains DRAM. Published versions
+have short `m` references, scoped historical reads and local text search. Repository
+initialization is recoverable across a Git-publication/journal interruption.
+This foundation does not automatically migrate or activate new memory in existing
+workspaces; the compatibility reader preserves their original file meanings.
+
+Ordinary turns and post-answer continuations use the same frozen identity/memory
+base. Changed accepted memory files append at the next normal input boundary;
+only files differing from the actual retained view are included. Forks keep the
+exact parent prefix and receive subsequent owner updates by the same mechanism.
+Compaction sees those updates and adopts them without rewriting prior requests.
+
+New executable-batch forks keep their parent's request instructions and inherited
+native input intact. Their reduced action capabilities and later tool-definition
+changes append to context instead of rewriting the inherited catalog. Runtime
+permissions still prevent leaf forks and persistent-agent creation. Historical
+forks keep their original catalog policy. Exact prefix preservation is verified
+offline; actual provider cache credits require a separate controlled measurement.
+
+Safari failures quarantine the affected capture window while healthy windows keep
+serving pages. Waiting callers resume when surviving slots become free, or fail
+explicitly when no usable window remains. A rejected reset can retry the exact
+HTTP-root spelling with a trailing slash, using the same native anchor, layout,
+lease and URL checks; arbitrary redirects and foreign leases remain protected.
+Known Safari error pages are reported promptly as failed captures. Cleanup still
+preserves genuinely modified windows and reports that limitation explicitly.
+Short pages also retain their native image at document end, where the old fixed
+bottom margin requested an impossible extra scroll and discarded the whole image.
+Coverage records explicitly mark native rounded corners when they must be included.
+
+New turns record outgoing delivery intentions before launching sends. Subsequent
+inputs show concise receipt updates—pending, delivered, failed, cancelled or
+uncertain—without repeating authored prose or waking an agent to acknowledge them.
+Detailed receipts live in the author's `outbound/receipts/`. `deliveries --audit`
+checks those intentions against actual message receipts, including suppressed
+finals that created no tool job; a completed model/tool alone does not prove delivery.
+An explicitly failed send does not silently reroute its body to the default recipient.
+Historical turns remain unchanged and are outside this new ledger's coverage.
+
+New turns treat urgent input as attention, without cancelling an in-flight
+decision's outgoing messages or queued tools. Explicit supersession names recorded
+turn/task IDs and a reason, and is accepted only from the user or recipient's
+authorized owner. For example, `post 'Stop this investigation' --to sol-markets
+--supersede-task frmi-question` revokes that recipient's unstarted effects for the
+named task. Agent messages can carry `supersedes: {tasks: [ID], reason: ...}` in
+their final-field header. Already-started effects retain their receipts and use
+the ordinary explicit job-cancellation path. New unrelated questions and peer
+reviews do not implicitly cancel earlier work. Historical prepared turns retain
+their recorded/legacy policy; no old missing message is automatically replayed.
+
 If a new user instruction arrives alongside earlier results, the latest user
 message sets the task for that turn, including the objective sent to readers.
 An explicit origin on that instruction is preserved. Without a user message,
