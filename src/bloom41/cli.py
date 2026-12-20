@@ -13,6 +13,7 @@ from .messages import Messages
 from .models import Responses
 from .store import Store, uid
 from .tasks import Tasks
+from .memory import configure as configure_memory
 
 
 def summary(store):
@@ -87,6 +88,7 @@ async def execute(args):
         trusted_tools=args.trusted_tools,
         output=lambda text: print(text, flush=True),
         evidence_view=args.evidence_view,
+        memory_format=args.memory_format,
     )
     browser = browser_service(args, loop.store)
     loop.services["safari"] = browser
@@ -179,6 +181,11 @@ def main():
         help="Reuse a separately prepared Safari helper root; evidence stays in --root",
     )
     parser.add_argument("--provider", choices=("codex", "openai"), default="codex")
+    parser.add_argument(
+        "--memory-format",
+        choices=("legacy", "semantic"),
+        help="Opt in on a fresh workspace; existing memory needs explicit migration",
+    )
     parser.add_argument(
         "--evidence-view",
         choices=("legacy", "used-markdown"),
@@ -281,6 +288,7 @@ def main():
         store = Store(args.root)
         try:
             configure(store, args.evidence_view)
+            configure_memory(store, args.memory_format)
             if args.command == "browser":
                 from bloom_safari.safari_helper import SafariHelper, prepare
                 from bloom_safari.tab_helper import TabHelper

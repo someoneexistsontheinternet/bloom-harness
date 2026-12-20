@@ -1,5 +1,18 @@
 # The v4.1 implementation contract
 
+Semantic publication is an explicit capability of a standalone memory tool. The
+broker matches the mutation and its default arguments to the authenticated actor's
+completed declared action; nested readers and substituted payloads cannot approve
+memory. Batches check observed file content, compose only disjoint concurrent edits
+and publish one Git commit. Intent precedes Git object/reference changes; a prepared
+commit and publication receipt distinguish recovery from a new operation. Projections
+apply only new committed batches. Current short revisions and record edits resolve
+through indexed event IDs rather than replaying every historical note/version.
+Restoration creates a new commit and editor receipt, preserving earlier records.
+Filesystem memory is a read-only materialized view; Git internals remain outside
+tool grants. Fresh semantic initialization is opt-in until the full migration and
+context/recall integration is enabled. Legacy files are not silently converted.
+
 Collaborative L1 task/claim documents use small attributed YAML headers and freeform
 Markdown detail, criteria or justification. Creator, current editor and responsible
 agent are distinct. Short w/c item IDs derive from durable preparation receipts;

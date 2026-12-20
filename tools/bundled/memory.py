@@ -1,0 +1,31 @@
+INTERACTIVE = True
+
+
+async def run(
+    tool,
+    operation: str,
+    owner: str | None = None,
+    path: str | None = None,
+    revision: str | None = None,
+    query: str | None = None,
+    changes: list[dict] | None = None,
+    task: str | None = None,
+    recipient: str | None = None,
+    enabled: bool = True,
+    notify: bool = True,
+):
+    """Read/list/search/history or publish a coherent Git memory batch. Owner defaults to your persistent identity. Read/history need a path; search needs query. Publish needs the observed revision and changes: [{path,text}] for notes, [{record:{kind:'task',title,details,criteria,responsible,status}}] for new L1 tasks, or kind:'claim' with justification. New records use the current task unless task is supplied. Update a record with {path,record:{status,...}}; restore an older version with {path,restore:'m123'}. Authorship is stamped by the harness. Concurrent unrelated notes can merge; conflicting note edits require a fresh read. L1 is collaborative within an assigned task; private L0/L2/L3 writes belong to their owner. Share grants/revokes one non-L0 note's read access using path, recipient and enabled. Set notify=false for routine bookkeeping whose result need not wake you."""
+    result = await tool.request(
+        "memory",
+        operation=operation,
+        owner=owner,
+        path=path,
+        revision=revision,
+        query=query,
+        changes=changes,
+        task=task,
+        recipient=recipient,
+        enabled=enabled,
+        notify=notify,
+    )
+    return {**result, **({"attention": False} if not notify else {})}

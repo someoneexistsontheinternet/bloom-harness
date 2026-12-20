@@ -21,6 +21,7 @@ from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
 from .evidence_view import configure
 from .tasks import Tasks
+from .memory import Memory, Repository, configure as configure_memory
 
 
 class Loop:
@@ -34,15 +35,19 @@ class Loop:
         services=None,
         output=None,
         evidence_view=None,
+        memory_format=None,
     ):
         self.store = Store(root)
         try:
             configure(self.store, evidence_view)
+            configure_memory(self.store, memory_format)
         except ValueError:
             self.store.close()
             raise
         self.agents = Agents(self.store)
         self.agents.bootstrap()
+        for row in self.store.events("memory.initialized"):
+            Memory(self.store).recover(row["subject"])
         for row in self.store.events("branch.created"):
             self.agents.create_terra(Actor(row["data"]["owner"], row["subject"]))
         self.context = Context(self.store)
@@ -63,6 +68,7 @@ class Loop:
                 "create_agent": self.create_api,
                 "fork_self": self.fork_api,
                 "memory_write": self.memory_api,
+                "memory": self.semantic_memory_api,
                 "explain_self": self.explanation_api,
             }
         )
@@ -399,6 +405,8 @@ class Loop:
         }
 
     async def memory_api(self, actor, job, args):
+        if configure_memory(self.store) == "semantic":
+            raise ValueError("Use the memory tool for tracked semantic edits")
         turn = self.turn(job.get("turn"))
         completed = self.models.completion(turn["id"]) if turn else None
         if not turn or turn["scope"] != actor.scope or not completed:
@@ -417,6 +425,84 @@ class Loop:
         ):
             raise PermissionError("Memory approval is not the owner's exact declared edit call")
         return self.context.publish_memory(actor, job, args)
+
+    async def semantic_memory_api(self, actor, job, args):
+        if configure_memory(self.store) != "semantic":
+            raise ValueError("This workspace still uses legacy memory")
+        operation = args.get("operation")
+        memory = Memory(self.store)
+        owner = args.get("owner") or memory.owner(actor)
+        path, revision = args.get("path"), args.get("revision")
+        if operation == "read":
+            return memory.read(actor, owner, path, revision)
+        if operation in ("list", "search"):
+            if operation == "search" and not args.get("query"):
+                raise ValueError("Search needs a query")
+            return memory.listing(actor, owner, revision=revision, query=args.get("query"))
+        if operation == "history":
+            memory.authorize(actor, owner, path)
+            return {
+                "path": path,
+                "history": [
+                    {
+                        "revision": "m" + str(row["seq"]),
+                        "editor": row["data"].get("editor", owner),
+                        "at": row["at"],
+                        "task": row["data"].get("task"),
+                    }
+                    for row in Repository(self.store, owner).versions()
+                    if path in row["data"]["files"]
+                ],
+            }
+        if operation not in ("publish", "share"):
+            raise ValueError("Choose list/read/search/history/publish/share")
+        turn = self.turn(job.get("turn"))
+        completed = self.models.completion(turn["id"]) if turn else None
+        if not turn or turn["scope"] != actor.scope or not completed or job.get("parent"):
+            raise PermissionError("Memory publication needs this actor's completed decision")
+        response = self.store.json(completed["data"]["response"])
+        native = [c for c in response.get("output", []) if c.get("type") == "function_call"]
+        approvals = turn_notes.action_calls(self.store, turn, native)
+        if not any(
+            c.get("name") == "memory"
+            and c.get("status", "completed") == "completed"
+            and turn_notes.job_id(turn, c) == job["id"]
+            and json.loads(c["arguments"]) == job["arguments"]
+            for c in approvals
+        ):
+            raise PermissionError("Memory publication must match the actual declared action")
+        defaults = {
+            key: value["default"]
+            for key, value in job["schema"]["parameters"]["properties"].items()
+            if "default" in value
+        }
+        if args != {**defaults, **job["arguments"]}:
+            raise PermissionError("Memory payload differs from the declared action")
+        if operation == "share":
+            if not isinstance(args.get("recipient"), str) or not args["recipient"]:
+                raise ValueError("Read sharing needs a recipient identity")
+            row = memory.grant(
+                actor,
+                owner,
+                path,
+                args.get("recipient"),
+                enabled=args.get("enabled"),
+                operation=job["id"],
+            )
+            return {
+                "status": "shared" if row["data"]["enabled"] else "revoked",
+                "path": path,
+                "recipient": row["data"]["recipient"],
+            }
+        return memory.publish(
+            actor,
+            owner,
+            revision,
+            args.get("changes"),
+            operation=job["id"],
+            turn=turn["id"],
+            task=args.get("task") or turn.get("task"),
+        )
 
     def package(self, ident):
         row = self.store.by_key("message-prepare:" + ident)

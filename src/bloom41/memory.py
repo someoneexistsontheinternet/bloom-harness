@@ -9,8 +9,24 @@ import uuid
 import yaml
 
 from .agents import Actor, Agents
-from .store import atomic, digest, identifier
+from .store import atomic, digest, identifier, sync_directory
 from .tasks import Tasks
+
+
+def configure(store, value=None):
+    existing = store.by_key("memory-format")
+    if existing:
+        if value is not None and value != existing["data"]["format"]:
+            raise ValueError("Memory format changes require an explicit migration")
+        return existing["data"]["format"]
+    if value is None:
+        return "legacy"
+    if value not in ("legacy", "semantic"):
+        raise ValueError("Choose legacy or semantic memory")
+    if store.events("agent.created"):
+        raise ValueError("Existing memory requires an explicit migration")
+    store.event("memory.format", "workspace", {"format": value}, key="memory-format")
+    return value
 
 
 LAYERS = {
@@ -195,15 +211,21 @@ class Repository:
         return sorted(rows, key=lambda row: row["seq"])
 
     def version(self, value=None):
-        rows = self.versions()
-        selected = (
-            rows[-1]
-            if rows and value is None
-            else next(
-                (row for row in rows if value in ("m" + str(row["seq"]), row["data"]["commit"])),
-                None,
+        if value is None:
+            selected = self.store.latest("memory.published", self.owner) or self.store.latest(
+                "memory.initialized", self.owner
             )
-        )
+        elif isinstance(value, str) and value.startswith("m") and value[1:].isdigit():
+            selected = self.store.at(int(value[1:]))
+            if selected and (
+                selected["subject"] != self.owner
+                or selected["kind"] not in ("memory.initialized", "memory.published")
+            ):
+                selected = None
+        else:
+            selected = next(
+                (row for row in self.versions() if value == row["data"]["commit"]), None
+            )
         if not selected:
             raise ValueError("Unknown memory revision in this owner scope")
         return {"revision": "m" + str(selected["seq"]), "commit": selected["data"]["commit"]}
@@ -219,7 +241,7 @@ class Repository:
     def read(self, path, revision=None):
         path = note_path(path)
         version = self.version(revision)
-        if path not in self.paths(version["revision"]):
+        if not self.git("ls-tree", "-z", version["commit"], "--", path):
             raise FileNotFoundError(path)
         return {
             **version,
@@ -249,6 +271,274 @@ class Memory:
     def __init__(self, store):
         self.store = store
         self.agents = Agents(store)
+
+    def owner(self, actor):
+        return (
+            self.agents.monitored(actor).agent
+            if self.agents.get(actor)["role"] == "terra"
+            else actor.agent
+        )
+
+    def directory(self, owner):
+        return (
+            self.store.root / "workspace/shared"
+            if owner == "shared"
+            else self.agents.path(Actor(owner))
+        ) / "memory"
+
+    def initialize(self, owner):
+        row = Repository(self.store, owner).initialize()
+        self.materialize(owner)
+        return row
+
+    def materialize(self, owner):
+        """Repair only unapplied published batches; Git is the semantic authority."""
+        repo, directory = Repository(self.store, owner), self.directory(owner)
+        latest = self.store.latest("memory.projected", owner)
+        through = latest["data"].get("through", 0) if latest else 0
+        initial = self.store.latest("memory.initialized", owner)
+        rows = ([initial] if initial and initial["seq"] > through else []) + self.store.events(
+            "memory.published", owner, after=through
+        )
+        for row in rows:
+            key = "memory-projected:" + str(row["seq"])
+            if self.store.by_key(key):
+                continue
+            for name, source in row["data"]["files"].items():
+                target = directory / note_path(name)
+                components = [
+                    directory.joinpath(*PurePosixPath(name).parts[:i])
+                    for i in range(len(PurePosixPath(name).parts) + 1)
+                ]
+                if any(p.is_symlink() for p in components) or not target.resolve().is_relative_to(
+                    directory.resolve()
+                ):
+                    raise PermissionError("Memory projection path changed ownership")
+                if source is None:
+                    target.unlink(missing_ok=True)
+                    if target.parent.exists():
+                        sync_directory(target.parent)
+                else:
+                    raw = repo.git("show", row["data"]["commit"] + ":" + name)
+                    if digest(raw) != source["sha256"]:
+                        raise ValueError("Memory Git file differs from its publication")
+                    if not target.exists() or target.read_bytes() != raw:
+                        atomic(target, raw)
+            self.store.event(
+                "memory.projected",
+                owner,
+                {"publication": row["key"], "through": row["seq"]},
+                key=key,
+            )
+
+    def settle(self, repo, intent):
+        """Recover a deterministic local Git mutation, never replay a model purchase."""
+        key = "memory-published:" + intent["data"]["operation"]
+        prior = self.store.by_key(key)
+        if prior:
+            self.materialize(repo.owner)
+            return prior
+        data = intent["data"]
+        prepared = self.store.by_key("memory-git-prepared:" + data["operation"])
+        if not prepared:
+            files = {
+                path: self.store.read(source).decode() if source else None
+                for path, source in data["files"].items()
+            }
+            commit = repo.build(
+                data["base"],
+                files,
+                editor=data["editor"],
+                stamp=intent["at"],
+                operation=data["operation"],
+            )
+            prepared = self.store.event(
+                "memory.git_prepared",
+                repo.owner,
+                {"commit": commit, "intent": intent["key"]},
+                key="memory-git-prepared:" + data["operation"],
+            )
+        commit = prepared["data"]["commit"]
+        head = repo.head()
+        if head not in (data["base"], commit):
+            raise RuntimeError("Memory Git head changed outside its publication boundary")
+        if head != commit:
+            repo.git("update-ref", repo.ref, commit, data["base"])
+        row = self.store.event(
+            "memory.published",
+            repo.owner,
+            {
+                "commit": commit,
+                "base": data["base"],
+                "files": data["files"],
+                "editor": data["editor"],
+                "turn": data.get("turn"),
+                "task": data.get("task"),
+                "operation": data["operation"],
+                "intent": intent["key"],
+            },
+            key=key,
+        )
+        self.materialize(repo.owner)
+        return row
+
+    def recover(self, owner):
+        repo = Repository(self.store, owner)
+        with repo.locked():
+            through = (self.store.latest("memory.published", owner) or {}).get("seq", 0)
+            for intent in self.store.events("memory.publish_intent", owner, after=through):
+                if not self.store.by_key("memory-published:" + intent["data"]["operation"]):
+                    self.settle(repo, intent)
+            self.materialize(owner)
+
+    def publish(self, actor, owner, expected, changes, *, operation, turn=None, task=None):
+        identifier(operation)
+        if configure(self.store) != "semantic":
+            raise ValueError("Semantic publication needs an initialized semantic workspace")
+        if not isinstance(changes, list) or not changes:
+            raise ValueError("Publish a nonempty batch of note/record changes")
+        repo = Repository(self.store, owner)
+        request = {
+            "editor": actor.scope,
+            "owner": owner,
+            "expected": expected,
+            "changes": changes,
+            "operation": operation,
+            "turn": turn,
+            "task": task,
+        }
+        with repo.locked():
+            prior = self.store.by_key("memory-publish-intent:" + operation)
+            if prior:
+                if prior["data"]["request"] != request:
+                    raise ValueError("Memory operation was reused for another publication")
+                return self.published_result(repo, self.settle(repo, prior))
+            through = (self.store.latest("memory.published", owner) or {}).get("seq", 0)
+            for pending in self.store.events("memory.publish_intent", owner, after=through):
+                if not self.store.by_key("memory-published:" + pending["data"]["operation"]):
+                    self.settle(repo, pending)
+            if not expected:
+                raise ValueError("Read the current memory revision before publishing")
+            observed, current = repo.version(expected), repo.version()
+            if repo.head() != current["commit"]:
+                raise RuntimeError("Memory Git head has no matching publication receipt")
+            old_paths, paths = set(repo.paths(observed["revision"])), set(repo.paths())
+            files = {}
+            for number, change in enumerate(changes):
+                if not isinstance(change, dict) or set(change) - {
+                    "path",
+                    "text",
+                    "record",
+                    "restore",
+                }:
+                    raise ValueError(
+                        "Each edit needs a path/text, a record edit, or a restore revision"
+                    )
+                actions = set(change) & {"text", "record", "restore"}
+                if len(actions) != 1:
+                    raise ValueError("Choose one note, record or restore operation")
+                path = note_path(change["path"]) if change.get("path") else None
+                if path:
+                    self.authorize(actor, owner, path, write=True)
+                old = repo.read(path, observed["revision"]) if path in old_paths else None
+                existing = repo.read(path) if path in paths else None
+                if (old or {}).get("text") != (existing or {}).get("text"):
+                    raise ValueError(
+                        "Memory revision changed for " + path + "; read its current version"
+                    )
+                if "record" in change:
+                    selected_task = PurePosixPath(path).parts[1] if path else task
+                    if not selected_task:
+                        raise ValueError("A new L1 record needs its task ID")
+                    record = Records(self.store).prepare(
+                        actor,
+                        owner,
+                        selected_task,
+                        change["record"],
+                        operation=operation + "-" + str(number),
+                        previous=existing,
+                    )
+                    path, text = record["path"], record["text"]
+                else:
+                    if not path:
+                        raise ValueError("A note edit needs its path")
+                    parts = PurePosixPath(path).parts
+                    structured = (
+                        len(parts) == 4 and parts[0] == "L1" and parts[2] in ("tasks", "claims")
+                    )
+                    if structured and "restore" not in change:
+                        raise ValueError(
+                            "Edit L1 records through record fields to preserve attribution"
+                        )
+                    if structured:
+                        target = repo.read(path, change["restore"])
+                        records = Records(self.store)
+                        metadata, content = records.values(target)
+                        change_fields = {
+                            **content,
+                            **{
+                                key: metadata.get(key)
+                                for key in ("kind", "status", "responsible", "parent", "related")
+                            },
+                        }
+                        record = records.prepare(
+                            actor,
+                            owner,
+                            parts[1],
+                            change_fields,
+                            operation=operation + "-" + str(number),
+                            previous=existing,
+                        )
+                        text = record["text"]
+                    else:
+                        text = (
+                            repo.read(path, change["restore"])["text"]
+                            if "restore" in change
+                            else change["text"]
+                        )
+                    if text is not None and (not isinstance(text, str) or "\0" in text):
+                        raise ValueError("Memory notes must be Markdown text")
+                if path in files:
+                    raise ValueError("A batch can edit each note only once")
+                files[path] = self.store.put(text, "text/markdown") if text is not None else None
+            intent = self.store.event(
+                "memory.publish_intent",
+                owner,
+                {**request, "request": request, "base": current["commit"], "files": files},
+                key="memory-publish-intent:" + operation,
+            )
+            return self.published_result(repo, self.settle(repo, intent))
+
+    @staticmethod
+    def published_result(repo, row):
+        return {
+            "owner": repo.owner,
+            "revision": "m" + str(row["seq"]),
+            "files": list(row["data"]["files"]),
+            "editor": row["data"]["editor"],
+            "status": "published",
+        }
+
+    def read(self, actor, owner, path, revision=None):
+        self.authorize(actor, owner, path)
+        record = Repository(self.store, owner).read(path, revision)
+        return {k: v for k, v in record.items() if k != "commit"}
+
+    def listing(self, actor, owner, *, revision=None, query=None):
+        repo = Repository(self.store, owner)
+        selected = repo.version(revision)
+        notes = []
+        for path in repo.paths(selected["revision"]):
+            try:
+                self.authorize(actor, owner, path)
+            except PermissionError:
+                continue
+            if query:
+                text = repo.read(path, selected["revision"])["text"]
+                if query.casefold() not in text.casefold():
+                    continue
+            notes.append(path)
+        return {"owner": owner, "revision": selected["revision"], "paths": notes}
 
     def authorize(self, actor, owner, path, *, write=False):
         """L1 follows task membership; private durable layers keep owner authority."""
@@ -383,7 +673,7 @@ class Records:
         task = self.tasks.get(task)["id"]
         if not isinstance(change, dict) or set(change) - self.fields:
             raise ValueError("Record edits accept content/status, not author or revision fields")
-        old, _ = self.parse(previous["text"]) if previous else ({}, "")
+        old, content = self.values(previous) if previous else ({}, {})
         if old and old.get("task") != task:
             raise ValueError("A record cannot silently move between tasks")
         kind = change.get("kind", old.get("kind", "task"))
@@ -392,27 +682,6 @@ class Records:
         folder = "tasks" if kind == "task" else "claims"
         self.memory.authorize(actor, owner, f"L1/{task}/{folder}/record.md", write=True)
         required = "criteria" if kind == "task" else "justification"
-        content = {}
-        # Read the exact prepared fields instead of reparsing arbitrary Markdown
-        # headings inside details/criteria. The Git text must match that receipt.
-        if old:
-            receipt = next(
-                (
-                    row
-                    for row in self.store.events("memory.record_prepared", old.get("edited_by"))
-                    if "e" + str(row["seq"]) == old.get("edit")
-                ),
-                None,
-            )
-            if not receipt:
-                raise ValueError("The record's attributed edit receipt is missing")
-            content = dict(receipt["data"]["content"])
-            rendered = self.store.by_key("memory-record-rendered:" + str(receipt["seq"]))
-            if (
-                not rendered
-                or self.store.read(rendered["data"]["source"]).decode() != previous["text"]
-            ):
-                raise ValueError("Record text differs from its attributed edit")
         for key in ("title", "details", "criteria", "justification"):
             if key in change:
                 if not isinstance(change[key], str):
@@ -504,3 +773,22 @@ class Records:
             + body
             + "\n"
         )
+
+    def values(self, previous):
+        metadata, _ = self.parse(previous["text"])
+        edit = metadata.get("edit", "")
+        receipt = (
+            self.store.at(int(edit[1:]))
+            if isinstance(edit, str) and edit.startswith("e") and edit[1:].isdigit()
+            else None
+        )
+        if (
+            not receipt
+            or receipt["kind"] != "memory.record_prepared"
+            or receipt["subject"] != metadata.get("edited_by")
+        ):
+            raise ValueError("The record's attributed edit receipt is missing")
+        rendered = self.store.by_key("memory-record-rendered:" + str(receipt["seq"]))
+        if not rendered or self.store.read(rendered["data"]["source"]).decode() != previous["text"]:
+            raise ValueError("Record text differs from its attributed edit")
+        return metadata, dict(receipt["data"]["content"])

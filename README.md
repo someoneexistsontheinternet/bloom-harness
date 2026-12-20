@@ -2,6 +2,16 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Fresh workspaces can opt into semantic memory with `--memory-format semantic init`.
+The standalone `memory` tool lists/reads/searches scoped notes, inspects history,
+publishes atomic note/record batches and explicitly shares selected reads. Publications
+require the caller's exact completed action; ordinary file/shell writes cannot
+bypass the memory boundary. Unrelated concurrent note edits can merge, while a
+changed target note rejects a stale write. Restoring an older note or claim creates
+a new attributed commit. Git/receipt/projection interruptions recover without a
+new model call or duplicate commit. This is opt-in pending the later recall,
+context-delivery and migration integration; existing workspaces remain unchanged.
+
 L1 records distinguish tasks (details, completion criteria, responsibility and
 status) from claims (statement, justification and status). Their content is ordinary
 Markdown. The preparation layer stamps the authenticated creator/editor, preserves
