@@ -2,6 +2,12 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Ordinary turns and post-answer continuations use the same frozen identity/memory
+base. Changed accepted memory files append at the next normal input boundary;
+only files differing from the actual retained view are included. Forks keep the
+exact parent prefix and receive subsequent owner updates by the same mechanism.
+Compaction sees those updates and adopts them without rewriting prior requests.
+
 New executable-batch forks keep their parent's request instructions and inherited
 native input intact. Their reduced action capabilities and later tool-definition
 changes append to context instead of rewriting the inherited catalog. Runtime

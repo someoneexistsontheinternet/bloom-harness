@@ -1,5 +1,13 @@
 # The v4.1 implementation contract
 
+Memory changes append to normal input boundaries. An answer continuation retains
+the identity prefix of its frozen context snapshot, rather than sampling current
+memory into a temporary base that disappears on the next user instruction.
+Changed accepted files are compared against memory actually present in the chosen
+view; constructing a request alone does not record exposure. Compaction sees the
+updates before authoring its memo and preserves current memory in the rebuilt view.
+Original snapshots, requests and native histories remain immutable.
+
 The used-markdown experiment is selected once at fresh workspace creation with
 `--evidence-view used-markdown`; existing workspaces cannot silently change policy.
 Its model-facing evidence has a small YAML header and ordinary Markdown body.

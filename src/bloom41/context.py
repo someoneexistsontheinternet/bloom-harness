@@ -83,6 +83,36 @@ class Context:
             + json.dumps(self.memory(actor), ensure_ascii=False),
         }
 
+    @staticmethod
+    def memory_parts(groups):
+        return {
+            scope + "/" + name: value if isinstance(value, str) else encoded(value).decode()
+            for scope, records in groups.items()
+            for name, value in records.items()
+        }
+
+    def memory_updates(self, actor, items):
+        """Append changed files against the memory actually retained in this view."""
+        current = self.memory_parts(self.memory(actor))
+        retained = {}
+        marker = "\nAccepted memory (L2 files remain retrievable):\n"
+        heading = "Accepted memory update: "
+        for item in items:
+            content = item.get("content")
+            if item.get("role") != "developer" or not isinstance(content, str):
+                continue
+            if content.startswith("Identity: ") and marker in content:
+                retained.update(self.memory_parts(json.loads(content.split(marker, 1)[1])))
+            elif content.startswith(heading):
+                name, separator, body = content[len(heading) :].partition("\n")
+                if separator and name in current:
+                    retained[name] = body
+        return [
+            {"role": "developer", "content": heading + name + "\n" + body}
+            for name, body in current.items()
+            if body != retained.get(name, "[]" if name.endswith("/L2_index") else "")
+        ]
+
     def snapshot(self, actor):
         old = self.store.latest("context.snapshot", actor.scope)
         if old:
@@ -210,7 +240,7 @@ class Context:
                 if (p["metadata"].get("origin") or p["id"]) == meta["origin"]
             ]
             items = [
-                self.identity_prefix(actor),
+                self.store.json(self.snapshot(actor)["data"]["prefix"])[0],
                 {
                     "role": "developer",
                     "content": "You marked the following delivered message as an answer. "
@@ -784,6 +814,7 @@ class Context:
         )
         previous_readings, previous_activity = readings.copy(), activity.copy()
         input_start = len(items)
+        items += self.memory_updates(actor, items)
         items += self.branch_actions(snap["data"], definitions, items)
         boundary = (
             self.store.by_key("answer-working:" + actor.scope + ":" + answer["subject"])
@@ -910,6 +941,7 @@ class Context:
     async def compact(self, actor, models, *, force=False):
         snap = self.snapshot(actor)
         items = self.working_history(actor)
+        items += self.memory_updates(actor, items)
         items += self.outbox.updates(actor, items, after=snap["data"]["through"])
         size = count(encoded(visible(items)).decode())
         role = self.agents.get(actor)["role"]
@@ -1021,6 +1053,7 @@ class Context:
         )
         prefix = [
             identity,
+            *self.memory_updates(actor, [identity]),
             *branch_instruction,
             {"role": "user", "content": "Owner-approved working memo:\n" + memo},
             *protected,
