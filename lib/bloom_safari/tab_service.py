@@ -26,7 +26,10 @@ class TabBrowserService(BrowserService):
             tabs=tab_limit,
             helper=helper,
             event=lambda kind, data: store.event(
-                kind, "browser", data, key=kind + ":" + data["pool"]
+                kind,
+                "browser",
+                data,
+                key=kind + ":" + data["pool"] + (":" + data["lease"] if data.get("lease") else ""),
             ),
         )
         self.browser_factory = lambda workspace, operation: TabPage(self.pool, operation)
