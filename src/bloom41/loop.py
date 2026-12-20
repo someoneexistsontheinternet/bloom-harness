@@ -814,15 +814,27 @@ class Loop:
     def preempted(self, actor, turn):
         seen = set(turn["input_ids"])
         received = self.store.by_key("turn-received:" + turn["id"])
-        return [
-            row["data"]
-            for row in self.store.events(
-                "message.prepared", after=received["seq"] if received else 0
-            )
-            if (p := row["data"])["recipient"] == actor.scope
-            and p["id"] not in seen
-            and (p["sender"] == "user" or p["metadata"].get("urgent"))
-        ]
+        cancelled = []
+        for row in self.store.events("message.prepared", after=received["seq"] if received else 0):
+            packet = row["data"]
+            if packet["recipient"] != actor.scope or packet["id"] in seen:
+                continue
+            if turn.get("supersession_policy") != "explicit":
+                # Preserve already-prepared historical decisions on recovery.
+                matches = packet["sender"] == "user" or packet["metadata"].get("urgent")
+            else:
+                control = packet["metadata"].get("supersedes") or {}
+                matches = (
+                    isinstance(control, dict)
+                    and packet["sender"] in self.agents.instruction_senders(actor)
+                    and (
+                        turn["id"] in control.get("turns", [])
+                        or turn.get("origin") in control.get("tasks", [])
+                    )
+                )
+            if matches:
+                cancelled.append(packet)
+        return cancelled
 
     def admit_job(self, job):
         turn = self.turn(job.get("turn"))
@@ -947,6 +959,7 @@ class Loop:
                     # turns must not acquire new continuations on restart.
                     "continue_quiet": continue_actions,
                     "continue_staged": continue_actions,
+                    "supersession_policy": "explicit",
                 }
                 self.store.event(
                     "turn.received",
@@ -1071,6 +1084,8 @@ class Loop:
         target, header = addressed(text) if text else (None, {})
         info = turn.get("context_request")
         message_metadata = {"urgent": bool(header.get("urgent", False))}
+        if "supersedes" in header:
+            message_metadata["supersedes"] = header["supersedes"]
         if header.get("kind") == "report":
             message_metadata["report"] = True
         if header.get("kind") == "answer" and actor == Actor("astra"):

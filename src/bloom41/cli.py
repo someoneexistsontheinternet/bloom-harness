@@ -232,6 +232,20 @@ def main():
     post.add_argument("--to", default="astra")
     post.add_argument("--id")
     post.add_argument("--urgent", action="store_true")
+    post.add_argument(
+        "--supersede-task",
+        action="append",
+        default=[],
+        metavar="ORIGIN_ID",
+        help="Explicitly stop this recipient's unstarted actions for a recorded task",
+    )
+    post.add_argument(
+        "--supersede-turn",
+        action="append",
+        default=[],
+        metavar="TURN_ID",
+        help="Explicitly stop this recipient's unstarted actions from a recorded turn",
+    )
     budget = sub.add_parser("budget")
     allowance = budget.add_mutually_exclusive_group(required=True)
     allowance.add_argument("--calls", type=int)
@@ -334,7 +348,20 @@ def main():
                             args.to,
                             args.text,
                             message_id=args.id or uid("input"),
-                            metadata={"urgent": args.urgent},
+                            metadata={
+                                "urgent": args.urgent,
+                                **(
+                                    {
+                                        "supersedes": {
+                                            "tasks": args.supersede_task,
+                                            "turns": args.supersede_turn,
+                                            "reason": args.text,
+                                        }
+                                    }
+                                    if args.supersede_task or args.supersede_turn
+                                    else {}
+                                ),
+                            },
                         )
                     )
                 )

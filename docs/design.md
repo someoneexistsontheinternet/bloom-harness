@@ -64,6 +64,13 @@ deadline, cancellation cleanup and incomplete-result receipts remain in force.
 
 Arrivals are always recorded immediately. Direct user/urgent input and missing-body
 repairs bypass timing review, with optional supplemental context for user input.
+For new turns, attention and supersession are separate. Urgent input does not
+cancel an unfinished response, unstarted tool or pending send. Explicit
+supersession names this recipient's recorded turns or task origins and a reason;
+only the user or an authorized instruction sender can publish it. It revokes
+unstarted effects, never replays or silently cancels accepted purchases. Prepared
+historical turns retain their previous policy. Genuine stop requests use this
+explicit scope or the existing job cancellation path.
 Other eligible updates are
 batched when the recipient is idle, under its own per-owner/per-fork Terra scope.
 Astra directs, investigates and integrates; Sol implements; Terra handles inbox

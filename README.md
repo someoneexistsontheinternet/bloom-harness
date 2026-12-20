@@ -2,6 +2,17 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+New turns treat urgent input as attention, without cancelling an in-flight
+decision's outgoing messages or queued tools. Explicit supersession names recorded
+turn/task IDs and a reason, and is accepted only from the user or recipient's
+authorized owner. For example, `post 'Stop this investigation' --to sol-markets
+--supersede-task frmi-question` revokes that recipient's unstarted effects for the
+named task. Agent messages can carry `supersedes: {tasks: [ID], reason: ...}` in
+their final-field header. Already-started effects retain their receipts and use
+the ordinary explicit job-cancellation path. New unrelated questions and peer
+reviews do not implicitly cancel earlier work. Historical prepared turns retain
+their recorded/legacy policy; no old missing message is automatically replayed.
+
 If a new user instruction arrives alongside earlier results, the latest user
 message sets the task for that turn, including the objective sent to readers.
 An explicit origin on that instruction is preserved. Without a user message,

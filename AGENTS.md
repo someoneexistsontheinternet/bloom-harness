@@ -206,6 +206,11 @@ latest user corrections over inherited v3/v4 assumptions.
   Invalid, empty, failed or stalled reviews fail open. Preserve accepted model
   purchase receipts; do not replay a failed controller call.
 - Direct user/urgent inputs and missing-final-message repairs bypass timing review.
+  For new turns, urgency requests attention and never implicitly supersedes work.
+  Cancellation of unstarted effects requires an explicit recipient-scoped turn/task
+  supersession from the user or authorized owner, with its reason retained.
+  Prepared historical turns retain their recorded policy. Existing accepted effects
+  keep their receipts and ordinary explicit cancellation/recovery semantics.
   Preserve tool-result status and required instructions in compact snapshots;
   successful attachment preparation is not successful message delivery.
   Automatic supplemental context

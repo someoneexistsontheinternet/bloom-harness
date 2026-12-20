@@ -30,6 +30,24 @@ def addressed(text):
     return target, metadata
 
 
+def supersession(value):
+    """An explicit cancellation scope; urgency is a separate attention request."""
+    if value is None:
+        return None
+    if not isinstance(value, dict) or set(value) - {"turns", "tasks", "reason"}:
+        raise ValueError("supersedes requires turns/tasks lists and a reason")
+    scopes = {}
+    for field in ("turns", "tasks"):
+        items = value.get(field, [])
+        if not isinstance(items, list) or any(not isinstance(i, str) for i in items):
+            raise ValueError("supersedes scopes must be lists of recorded IDs")
+        scopes[field] = list(dict.fromkeys(identifier(i) for i in items))
+    reason = value.get("reason")
+    if not any(scopes.values()) or not isinstance(reason, str) or not reason.strip():
+        raise ValueError("supersedes needs at least one scope and a nonempty reason")
+    return {**scopes, "reason": reason}
+
+
 class Messages:
     def __init__(self, store):
         self.store = store
@@ -84,6 +102,20 @@ class Messages:
     ):
         identifier(message_id)
         recipient = self.canonical(recipient)
+        metadata = dict(metadata or {})
+        control = supersession(metadata.get("supersedes"))
+        if control:
+            actor = self.resolve(recipient)
+            if sender not in self.agents.instruction_senders(actor):
+                raise PermissionError("Only the user or this recipient's owner may supersede work")
+            for ident in control["turns"]:
+                turn = self.store.latest("turn.state", ident)
+                if not turn or turn["data"]["scope"] != actor.scope:
+                    raise ValueError("Superseded turn must belong to the recipient")
+            for ident in control["tasks"]:
+                if not self.store.by_key("message-prepare:" + ident):
+                    raise ValueError("Superseded task must identify a recorded origin message")
+            metadata["supersedes"] = control
         target = self.inbox(recipient)
         target.mkdir(parents=True, exist_ok=True)
         body = self.store.put(text, "text/plain")
