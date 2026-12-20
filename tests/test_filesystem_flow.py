@@ -56,7 +56,9 @@ async def test_inherited_attachments_are_readable_in_fork_and_monitor_real_worke
         loop.store.latest("branch.created", child.scope)["data"]["seed"]["request"]
     )["input"]
     child_request, _ = loop.context.request(child, [])
-    assert child_request["input"][:-1] == parent_input
+    assert child_request["input"][: len(parent_input)] == parent_input
+    assert child_request["input"][len(parent_input)]["content"].startswith("Temporary self-fork.")
+    assert child_request["input"][-1]["content"].startswith("Current branch action capabilities:")
     loop.messages.deliver(
         child.scope,
         child.scope,
