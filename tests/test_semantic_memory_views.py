@@ -1,4 +1,5 @@
 import json
+import sys
 
 import pytest
 
@@ -15,7 +16,13 @@ from bloom41.tasks import Tasks
 
 
 def setup(path):
-    loop = Loop(path, Scripted(), memory_format="semantic", evidence_view="used-markdown")
+    loop = Loop(
+        path,
+        Scripted(),
+        memory_format="semantic",
+        evidence_view="used-markdown",
+        trusted_tools=sys.platform != "darwin",
+    )
     astra, lead, peer, task = team(loop)
     return loop, astra, lead, peer, task
 
