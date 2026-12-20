@@ -325,6 +325,11 @@ class MemoryView:
             return []
         task = task or self.task(items)
         known, updates = self.seen(items), []
+        recall_policy = self.store.by_key("memory-recall-policy:independent")
+        if recall_policy and recall_policy["data"]["legacy_context"]:
+            notice = "Recall policy update: independent owners and focused queries can use Luna; the old shared one-call limit is removed. Identical queries over unchanged notes reuse results across forks. Per-call safeguards and the run's purchase allowance still apply."
+            if not any(item.get("content") == notice for item in items):
+                updates.append({"role": "developer", "content": notice})
         migration = self.store.by_key("memory-migration-activated")
         if migration:
             from .memory_guidance import SEMANTIC
@@ -338,10 +343,17 @@ class MemoryView:
             if not any(item.get("content") == policy for item in items):
                 updates.append({"role": "developer", "content": policy})
         recalled = {}
-        row = self.store.by_key("memory-recall:" + actor.agent + ":" + str(task) + ":done")
-        if row and task and Tasks(self.store).member(actor, task):
-            for selected in row["data"]["paths"]:
-                recalled.setdefault(selected["owner"], set()).add(selected["path"])
+        if task and Tasks(self.store).member(actor, task):
+            cache_key = ("recalled-memory", actor.agent)
+            cursor, by_task = self.store.projections.get(cache_key, (0, {}))
+            for row in self.store.events("memory.recalled", actor.agent, after=cursor):
+                for selected in row["data"]["paths"]:
+                    by_task.setdefault(row["data"]["task"], {}).setdefault(
+                        selected["owner"], set()
+                    ).add(selected["path"])
+                cursor = row["seq"]
+            self.store.projections[cache_key] = cursor, by_task
+            recalled = by_task.get(task, {})
         owners = [a["id"] for a in self.agents.all() if a["role"] in ("astra", "sol")]
         for owner in [*owners, "shared"]:
             for path, record in self.states(

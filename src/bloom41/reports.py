@@ -10,6 +10,8 @@ from .store import encoded
 
 
 def arguments_view(name, args):
+    if name == "memory_recall":
+        return {"task": args.get("task"), "focused_query": bool(args.get("query"))}
     """Keep useful action arguments, not copies of code edits or private memory."""
     if name == "memory":
         return {

@@ -30,6 +30,13 @@ class MemoryRecall:
         self.memory, self.views, self.tasks = Memory(store), MemoryView(store), Tasks(store)
         self.agents = Agents(store)
         self.locks = {}
+        if configure(store) == "semantic" and not store.by_key("memory-recall-policy:independent"):
+            store.event(
+                "memory.recall_policy",
+                "workspace",
+                {"mode": "independent", "legacy_context": bool(store.events("model.started"))},
+                key="memory-recall-policy:independent",
+            )
 
     def key(self, owner, task):
         return "memory-recall:" + owner + ":" + task
@@ -48,23 +55,48 @@ class MemoryRecall:
     def words(text):
         return set(re.findall(r"\b[\w-]{3,}\b", text.casefold())) - STOP
 
-    def plan(self, actor, task):
+    def scopes(self, actor):
+        return list(
+            dict.fromkeys(
+                [
+                    actor.agent,
+                    "shared",
+                    *(
+                        row["subject"]
+                        for row in self.store.events("memory.access")
+                        if row["data"]["recipient"] == actor.agent and row["data"]["enabled"]
+                    ),
+                ]
+            )
+        )
+
+    def plan(self, actor, task, query=None):
         task_data = self.authorize(actor, task)
         key = self.key(actor.agent, task)
+        if query is not None:
+            if not isinstance(query, str) or not query.strip() or len(query) > 4000:
+                raise ValueError("Supply a focused recall query of at most 4000 characters")
+            query = query.strip()
+            versions = []
+            for owner in self.scopes(actor):
+                for path, record in self.views.states(owner).items():
+                    if not path.startswith("L2/"):
+                        continue
+                    try:
+                        self.memory.authorize(actor, owner, path)
+                    except PermissionError:
+                        continue
+                    versions.append([owner, path, record["source"]])
+            key += ":query:" + digest(encoded([query, sorted(versions)]))[:24]
         old = self.store.by_key(key)
         if old:
             return old
-        if actor.branch:
+        if actor.branch and query is None:
             raise ValueError("The persistent owner has not prepared this task's shared recall")
         objective = self.store.read(task_data["instruction"]).decode()
-        terms = self.words(objective)
+        terms = self.words(query or objective)
         candidates, skipped = [], []
-        scopes = [actor.agent, "shared"]
-        scopes += [
-            row["subject"]
-            for row in self.store.events("memory.access")
-            if row["data"]["recipient"] == actor.agent and row["data"]["enabled"]
-        ]
+        scopes = self.scopes(actor)
         for owner in dict.fromkeys(scopes):
             for path, record in self.views.states(owner).items():
                 if not path.startswith("L2/") or not record["source"]:
@@ -104,6 +136,9 @@ class MemoryRecall:
                 continue
             size += row["tokens"]
             selected.append({**row, "id": "note" + str(len(selected) + 1)})
+        selected.sort(key=lambda value: (value["owner"], value["path"]))
+        for index, value in enumerate(selected, 1):
+            value["id"] = "note" + str(index)
         plan = self.store.event(
             "memory.recall_planned",
             actor.agent,
@@ -111,6 +146,7 @@ class MemoryRecall:
                 "task": task,
                 "origin": task_data["origin"],
                 "objective": task_data["instruction"],
+                "query": query,
                 "candidates": self.store.put(selected),
                 "skipped": skipped,
             },
@@ -230,10 +266,10 @@ class MemoryRecall:
             ),
         }
 
-    async def run(self, actor, job, task, models):
+    async def run(self, actor, job, task, models, query=None):
         self.authorize(actor, task)
-        async with self.locks.setdefault((actor.agent, task), asyncio.Lock()):
-            plan = self.plan(actor, task)
+        plan = self.plan(actor, task, query)
+        async with self.locks.setdefault(plan["key"], asyncio.Lock()):
             done = self.store.by_key(plan["key"] + ":done")
             if done:
                 return self.result(actor, done)
@@ -242,10 +278,12 @@ class MemoryRecall:
                 {k: value[k] for k in ("owner", "path", "revision")} for value in candidates[:3]
             ]
             status, error, call = "local", None, None
-            reservation = self.store.by_key("memory-recall-purchase:" + task)
-            if len(candidates) > 1 and (
-                not reservation or reservation["data"]["plan"] == plan["key"]
-            ):
+            purchase_key = "memory-recall-purchase:" + plan["key"]
+            reservation = self.store.by_key(purchase_key)
+            old = self.store.by_key("memory-recall-purchase:" + task)
+            if not reservation and old and old["data"]["plan"] == plan["key"]:
+                reservation = old
+            if len(candidates) > 1:
                 call = "recall_model_" + digest(plan["key"].encode())[:24]
                 if not reservation:
                     body = {
@@ -254,9 +292,7 @@ class MemoryRecall:
                         "input": [
                             {
                                 "role": "user",
-                                "content": "Task:\n"
-                                + self.store.read(plan["data"]["objective"]).decode()
-                                + "\n\n"
+                                "content": "Saved notes:\n\n"
                                 + "\n\n".join(
                                     value["id"]
                                     + " "
@@ -268,6 +304,13 @@ class MemoryRecall:
                                     + "\n"
                                     + value["text"]
                                     for value in candidates
+                                )
+                                + "\n\nTask:\n"
+                                + self.store.read(plan["data"]["objective"]).decode()
+                                + (
+                                    "\nFocus: " + plan["data"]["query"]
+                                    if plan["data"].get("query")
+                                    else ""
                                 ),
                             }
                         ],
@@ -288,13 +331,15 @@ class MemoryRecall:
                             "job": job["id"],
                             "call": call,
                             "request": self.store.put(body),
+                            "policy": "independent",
+                            "caller": actor.scope,
                         },
-                        key="memory-recall-purchase:" + task,
+                        key=purchase_key,
                     )
                 try:
                     async with asyncio.timeout(self.seconds):
                         response = await models.call(
-                            Actor(actor.agent),
+                            actor,
                             self.store.json(reservation["data"]["request"]),
                             call_id=call,
                             purpose="memory_recall",
@@ -311,7 +356,5 @@ class MemoryRecall:
                     if isinstance(exc, asyncio.CancelledError):
                         raise
                     return self.result(actor, row)
-            elif reservation:
-                status = "local_task_allowance_used"
             row = self.finish(actor.agent, task, paths, status, plan, call=call, error=error)
             return self.result(actor, row)

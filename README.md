@@ -2,15 +2,17 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
-Task entry starts local L2 recall beside the owner's ordinary work. One standalone
-job per owner/task is reused by its forks. Across the entire user task there is at
-most one Luna selection purchase; empty memory, a sole match, or an already-used
-allowance stays local. Selection admits whole qualified notes within 16k candidate
+Task entry starts local L2 recall beside the owner's ordinary work. Independent
+owners and focused queries can use Luna concurrently; there is no shared recall-call
+cap. Identical queries over unchanged L2 notes reuse their result across forks and
+restart. Routine L1 edits do not invalidate that reuse. Saved notes precede changing
+questions in a stable order to preserve a common prompt prefix. Empty memory and
+sole matches stay local. Selection admits whole qualified notes within 16k candidate
 tokens/18k request tokens, returns at most six IDs within 2,048 output tokens and
 45 seconds, and never retries or asks Terra to review. Failed selection falls back
 to explicitly identified local results. Corrections/deletions replace recalled
-versions at normal context boundaries. This conservative global purchase limit is
-the current default, not a claim about optimal recall quality.
+versions at normal context boundaries. Per-run purchase allowances remain explicit;
+cache-compatible input alone does not guarantee provider cache credit.
 
 Semantic owners can close out meaningful work in one `memory` batch: an L3 episode,
 an L2 event, optional scoped lessons and explicit retired-task pointers. Other tasks

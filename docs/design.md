@@ -1,9 +1,11 @@
 # The v4.1 implementation contract
 
-Task-entry recall is one owner-scoped asynchronous tool job per task, reused by
-forks and restart. Local whole-note lookup precedes at most one stateless Luna
-purchase across the entire user-task root. Other owners use their own authorized
-local notes; private memory is never pooled to spend that shared allowance. Empty,
+Task-entry recall is an owner-scoped asynchronous tool job, reused by forks and
+restart. Further focused queries and other owners can run independent stateless Luna
+selections without a shared call cap. Equal queries over equal authorized L2 versions
+share a receipt; unrelated L1 edits do not invalidate it. Stable notes precede the
+changing question, while actual provider cache credit remains measured separately.
+Private memory is never pooled across owners. Empty,
 sole-match, oversized and failed selections stay local with distinct receipts.
 Candidate/request/output/deadline bounds are 16k/18k/2,048 tokens/45 seconds; no
 recursive reader, retry purchase, Terra review or inference polling is involved.

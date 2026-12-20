@@ -435,7 +435,9 @@ class Loop:
         return self.context.publish_memory(actor, job, args)
 
     async def recall_api(self, actor, job, args):
-        return await self.memory_recall.run(actor, job, args["task"], self.models)
+        return await self.memory_recall.run(
+            actor, job, args["task"], self.models, args.get("query")
+        )
 
     async def semantic_memory_api(self, actor, job, args):
         if configure_memory(self.store) != "semantic":

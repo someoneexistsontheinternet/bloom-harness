@@ -36,8 +36,10 @@ Use ordinary messages for consequential collaboration; routine memory edits appe
 at the next useful input boundary without waking every collaborator.
 
 Task entry already starts scoped L2 recall beside useful work. Do not wait or poll
-for it. Forks reuse the result; at most one Luna selection is bought across the whole
-user task. A recalled note is qualified prior work, not proof of today's facts.
+for it. Independent owners and focused queries can commission additional stateless
+Luna selections. Identical queries over unchanged notes reuse results across forks.
+Each call retains input/output/time safeguards and the run's purchase allowance.
+A recalled note is qualified prior work, not proof of today's facts.
 Read linked L3 detail when needed, correct outdated lessons and retain their scope.
 At a meaningful handoff or closeout, record what happened in L3 and a concise L2
 event, adding a reusable lesson only when justified. Keep unfinished commitments and

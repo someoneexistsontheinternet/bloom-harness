@@ -72,18 +72,18 @@ async def test_empty_unrelated_and_single_match_recall_need_no_purchase(tmp_path
         loop.store.close()
 
 
-async def test_one_purchase_across_owners_and_reuse_across_fork_restart(tmp_path):
+async def test_independent_owners_with_fork_and_restart_reuse(tmp_path):
     loop, _, lead, peer, task = setup(tmp_path)
     notes(loop, lead)
     notes(loop, peer)
-    loop.models.grant(1)
+    loop.models.grant(2)
     try:
         results = await asyncio.gather(
             loop.memory_recall.run(lead, {"id": "one"}, task, loop.models),
             loop.memory_recall.run(peer, {"id": "two"}, task, loop.models),
         )
-        assert {value["status"] for value in results} == {"selected", "local_task_allowance_used"}
-        assert len(loop.store.events("model.started")) == 1
+        assert {value["status"] for value in results} == {"selected"}
+        assert len(loop.store.events("model.started")) == 2
         purchase = loop.store.events("model.started")[0]["data"]
         assert purchase["purpose"] == "memory_recall" and purchase["origin"] == "question"
         request = loop.store.json(purchase["request"])
@@ -99,7 +99,7 @@ async def test_one_purchase_across_owners_and_reuse_across_fork_restart(tmp_path
         )
         same = await loop.memory_recall.run(branch, {"id": "fork"}, task, loop.models)
         assert same["notes"] == results[0]["notes"]
-        assert len(loop.store.events("model.started")) == 1
+        assert len(loop.store.events("model.started")) == 2
     finally:
         loop.store.close()
     resumed = Loop(tmp_path, Scripted(), memory_format="semantic")
@@ -358,5 +358,77 @@ async def test_recall_scope_and_candidate_bounds_do_not_clip_notes_or_expose_oth
             await loop.memory_recall.run(
                 loop.agents.terra(lead), {"id": "terra"}, task, loop.models
             )
+    finally:
+        loop.store.close()
+
+
+async def test_focused_queries_run_concurrently_reuse_unchanged_notes_and_keep_source_prefix(
+    tmp_path,
+):
+    class Parallel(Scripted):
+        def __init__(self):
+            super().__init__()
+            self.ready = asyncio.Event()
+
+        async def generate(self, request):
+            self.requests.append(request)
+            if len(self.requests) >= 2:
+                self.ready.set()
+            await self.ready.wait()
+            return reply("[note1]"), []
+
+    loop, _, lead, _, task = setup(tmp_path, Parallel())
+    notes(loop, lead)
+    loop.models.grant(4)
+    try:
+        first, second = await asyncio.wait_for(
+            asyncio.gather(
+                loop.memory_recall.run(lead, {"id": "one"}, task, loop.models, "orchard climate"),
+                loop.memory_recall.run(lead, {"id": "two"}, task, loop.models, "orchard yield"),
+            ),
+            2,
+        )
+        assert first["status"] == second["status"] == "selected"
+        requests = loop.models.provider.requests
+        assert len(requests) == 2
+        assert requests[0]["instructions"] == requests[1]["instructions"]
+        assert (
+            requests[0]["input"][0]["content"].split("\n\nTask:")[0]
+            == requests[1]["input"][0]["content"].split("\n\nTask:")[0]
+        )
+        assert (
+            await loop.memory_recall.run(lead, {"id": "same"}, task, loop.models, "orchard climate")
+            == first
+        )
+        memory, repo = Memory(loop.store), Repository(loop.store, "lead")
+        memory.publish(
+            lead,
+            "lead",
+            repo.version()["revision"],
+            [{"path": f"L1/{task}/update.md", "text": "Routine plan change"}],
+            operation="l1-change",
+            task=task,
+        )
+        await loop.memory_recall.run(lead, {"id": "same-l2"}, task, loop.models, "orchard climate")
+        assert len(requests) == 2
+        memory.publish(
+            lead,
+            "lead",
+            repo.version()["revision"],
+            [
+                {
+                    "path": "L2/lessons/orchard-0.md",
+                    "text": "Corrected orchard climate qualification.",
+                }
+            ],
+            operation="l2-change",
+        )
+        changed = await loop.memory_recall.run(
+            lead, {"id": "changed-l2"}, task, loop.models, "orchard climate"
+        )
+        assert len(requests) == 3 and "Corrected" in changed["notes"][0]["text"]
+        view, _ = loop.context.request(lead, [], task=task)
+        assert "Corrected orchard climate qualification." in json.dumps(view)
+        assert len(loop.store.events("memory.recall_purchase")) == 3
     finally:
         loop.store.close()
