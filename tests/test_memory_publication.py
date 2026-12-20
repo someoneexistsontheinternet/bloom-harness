@@ -274,6 +274,39 @@ def test_legacy_workspace_is_not_silently_migrated(tmp_path):
     assert sorted(str(p.relative_to(tmp_path)) for p in tmp_path.rglob("*.md")) == files
 
 
+async def test_recorded_publication_metadata_can_be_notified_without_replaying_the_write(tmp_path):
+    loop, (_, lead, _, task) = workspace(tmp_path)
+    try:
+        job = loop.jobs.submit(
+            lead,
+            "memory",
+            {
+                "operation": "publish",
+                "revision": revision(loop),
+                "changes": [{"path": "L2/lesson.md", "text": "Keep this qualification."}],
+            },
+            job_id="recorded-memory-job",
+        )
+        result = Memory(loop.store).publish(
+            lead,
+            "lead",
+            revision(loop),
+            job["arguments"]["changes"],
+            operation=job["id"],
+            task=task,
+        )
+        loop.jobs.state(job["id"], "completed", result=loop.store.put(result))
+        publications = len(loop.store.events("memory.published"))
+        await loop.notify_jobs()
+        await loop.notify_jobs()
+        packets = [p for p in loop.messages.pending(lead) if p["sender"] == "tool:memory"]
+        assert len(packets) == 1 and len(packets[0]["attachments"]) == 1
+        assert len(loop.store.events("memory.published")) == publications
+        assert not loop.store.events("model.started")
+    finally:
+        loop.store.close()
+
+
 async def test_leaf_worker_can_contribute_l1_but_cannot_publish_private_lessons(tmp_path):
     loop, (_, lead, _, task) = workspace(tmp_path)
     memory = Memory(loop.store)
