@@ -1,5 +1,18 @@
 # The v4.1 implementation contract
 
+Task roots use stable workspace-local t-identifiers over original instruction
+receipts. An explicit continuation retains its root; unrelated new instructions
+get distinct roots even when old results arrive in the same batch. Original
+message provenance remains intact for reader objectives and historical requests.
+Membership comes from selected user/authorized-owner instructions or a fork's
+exact seed turn. Peer feedback alone never expands its recipient's task scope.
+Semantic L1/<task>/ notes are collaborative among assigned owners/forks; private
+L0, L2 and L3 edits require the persistent owner. Astra can contribute to a Sol's
+shared task L1 without taking over private-memory approval. Other durable-note
+reads require explicit, revocable owner sharing; L0 remains private. Terra can
+read through its monitored identity but cannot publish memory. These permissions
+are applied by the memory API, not trusted model-supplied author fields.
+
 Semantic memory is separate from Context's history assembly. Its private bare Git
 repositories retain Markdown files and commits under control/memory/<owner>/;
 Git objects are outside worker read roots. L0 is self/personality, L1 current work,

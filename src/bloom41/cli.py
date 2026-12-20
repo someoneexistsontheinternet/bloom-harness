@@ -12,6 +12,7 @@ from .evidence_view import configure
 from .messages import Messages
 from .models import Responses
 from .store import Store, uid
+from .tasks import Tasks
 
 
 def summary(store):
@@ -215,6 +216,7 @@ def main():
     sub.add_parser("status")
     sub.add_parser("usage")
     sub.add_parser("reindex")
+    sub.add_parser("tasks", help="Inspect stable task origins and recorded assignments")
     sub.add_parser("demo")
     deliveries = sub.add_parser(
         "deliveries", help="Inspect authored-send outcomes without inference"
@@ -239,6 +241,9 @@ def main():
     post.add_argument("--to", default="astra")
     post.add_argument("--id")
     post.add_argument("--urgent", action="store_true")
+    post.add_argument(
+        "--task", help="Refine a recorded task; an unmarked user message starts a new task"
+    )
     post.add_argument(
         "--supersede-task",
         action="append",
@@ -348,6 +353,7 @@ def main():
                     )
                 )
             elif args.command == "post":
+                task = Tasks(store).get(args.task) if args.task else None
                 print(
                     json.dumps(
                         Messages(store).deliver(
@@ -357,6 +363,7 @@ def main():
                             message_id=args.id or uid("input"),
                             metadata={
                                 "urgent": args.urgent,
+                                **({"origin": task["origin"], "task": task["id"]} if task else {}),
                                 **(
                                     {
                                         "supersedes": {
@@ -391,6 +398,8 @@ def main():
                     raise SystemExit(2)
             elif args.command == "status":
                 print(json.dumps(summary(store), indent=2))
+            elif args.command == "tasks":
+                print(json.dumps(Tasks(store).listing(), indent=2))
             elif args.command == "usage":
                 print(
                     json.dumps(

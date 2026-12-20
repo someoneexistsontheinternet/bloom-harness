@@ -20,6 +20,7 @@ from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
 from .evidence_view import configure
+from .tasks import Tasks
 
 
 class Loop:
@@ -942,6 +943,7 @@ class Loop:
                     None,
                 )
                 origin = self.agents.task_origin(actor, packages)
+                task = Tasks(self.store).register(actor, packages, origin)
                 request, definitions = self.context.request(
                     actor,
                     packages,
@@ -974,6 +976,7 @@ class Loop:
                     "request": self.store.put(request),
                     "tools": definitions,
                     "origin": origin,
+                    "task": task,
                     "default_recipient": default_target,
                     "context_request": request_context,
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),

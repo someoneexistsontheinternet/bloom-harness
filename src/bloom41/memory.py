@@ -9,6 +9,7 @@ import uuid
 
 from .agents import Actor, Agents
 from .store import atomic, digest, identifier
+from .tasks import Tasks
 
 
 LAYERS = {
@@ -247,6 +248,61 @@ class Memory:
     def __init__(self, store):
         self.store = store
         self.agents = Agents(store)
+
+    def authorize(self, actor, owner, path, *, write=False):
+        """L1 follows task membership; private durable layers keep owner authority."""
+        path = note_path(path)
+        role = self.agents.get(actor)["role"]
+        if role == "terra":
+            if write:
+                raise PermissionError("Terra observes memory but cannot author it")
+            actor = self.agents.monitored(actor)
+            role = self.agents.get(actor)["role"]
+        if role not in ("astra", "sol"):
+            raise PermissionError("Only persistent owners and their investigation team use memory")
+        if owner != "shared":
+            if self.agents.get(Actor(owner))["role"] not in ("astra", "sol"):
+                raise PermissionError("Semantic memory belongs to a persistent owner")
+        own = owner == actor.agent or (owner == "shared" and actor == Actor("astra"))
+        parts = PurePosixPath(path).parts
+        if own and (not write or not actor.branch):
+            return
+        if not write and owner == "shared":
+            return
+        if len(parts) > 2 and parts[0] == "L1":
+            tasks = Tasks(self.store)
+            try:
+                member = tasks.member(actor, parts[1])
+                owner_member = owner == "shared" or tasks.member(Actor(owner), parts[1])
+            except ValueError:
+                member = owner_member = False
+            if member and owner_member:
+                return
+        if not write and path != "L0.md":
+            rows = [
+                row
+                for row in self.store.events("memory.access", owner)
+                if row["data"]["recipient"] in (actor.scope, actor.agent)
+                and row["data"]["path"] == path
+            ]
+            if rows and rows[-1]["data"]["enabled"]:
+                return
+        raise PermissionError("This memory layer/task is outside the actor's scope")
+
+    def grant(self, actor, owner, path, recipient, *, enabled, operation):
+        path = note_path(path)
+        if actor.branch or actor.agent != ("astra" if owner == "shared" else owner):
+            raise PermissionError("Only the persistent memory owner changes read sharing")
+        self.authorize(actor, owner, path, write=True)
+        if path == "L0.md" or type(enabled) is not bool:
+            raise ValueError("L0 stays private; read sharing requires a boolean enabled value")
+        self.agents.get(Actor(recipient))
+        return self.store.event(
+            "memory.access",
+            owner,
+            {"path": path, "recipient": recipient, "enabled": enabled, "editor": actor.scope},
+            key="memory-access:" + identifier(operation),
+        )
 
     def legacy(self, actor):
         """Compatibility reader; existing recordings keep their original layer meanings."""

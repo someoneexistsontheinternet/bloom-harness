@@ -2,6 +2,15 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Newly prepared turns retain a stable task ID alongside the original message ID.
+`tasks` lists recorded roots and assignments; `post 'More detail' --task t123`
+refines an existing task. Unmarked user messages retain the existing new-origin
+behavior. Peer updates cannot grant task membership. Leaf membership follows its
+seed turn or an actual authorized assignment, not later work assigned to its owner.
+The memory permission layer allows collaborators on the same task to edit that
+task's L1 notes. Private L0/L2/L3 publication stays with the persistent owner;
+cross-owner reads of L2/L3 need explicit owner sharing. Terra is read-only.
+
 The semantic-memory module provides nested Markdown L0–L3 repositories: self,
 current collaborative work, recent events/lessons, and detailed project history.
 Private Git objects live under `control/memory/`, outside tool read roots and the
