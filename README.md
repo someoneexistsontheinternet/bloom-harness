@@ -2,6 +2,15 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+New turns record outgoing delivery intentions before launching sends. Subsequent
+inputs show concise receipt updates—pending, delivered, failed, cancelled or
+uncertain—without repeating authored prose or waking an agent to acknowledge them.
+Detailed receipts live in the author's `outbound/receipts/`. `deliveries --audit`
+checks those intentions against actual message receipts, including suppressed
+finals that created no tool job; a completed model/tool alone does not prove delivery.
+An explicitly failed send does not silently reroute its body to the default recipient.
+Historical turns remain unchanged and are outside this new ledger's coverage.
+
 New turns treat urgent input as attention, without cancelling an in-flight
 decision's outgoing messages or queued tools. Explicit supersession names recorded
 turn/task IDs and a reason, and is accepted only from the user or recipient's

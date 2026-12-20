@@ -17,6 +17,7 @@ from .tool import discover
 from .turn_notes import batch_tool
 from .inbox import REVIEW_INSTRUCTIONS
 from .reader_watch import READER_REVIEW_INSTRUCTIONS
+from .outbox import Outbox
 
 
 class Context:
@@ -25,6 +26,7 @@ class Context:
         self.agents = Agents(store)
         self.expanded_cache = {}
         self.evidence = EvidenceView(store)
+        self.outbox = Outbox(store)
 
     def memory(self, actor):
         """Accepted file revisions plus an L2 retrieval index, refreshed only at boundaries."""
@@ -735,6 +737,13 @@ class Context:
             )
         )
         previous_readings, previous_activity = readings.copy(), activity.copy()
+        input_start = len(items)
+        boundary = (
+            self.store.by_key("answer-working:" + actor.scope + ":" + answer["subject"])
+            if answer
+            else snap
+        )
+        items += self.outbox.updates(actor, items, after=boundary["data"]["through"])
         details = self.reading_details(items)
         evidence = self.evidence.seen(items) if self.evidence.applies(actor.scope) else None
         for package in packages:
@@ -781,6 +790,7 @@ class Context:
             actor.scope,
             {
                 "request": request_source,
+                "input_start": input_start,
                 "base_instructions": snap["data"]["instructions"],
                 "readings": sorted(readings),
                 "new_readings": sorted(readings - previous_readings),
@@ -844,6 +854,7 @@ class Context:
     async def compact(self, actor, models, *, force=False):
         snap = self.snapshot(actor)
         items = self.working_history(actor)
+        items += self.outbox.updates(actor, items, after=snap["data"]["through"])
         size = count(encoded(visible(items)).decode())
         role = self.agents.get(actor)["role"]
         inputs = len(self.instruction_inputs(actor, after=snap["seq"]))

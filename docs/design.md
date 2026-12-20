@@ -322,6 +322,17 @@ dependencies. Compaction drops exposure state with its discarded context. Native
 history and exact messages remain unchanged. Private memory/model inputs are not
 copied. Delivery is independent of assignment completion or semantic approval.
 
+New owner turns additionally freeze delivery intentions before send effects. The
+outbox derives outcomes from exact recipient/body/job-correlated delivery receipts,
+not from authored assistant text or a completed tool. Suppressed/rejected bodies
+have explicit outcomes even when no send job was created. Every recipient is
+independent. Compact status deltas append to actual native input without a new
+model wake, and deduplicate only against retained receipt rows. Full reasons and
+operation IDs remain in the author's outbound/receipts files. Rebuilt views omit
+old terminal rows while retaining outstanding outcomes. CLI delivery auditing is
+read-only; it reports untracked new authored turns and unresolved outcomes. Legacy
+turns retain their original records and calling/recovery policies.
+
 Explicitly selected/cited readings are displayed once within the working context,
 tracked by derived exposure receipts; discarded compaction evidence can be shown
 again. Exact explicit read_result requests remain unaffected. Bare short handles

@@ -11,6 +11,7 @@ import yaml
 from .agents import Actor, Agents
 from .store import atomic, digest, encoded, identifier, sync_directory
 from .references import citation_view
+from .outbox import Outbox
 
 
 def addressed(text):
@@ -184,6 +185,8 @@ class Messages:
             key="message-delivered:" + message_id,
         )
         self.finish_drafts(package)
+        if metadata.get("sender_job"):
+            Outbox(self.store).materialize(metadata["sender_job"])
         return {
             "id": message_id,
             "recipient": package["recipient"],

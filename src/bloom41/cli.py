@@ -216,6 +216,13 @@ def main():
     sub.add_parser("usage")
     sub.add_parser("reindex")
     sub.add_parser("demo")
+    deliveries = sub.add_parser(
+        "deliveries", help="Inspect authored-send outcomes without inference"
+    )
+    deliveries.add_argument("actor", nargs="?")
+    deliveries.add_argument(
+        "--audit", action="store_true", help="Fail on missing/unsettled outcomes"
+    )
     browser = sub.add_parser(
         "browser",
         help="Prepare/check the separate v4.1 native helper; setup alone opens the permission UI",
@@ -375,6 +382,13 @@ def main():
                     key=uid("grant"),
                 )
                 print("Allowance recorded; no model request started.")
+            elif args.command == "deliveries":
+                from .outbox import Outbox
+
+                report = Outbox(store).audit(args.actor)
+                print(json.dumps(report, indent=2))
+                if args.audit and not report["complete"]:
+                    raise SystemExit(2)
             elif args.command == "status":
                 print(json.dumps(summary(store), indent=2))
             elif args.command == "usage":
