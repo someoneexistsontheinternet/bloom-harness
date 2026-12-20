@@ -28,4 +28,8 @@ async def run(
         enabled=enabled,
         notify=notify,
     )
+    # These are repository-relative change names, not transferable work files.
+    if operation in ("publish", "closeout") and "files" in result:
+        result = {**result, "changed_paths": result["files"]}
+        del result["files"]
     return {**result, **({"attention": False} if not notify else {})}
