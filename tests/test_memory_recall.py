@@ -117,7 +117,7 @@ async def test_failed_selection_uses_local_notes_without_new_attempt(tmp_path, f
             self.requests.append(request)
             if failure == "overload":
                 raise ModelFailure(
-                    "Explicit busy fixture", code="server_overloaded", uncertain=False
+                    "Explicit busy fixture", code="server_is_overloaded", uncertain=False
                 )
             if failure == "timeout":
                 await asyncio.sleep(1)
@@ -306,6 +306,40 @@ async def test_explicit_memory_snapshot_transfers_public_evidence_and_markdown_v
         )
         with pytest.raises(PermissionError):
             Memory(loop.store).read(astra, "lead", value["path"])
+    finally:
+        loop.store.close()
+
+
+async def test_recall_locally_stops_oversized_stream_when_wire_limit_is_removed(tmp_path):
+    class Streaming(Scripted):
+        def prepare(self, request):
+            value = dict(request)
+            value.pop("max_output_tokens", None)
+            return value
+
+        async def generate_stream(self, request, observe):
+            self.requests.append(request)
+            observe(
+                {
+                    "type": "response.output_text.delta",
+                    "delta": " ".join(str(i) for i in range(6000)),
+                }
+            )
+            raise AssertionError("Oversized output must stop before completion")
+
+    loop, _, lead, _, task = setup(tmp_path, Streaming())
+    notes(loop, lead)
+    loop.models.grant(2)
+    try:
+        result = await loop.memory_recall.run(lead, {"id": "bounded-stream"}, task, loop.models)
+        assert result["status"] == "local_fallback"
+        assert len(loop.models.provider.requests) == 1 and not loop.store.events("model.retry")
+        assert "max_output_tokens" not in loop.models.provider.requests[0]
+        assert loop.store.events("model.failed")[0]["data"]["code"] == "reader_output_limit"
+        assert loop.store.events("model.progress")[-1]["data"]["terminal"]
+        assert (
+            loop.store.events("model.started")[0]["data"]["reader_limits"]["output_tokens"] == 2048
+        )
     finally:
         loop.store.close()
 
