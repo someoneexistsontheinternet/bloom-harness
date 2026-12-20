@@ -12,6 +12,8 @@ from .evidence_view import configure
 from .messages import Messages
 from .models import Responses
 from .store import Store, uid
+from .tasks import Tasks
+from .memory import configure as configure_memory
 
 
 def summary(store):
@@ -86,6 +88,7 @@ async def execute(args):
         trusted_tools=args.trusted_tools,
         output=lambda text: print(text, flush=True),
         evidence_view=args.evidence_view,
+        memory_format=args.memory_format,
     )
     browser = browser_service(args, loop.store)
     loop.services["safari"] = browser
@@ -179,6 +182,11 @@ def main():
     )
     parser.add_argument("--provider", choices=("codex", "openai"), default="codex")
     parser.add_argument(
+        "--memory-format",
+        choices=("legacy", "semantic"),
+        help="Opt in on a fresh workspace; existing memory needs explicit migration",
+    )
+    parser.add_argument(
         "--evidence-view",
         choices=("legacy", "used-markdown"),
         help="Select evidence presentation for a fresh workspace; later runs retain it",
@@ -215,7 +223,26 @@ def main():
     sub.add_parser("status")
     sub.add_parser("usage")
     sub.add_parser("reindex")
+    sub.add_parser("tasks", help="Inspect stable task origins and recorded assignments")
+    memory = sub.add_parser(
+        "memory", help="Inspect semantic revisions/exposure or explicitly migrate legacy memory"
+    )
+    memory.add_argument(
+        "operation",
+        choices=("status", "read", "history", "prepare-migration", "activate-migration"),
+    )
+    memory.add_argument("--owner", default="astra")
+    memory.add_argument("--path")
+    memory.add_argument("--revision")
+    memory.add_argument("--migration")
     sub.add_parser("demo")
+    deliveries = sub.add_parser(
+        "deliveries", help="Inspect authored-send outcomes without inference"
+    )
+    deliveries.add_argument("actor", nargs="?")
+    deliveries.add_argument(
+        "--audit", action="store_true", help="Fail on missing/unsettled outcomes"
+    )
     browser = sub.add_parser(
         "browser",
         help="Prepare/check the separate v4.1 native helper; setup alone opens the permission UI",
@@ -232,6 +259,23 @@ def main():
     post.add_argument("--to", default="astra")
     post.add_argument("--id")
     post.add_argument("--urgent", action="store_true")
+    post.add_argument(
+        "--task", help="Refine a recorded task; an unmarked user message starts a new task"
+    )
+    post.add_argument(
+        "--supersede-task",
+        action="append",
+        default=[],
+        metavar="ORIGIN_ID",
+        help="Explicitly stop this recipient's unstarted actions for a recorded task",
+    )
+    post.add_argument(
+        "--supersede-turn",
+        action="append",
+        default=[],
+        metavar="TURN_ID",
+        help="Explicitly stop this recipient's unstarted actions from a recorded turn",
+    )
     budget = sub.add_parser("budget")
     allowance = budget.add_mutually_exclusive_group(required=True)
     allowance.add_argument("--calls", type=int)
@@ -255,7 +299,47 @@ def main():
         store = Store(args.root)
         try:
             configure(store, args.evidence_view)
-            if args.command == "browser":
+            if args.command != "memory":
+                selected_memory = args.memory_format
+                if (
+                    args.command == "init"
+                    and selected_memory is None
+                    and not store.events("agent.created")
+                    and not store.by_key("memory-format")
+                ):
+                    selected_memory = "semantic"
+                configure_memory(store, selected_memory)
+            if args.command == "memory":
+                from .agents import Actor
+                from .memory import Memory, Repository
+                from .memory_migration import MemoryMigration, inspect
+
+                if args.operation == "prepare-migration":
+                    result = MemoryMigration(store).prepare()
+                elif args.operation == "activate-migration":
+                    result = MemoryMigration(store).activate(args.migration or "")
+                elif args.operation == "read":
+                    result = Memory(store).read(
+                        Actor("astra" if args.owner == "shared" else args.owner),
+                        args.owner,
+                        args.path,
+                        args.revision,
+                    )
+                elif args.operation == "history":
+                    result = [
+                        {
+                            "revision": "m" + str(row["seq"]),
+                            "editor": row["data"].get("editor", args.owner),
+                            "files": list(row["data"]["files"]),
+                            "at": row["at"],
+                        }
+                        for row in Repository(store, args.owner).versions()
+                        if args.path is None or args.path in row["data"]["files"]
+                    ]
+                else:
+                    result = inspect(store)
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            elif args.command == "browser":
                 from bloom_safari.safari_helper import SafariHelper, prepare
                 from bloom_safari.tab_helper import TabHelper
 
@@ -327,6 +411,7 @@ def main():
                     )
                 )
             elif args.command == "post":
+                task = Tasks(store).get(args.task) if args.task else None
                 print(
                     json.dumps(
                         Messages(store).deliver(
@@ -334,7 +419,21 @@ def main():
                             args.to,
                             args.text,
                             message_id=args.id or uid("input"),
-                            metadata={"urgent": args.urgent},
+                            metadata={
+                                "urgent": args.urgent,
+                                **({"origin": task["origin"], "task": task["id"]} if task else {}),
+                                **(
+                                    {
+                                        "supersedes": {
+                                            "tasks": args.supersede_task,
+                                            "turns": args.supersede_turn,
+                                            "reason": args.text,
+                                        }
+                                    }
+                                    if args.supersede_task or args.supersede_turn
+                                    else {}
+                                ),
+                            },
                         )
                     )
                 )
@@ -348,8 +447,17 @@ def main():
                     key=uid("grant"),
                 )
                 print("Allowance recorded; no model request started.")
+            elif args.command == "deliveries":
+                from .outbox import Outbox
+
+                report = Outbox(store).audit(args.actor)
+                print(json.dumps(report, indent=2))
+                if args.audit and not report["complete"]:
+                    raise SystemExit(2)
             elif args.command == "status":
                 print(json.dumps(summary(store), indent=2))
+            elif args.command == "tasks":
+                print(json.dumps(Tasks(store).listing(), indent=2))
             elif args.command == "usage":
                 print(
                     json.dumps(

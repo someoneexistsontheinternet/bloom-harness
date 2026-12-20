@@ -194,7 +194,15 @@ async def test_existing_result_failure_and_history_paths_are_not_replaced(tmp_pa
         for job in loop.jobs.states():
             await done(loop.jobs, job["id"])
         if mode == "superseded":
-            loop.messages.deliver("user", owner.scope, "A new direction", message_id="new-user")
+            loop.messages.deliver(
+                "user",
+                owner.scope,
+                "A new direction",
+                message_id="new-user",
+                metadata={
+                    "supersedes": {"turns": [turn["id"]], "reason": "Replace the prior decision"}
+                },
+            )
         await loop.notify_jobs()
         assert not continuations(loop)
         packets = loop.messages.pending(owner)

@@ -13,6 +13,7 @@ from .references import MENTION
 from . import reports
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
+from .outbox import Outbox
 
 
 class Delivery:
@@ -118,12 +119,16 @@ class Delivery:
                 )
 
     def path(self, actor, value):
+        from .memory import Memory, configure
+
         return resolve_path(
             self.agents.path(actor),
             value,
             read_roots=self.agents.read_roots(actor),
             shared=self.store.root / "workspace/shared",
-            memory=self.agents.path(actor.agent) / "memory",
+            memory=Memory(self.store).directory(Memory(self.store).owner(actor))
+            if configure(self.store) == "semantic"
+            else self.agents.path(actor.agent) / "memory",
         )
 
     def attachment(
@@ -270,7 +275,16 @@ class Delivery:
         related = []
         if isinstance(output, dict):
             published = {}
-            paths = list(output.get("files", [])) if isinstance(output.get("files"), list) else []
+            # Older accepted memory results used files for Git-relative changed
+            # note names. They remain metadata, never implicit work attachments.
+            memory_changes = job.get("name") == "memory" and job.get("arguments", {}).get(
+                "operation"
+            ) in ("publish", "closeout")
+            paths = (
+                list(output.get("files", []))
+                if not memory_changes and isinstance(output.get("files"), list)
+                else []
+            )
             if output.get("image_path"):
                 paths.append(output["image_path"])
             for path in dict.fromkeys(paths):
@@ -321,6 +335,9 @@ class Delivery:
         self.messages.inbox(recipient)
         turn = self.turn(actor, job)
         text = self.store.read(turn["final"]).decode()
+        body_present = turn.get("message_has_body", bool(text.strip()))
+        if turn.get("delivery_receipts") and body_present:
+            Outbox(self.store).intend(actor, turn, job["id"], recipient)
         message_id = "message_" + digest(encoded([turn["id"], recipient]))[:24]
         prepared = self.store.by_key("message-prepare:" + message_id)
         existing = self.store.by_key("message-delivered:" + message_id)
@@ -342,7 +359,7 @@ class Delivery:
             row = self.store.by_key(ident)
             if not row or row["kind"] != "attachment.prepared" or row["subject"] != actor.scope:
                 raise PermissionError("Attachment is outside the sender's prepared evidence")
-        if not text.strip():
+        if not body_present:
             if not self.store.by_key("draft:" + job["id"]):
                 self.store.event(
                     "message.draft",
