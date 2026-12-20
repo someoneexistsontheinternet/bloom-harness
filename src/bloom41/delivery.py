@@ -271,7 +271,16 @@ class Delivery:
         related = []
         if isinstance(output, dict):
             published = {}
-            paths = list(output.get("files", [])) if isinstance(output.get("files"), list) else []
+            # Older accepted memory results used files for Git-relative changed
+            # note names. They remain metadata, never implicit work attachments.
+            memory_changes = job.get("name") == "memory" and job.get("arguments", {}).get(
+                "operation"
+            ) in ("publish", "closeout")
+            paths = (
+                list(output.get("files", []))
+                if not memory_changes and isinstance(output.get("files"), list)
+                else []
+            )
             if output.get("image_path"):
                 paths.append(output["image_path"])
             for path in dict.fromkeys(paths):
