@@ -310,6 +310,9 @@ class Agents:
             "seed": seed,
             "question": question,
         }
+        previous = self.store.latest("branch.created", branch)
+        if not previous or "stable_prefix" in previous["data"]:
+            record["stable_prefix"] = previous["data"]["stable_prefix"] if previous else True
         self.store.event("branch.created", branch, record, key="branch:" + branch)
         self.materialize(actor, data, source=self.path(principal))
         if seed.get("tools"):

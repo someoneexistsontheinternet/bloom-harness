@@ -53,6 +53,9 @@ latest user corrections over inherited v3/v4 assumptions.
   Never infer executable calls from prose or turn the note into semantic approval.
   Executable batch requests advertise only explain_self; discovered action schemas
   stay in its scoped catalog. Preserve old frozen calling interfaces.
+  New executable-batch forks retain the parent's request instruction/catalog prefix;
+  append branch capability changes without granting the parent's authority. Runtime
+  checks remain authoritative and inherited native input stays exact.
   Keep the complete explanation purpose/example in that native description once.
   Role profiles carry workflow guidance; tool descriptions carry argument mechanics.
   Avoid appending duplicate protocol tutorials after each workflow correction.
@@ -206,6 +209,11 @@ latest user corrections over inherited v3/v4 assumptions.
   Invalid, empty, failed or stalled reviews fail open. Preserve accepted model
   purchase receipts; do not replay a failed controller call.
 - Direct user/urgent inputs and missing-final-message repairs bypass timing review.
+  For new turns, urgency requests attention and never implicitly supersedes work.
+  Cancellation of unstarted effects requires an explicit recipient-scoped turn/task
+  supersession from the user or authorized owner, with its reason retained.
+  Prepared historical turns retain their recorded policy. Existing accepted effects
+  keep their receipts and ordinary explicit cancellation/recovery semantics.
   Preserve tool-result status and required instructions in compact snapshots;
   successful attachment preparation is not successful message delivery.
   Automatic supplemental context
@@ -233,7 +241,11 @@ latest user corrections over inherited v3/v4 assumptions.
   background navigation/DOM reads and one capture mutex per window. Fixed slot
   layout, window anchors and document leases guard ownership; external changes
   fail explicitly and remain for review. Keep the separate versioned Tabs Helper
-  and legacy window helper compatible with their frozen clients. CLI shutdown
+  and legacy window helper compatible with their frozen clients.
+  A quarantined window must not disable healthy capture windows. Reset recovery
+  may normalize only an HTTP origin's empty path to '/', retaining the same native
+  ownership checks. Failed captures and protected-window cleanup remain explicit.
+  CLI shutdown
   drains operations, closes owned idle windows and quits Safari only when no
   windows or other shared browser clients remain. Propagate job cancellation to
   browser operations, discard queued pages and await owned-page cleanup.

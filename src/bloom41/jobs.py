@@ -18,6 +18,7 @@ import jsonschema
 from .agents import Actor, Agents
 from .store import atomic, encoded, identifier, now, uid
 from .tool import definition, message_arguments
+from .outbox import Outbox
 
 
 TERMINAL = {"completed", "failed", "cancelled", "uncertain"}
@@ -74,6 +75,8 @@ class Jobs:
             return data
         row = self.store.event("job.state", job, data, key=f"job-state:{job}:{uid('revision')}")
         atomic(self.directory(job) / "status.json", encoded(data))
+        if status in TERMINAL:
+            Outbox(self.store).materialize(job)
         return row["data"]
 
     def directory(self, job):

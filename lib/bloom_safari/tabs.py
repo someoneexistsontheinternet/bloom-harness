@@ -7,6 +7,7 @@ import json
 from pathlib import Path
 import time
 import uuid
+from urllib.parse import urlsplit, urlunsplit
 
 from .safari import NavigationChanged, Safari, lease, validate_url
 from .store import atomic, encoded, now
@@ -16,6 +17,14 @@ from .timing import phase
 
 DEFAULT_CAPTURE_WINDOWS = 6
 DEFAULT_TABS = 6
+
+
+def navigation_url(url):
+    """WebKit spells an HTTP origin's empty path as '/'; preserve everything else."""
+    parsed = urlsplit(url)
+    if parsed.scheme in ("http", "https") and parsed.netloc and not parsed.path:
+        return urlunsplit(parsed._replace(path="/"))
+    return url
 
 
 async def acknowledged(awaitable):
@@ -67,6 +76,7 @@ class TabPool:
         self.directory = self.helper.web / "pools" / self.identity
         self.windows = []
         self.available = asyncio.Queue()
+        self.changed = asyncio.Event()
         self.active = {}
         self.start_lock = asyncio.Lock()
         self.lifetime = None
@@ -127,14 +137,23 @@ class TabPool:
 
     async def acquire(self, page):
         await self.start()
-        if self.broken:
-            raise RuntimeError("Tab pool ownership changed; inspect cleanup receipts")
-        # BrowserService owns admission. Never strand a caller after a slot is
-        # quarantined or accidentally exceed the service's page concurrency.
-        try:
-            window, slot = self.available.get_nowait()
-        except asyncio.QueueEmpty:
-            raise RuntimeError("No idle tab slot; page admission was exceeded") from None
+        while True:
+            if self.closed:
+                raise RuntimeError("Tab pool is closed")
+            if self.broken:
+                raise RuntimeError("Tab pool ownership changed; no usable windows remain")
+            try:
+                window, slot = self.available.get_nowait()
+            except asyncio.QueueEmpty:
+                if not self.active:
+                    raise RuntimeError("No usable idle tab slots remain") from None
+                # Admission still has its configured ceiling after a quarantine.
+                # Wait for surviving capacity, or wake and fail when all is lost.
+                self.changed.clear()
+                await self.changed.wait()
+                continue
+            if window.status != "cleanup_needs_review":
+                break
         token = uuid.uuid4().hex
         self.active[token] = {"page": page, "window": window.window, "slot": slot}
         self.checkpoint("active")
@@ -149,14 +168,30 @@ class TabPool:
                 raise RuntimeError("Cannot release a document during its visible capture")
             # Reset only this leased slot; it neither selects a tab nor resizes
             # the window. Other slots can continue capturing while it drains.
-            await self.helper.call(
-                "reset",
-                *window.args,
-                page.slot,
-                page.tab_token,
-                page.last_url,
-                page.navigation_target or page.last_url,
-            )
+            target = page.navigation_target or page.last_url
+            try:
+                await self.helper.call(
+                    "reset", *window.args, page.slot, page.tab_token, page.last_url, target
+                )
+            except RuntimeError as exc:
+                canonical = navigation_url(target)
+                if canonical == target or "Tab URL changed" not in str(exc):
+                    raise
+                # The first call rejected its URL precondition before mutation.
+                # The same native ownership guards check this exact equivalent URL.
+                await self.helper.call(
+                    "reset", *window.args, page.slot, page.tab_token, page.last_url, canonical
+                )
+                self.event(
+                    "web.page_reset_recovered",
+                    {
+                        "pool": self.identity,
+                        "lease": page.tab_token,
+                        "page": page.operation,
+                        "window_id": window.window,
+                        "reason": "HTTP origin path normalization",
+                    },
+                )
             async with asyncio.timeout(10):
                 while True:
                     state = await page.state()
@@ -166,13 +201,18 @@ class TabPool:
             page.checkpoint("released")
             self.available.put_nowait((window, page.slot))
         except Exception as exc:
-            self.broken = True
             window.status = "cleanup_needs_review"
+            self.broken = all(w.status == "cleanup_needs_review" for w in self.windows)
             page.checkpoint("cleanup_needs_review", error=str(exc))
+            self.event(
+                "web.pool_degraded",
+                self.checkpoint("degraded", window=window.window, lease=page.tab_token),
+            )
             raise
         finally:
             self.active.pop(page.tab_token, None)
             page.pool_window = None
+            self.changed.set()
             self.checkpoint("active" if self.active else "idle")
 
     async def close(self):
@@ -181,6 +221,7 @@ class TabPool:
         if self.active:
             raise RuntimeError("Drain active tab leases before closing the browser pool")
         self.closed = True
+        self.changed.set()
         errors = []
         if self.lifetime:
             await self.lifetime.__aexit__(None, None, None)
@@ -309,19 +350,41 @@ class TabPage(Safari):
                 await asyncio.sleep(0.35)
                 state = await self.state()
                 if (
+                    state["url"] == "safari-resource:/ErrorPage.html"
+                    and state["native_url"] in (url, navigation_url(url))
+                    and state["ready"] == "complete"
+                    and not state["stamp"]
+                ):
+                    raise RuntimeError("Safari navigation failed: browser error page")
+                if (
                     state["url"] == state["native_url"]
                     and state["url"] != self.last_url
                     and state["ready"] in ("interactive", "complete")
                 ):
-                    await acknowledged(
-                        self.native.call(
-                            "claim",
-                            *self.pool_window.args,
-                            self.slot,
-                            state["url"],
-                            self.tab_token,
+                    try:
+                        await acknowledged(
+                            self.native.call(
+                                "claim",
+                                *self.pool_window.args,
+                                self.slot,
+                                state["url"],
+                                self.tab_token,
+                            )
                         )
-                    )
+                    except RuntimeError as exc:
+                        if asyncio.current_task().cancelling():
+                            raise asyncio.CancelledError from exc
+                        if any(
+                            message in str(exc)
+                            for message in (
+                                "Tab navigated before ownership was recorded",
+                                "Tab document has not committed",
+                            )
+                        ):
+                            # Native preconditions rejected the claim before mutation.
+                            # Follow the original navigation; never issue it again.
+                            continue
+                        raise
                     self.last_url = state["url"]
                     self.claimed = True
                     self.loaded_request = url

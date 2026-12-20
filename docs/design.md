@@ -1,5 +1,37 @@
 # The v4.1 implementation contract
 
+Task roots use stable workspace-local t-identifiers over original instruction
+receipts. An explicit continuation retains its root; unrelated new instructions
+get distinct roots even when old results arrive in the same batch. Original
+message provenance remains intact for reader objectives and historical requests.
+Membership comes from selected user/authorized-owner instructions or a fork's
+exact seed turn. Peer feedback alone never expands its recipient's task scope.
+Semantic L1/<task>/ notes are collaborative among assigned owners/forks; private
+L0, L2 and L3 edits require the persistent owner. Astra can contribute to a Sol's
+shared task L1 without taking over private-memory approval. Other durable-note
+reads require explicit, revocable owner sharing; L0 remains private. Terra can
+read through its monitored identity but cannot publish memory. These permissions
+are applied by the memory API, not trusted model-supplied author fields.
+
+Semantic memory is separate from Context's history assembly. Its private bare Git
+repositories retain Markdown files and commits under control/memory/<owner>/;
+Git objects are outside worker read roots. L0 is self/personality, L1 current work,
+L2 recent events and reusable scoped lessons, L3 detailed project episodes, and DRAM
+is the existing exact raw archive. Short m-revisions resolve only to acknowledged
+commits in the selected scope. No public remote is configured. Initialization has
+a durable source manifest and deterministic commit, so interruption after moving
+the Git reference can be acknowledged without creating another version. Explicit
+migration and tool publication are separate integration steps; legacy reads retain
+the prior layout and do not classify old L2 notes automatically.
+
+Memory changes append to normal input boundaries. An answer continuation retains
+the identity prefix of its frozen context snapshot, rather than sampling current
+memory into a temporary base that disappears on the next user instruction.
+Changed accepted files are compared against memory actually present in the chosen
+view; constructing a request alone does not record exposure. Compaction sees the
+updates before authoring its memo and preserves current memory in the rebuilt view.
+Original snapshots, requests and native histories remain immutable.
+
 The used-markdown experiment is selected once at fresh workspace creation with
 `--evidence-view used-markdown`; existing workspaces cannot silently change policy.
 Its model-facing evidence has a small YAML header and ordinary Markdown body.
@@ -37,8 +69,11 @@ The common loop is filesystem inbox → Terra timing decision → agent → outb
 Browser timing receipts keep per-page phase durations and native-action dispatch,
 queue and execution observations, without copying source bodies into telemetry.
 These intervals can be nested and must not be summed as elapsed time. Capture uses
-the available viewport in contiguous image segments, excluding rounded bottom
-corners and repeated sticky-header regions. Background tab navigation, lease
+the available viewport in contiguous image segments, excluding repeated sticky
+headers and avoiding rounded bottom corners when further scrolling is possible.
+At document end the final native pixels remain, with explicit corner coverage,
+instead of failing an impossible scroll and dropping every captured image.
+Background tab navigation, lease
 claiming/reset and final DOM extraction do not hold the visible-capture mutex;
 selection, viewport changes and screenshots do. Native layout/document checks and
 acknowledged cancellation remain authoritative.
@@ -47,6 +82,13 @@ The default pool has six active page slots in six reusable owned windows, giving
 each active capture its own viewport. Smaller pools remain configurable. The native
 helper retains its short serialized Apple Event operations; navigation and capture
 orchestration overlap across windows. No new browser installation or session is used.
+An ownership/reset failure quarantines its window, not the whole pool. The existing
+admission ceiling remains, while callers can wait for surviving slots. Capacity
+waits are cancellable and wake to fail if all windows become unusable. Every failed
+lease has a distinct degradation receipt. For a rejected URL precondition, reset
+may retry only the equivalent empty HTTP path spelled '/'; all native ownership
+checks remain in force. Known browser error pages fail explicitly, without waiting
+through the full load deadline. Modified windows remain preserved at shutdown.
 Current turn/job lookups incrementally project newly indexed state events, preserving
 first-subject order and returning defensive copies. Reindexing clears this disposable
 cache. Original events and immutable history remain authoritative and retrievable.
@@ -64,6 +106,13 @@ deadline, cancellation cleanup and incomplete-result receipts remain in force.
 
 Arrivals are always recorded immediately. Direct user/urgent input and missing-body
 repairs bypass timing review, with optional supplemental context for user input.
+For new turns, attention and supersession are separate. Urgent input does not
+cancel an unfinished response, unstarted tool or pending send. Explicit
+supersession names this recipient's recorded turns or task origins and a reason;
+only the user or an authorized instruction sender can publish it. It revokes
+unstarted effects, never replays or silently cancels accepted purchases. Prepared
+historical turns retain their previous policy. Genuine stop requests use this
+explicit scope or the existing job cancellation path.
 Other eligible updates are
 batched when the recipient is idle, under its own per-owner/per-fork Terra scope.
 Astra directs, investigates and integrates; Sol implements; Terra handles inbox
@@ -72,8 +121,12 @@ timing/context; Luna performs scoped evidence reading.
 The current default uses flat investigations. Persistent Astra and Sol owners can
 create temporary leaf forks, including new investigations as evidence develops.
 Leaves do their assigned work and surface substantial new questions to the owner;
-fork_self is absent from their current action catalog and rejected by the runtime
-at both job submission and branch creation. This changes delegation authority, not
+fork_self is absent from their permitted actions and rejected by the runtime
+at both job submission and branch creation. New executable-batch forks retain the
+parent's instruction/catalog prefix and exact input, appending their current action
+permissions and any branch tool-definition changes. Documentation inherited from a
+parent grants no authority. Recorded legacy forks retain their previous catalog
+projection. This changes delegation authority, not
 model concurrency, ordinary tool autonomy, message acceptance or identity lifetime.
 Recorded workspaces retain their frozen runtime; adoption does not migrate their
 saved instructions, catalogs or history.
@@ -268,7 +321,10 @@ headings or length limit.
 Executable batch requests expose only explain_self as a native callable function.
 Other discovered tools form its action catalog in the request instructions, while
 dispatch retains their exact frozen definitions. Historical informational schemas
-keep their original interface. Branches rebuild the catalog from their own authority.
+keep their original interface. New executable-batch branches append their current
+capability notice while retaining inherited request instructions. Edited tool
+definitions and reversions are explicit appended updates; current runtime authority
+and frozen executable tool source still determine what can actually run.
 The native explain_self description owns the complete explanation purpose and
 executable example. Role profiles retain substantive workflow guidance and a short
 catalog pointer; detailed tool mechanics live in the discovered descriptions.
@@ -314,6 +370,17 @@ view. Previous-delta links preserve retrieval but are not recursive attachment
 dependencies. Compaction drops exposure state with its discarded context. Native
 history and exact messages remain unchanged. Private memory/model inputs are not
 copied. Delivery is independent of assignment completion or semantic approval.
+
+New owner turns additionally freeze delivery intentions before send effects. The
+outbox derives outcomes from exact recipient/body/job-correlated delivery receipts,
+not from authored assistant text or a completed tool. Suppressed/rejected bodies
+have explicit outcomes even when no send job was created. Every recipient is
+independent. Compact status deltas append to actual native input without a new
+model wake, and deduplicate only against retained receipt rows. Full reasons and
+operation IDs remain in the author's outbound/receipts files. Rebuilt views omit
+old terminal rows while retaining outstanding outcomes. CLI delivery auditing is
+read-only; it reports untracked new authored turns and unresolved outcomes. Legacy
+turns retain their original records and calling/recovery policies.
 
 Explicitly selected/cited readings are displayed once within the working context,
 tracked by derived exposure receipts; discarded compaction evidence can be shown
