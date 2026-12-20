@@ -60,6 +60,7 @@ def bypass(package):
     return (
         package["sender"] == "user"
         or package["metadata"].get("urgent")
+        or package["metadata"].get("supersedes")
         or (
             package["kind"] == "tool_result"
             and package["sender"] == "tool:send_message"

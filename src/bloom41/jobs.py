@@ -18,6 +18,7 @@ import jsonschema
 from .agents import Actor, Agents
 from .store import atomic, encoded, identifier, now, uid
 from .tool import definition, message_arguments
+from .outbox import Outbox
 
 
 TERMINAL = {"completed", "failed", "cancelled", "uncertain"}
@@ -74,6 +75,8 @@ class Jobs:
             return data
         row = self.store.event("job.state", job, data, key=f"job-state:{job}:{uid('revision')}")
         atomic(self.directory(job) / "status.json", encoded(data))
+        if status in TERMINAL:
+            Outbox(self.store).materialize(job)
         return row["data"]
 
     def directory(self, job):
@@ -330,7 +333,7 @@ class Jobs:
         handler = self.handlers.get(action)
         if handler is None:
             raise PermissionError("API capability is not available: " + action)
-        if action not in ("model", "service"):
+        if action not in ("model", "service", "memory_recall"):
             return await handler(self.actor(job), job, arguments)
         # Nested tools run inside their root executor. A remote wait releases
         # that executor's local launch budget, without adding a model slot gate.
@@ -391,7 +394,10 @@ class Jobs:
         owned = self.effect_scope(job_id)
         if any(self.pending_effects.get(ident) for ident in owned):
             return True
-        for row in self.store.events("reader.planned"):
+        for row in [
+            *self.store.events("reader.planned"),
+            *self.store.events("memory.recall_purchase"),
+        ]:
             if row["data"]["job"] not in owned:
                 continue
             root = row["data"]["call"]
@@ -467,6 +473,8 @@ class Jobs:
         return visit(value)
 
     async def launch(self, job):
+        from .memory import Memory, configure
+
         actor = self.actor(job)
         root = self.agents.path(actor)
         temporary = root / "work/.tmp"
@@ -519,7 +527,9 @@ class Jobs:
             "arguments": job["arguments"],
             "read_roots": [str(p) for p in self.agents.read_roots(actor)],
             "shared_root": str(self.store.root / "workspace/shared"),
-            "memory_root": str(self.agents.path(actor.agent) / "memory"),
+            "memory_root": str(Memory(self.store).directory(Memory(self.store).owner(actor)))
+            if configure(self.store) == "semantic"
+            else str(self.agents.path(actor.agent) / "memory"),
         }
         env = {
             "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",

@@ -10,7 +10,23 @@ from .store import encoded
 
 
 def arguments_view(name, args):
+    if name == "memory_recall":
+        return {"task": args.get("task"), "focused_query": bool(args.get("query"))}
     """Keep useful action arguments, not copies of code edits or private memory."""
+    if name == "memory":
+        return {
+            **{
+                key: args[key]
+                for key in ("operation", "owner", "path", "revision", "task")
+                if args.get(key) is not None
+            },
+            "changed_paths": [
+                change.get("path", "new L1 record" if "record" in change else "semantic history")
+                for change in args.get("changes") or []
+                if isinstance(change, dict)
+            ],
+            "detail": "Memory content remains in its scoped version history",
+        }
     if name == "edit_file":
         return {
             "path": args.get("path"),
@@ -79,6 +95,39 @@ def delivered(store, events, recipient, origin, sender):
     return known, [ref for ref in traces if ref not in linked]
 
 
+def private_sources(store):
+    """Incremental classification for automatic research/evidence forwarding."""
+    key = ("private-sources",)
+    cursor, known = store.projections.get(key, (0, set()))
+    for event in store.events(after=cursor):
+        data, kind = event["data"], event["kind"]
+        refs = []
+        if kind.startswith("memory.") and not (
+            kind == "memory.accepted" and event["subject"] == "shared"
+        ):
+            refs += [data.get(field) for field in ("source", "rendered", "result", "candidates")]
+            if isinstance(data.get("files"), dict):
+                refs += list(data["files"].values())
+        if kind in ("model.started", "model.completed", "history.appended", "context.snapshot"):
+            refs += [
+                data.get(field) for field in ("request", "response", "items", "prefix", "original")
+            ]
+        if kind == "job.state" and data.get("name") in ("memory", "memory_recall"):
+            refs.append(data.get("result"))
+        if kind == "attachment.prepared" and data.get("provenance", {}).get("path"):
+            path = Path(data["provenance"]["path"])
+            for area in ("agents", "branches"):
+                base = store.root / "workspace" / area
+                if path.is_relative_to(base):
+                    relative = path.relative_to(base).parts
+                    if len(relative) > 1 and relative[1] in ("memory", "history"):
+                        refs.append(data["source"])
+        known.update(ref["sha256"] for ref in refs if isinstance(ref, dict) and "sha256" in ref)
+        cursor = event["seq"]
+    store.projections[key] = cursor, known
+    return set(known)
+
+
 def build(store, actor, turn, recipient, current_job):
     key = "activity-trace:" + turn["id"] + ":" + recipient
     previous = store.by_key(key)
@@ -113,28 +162,7 @@ def build(store, actor, turn, recipient, current_job):
                 jobs[e["subject"]] = e
             first.setdefault(e["subject"], e)
     steps, findings, children, references, job_readings = [], {}, {}, set(), {}
-    private_sources = set()
-    for e in events:
-        data = e["data"]
-        if e["kind"] == "memory.accepted" and e["subject"] != "shared":
-            private_sources.add(data["source"]["sha256"])
-        if e["kind"] in (
-            "model.started",
-            "model.completed",
-            "history.appended",
-            "context.snapshot",
-        ):
-            for field in ("request", "response", "items", "prefix"):
-                if isinstance(data.get(field), dict) and "sha256" in data[field]:
-                    private_sources.add(data[field]["sha256"])
-        if e["kind"] == "attachment.prepared" and data.get("provenance", {}).get("path"):
-            path = Path(data["provenance"]["path"])
-            for area in ("agents", "branches"):
-                base = store.root / "workspace" / area
-                if path.is_relative_to(base):
-                    relative = path.relative_to(base).parts
-                    if len(relative) > 1 and relative[1] in ("memory", "history"):
-                        private_sources.add(data["source"]["sha256"])
+    private = private_sources(store)
     excluded = set()
 
     def reading(ref, *, seq, obtained, job=None):
@@ -144,7 +172,7 @@ def build(store, actor, turn, recipient, current_job):
         if not value:
             return
         record = value.record()
-        if any(ref.removeprefix("source:") in private_sources for ref in record["reference_files"]):
+        if any(ref.removeprefix("source:") in private for ref in record["reference_files"]):
             excluded.add(value.result_id)
             return
         if job:
@@ -524,6 +552,7 @@ def action_details(name, args):
         "fork_self": ("question", "questions"),
         "create_agent": ("name", "responsibility"),
         "edit_file": ("path", "replacements", "text_characters"),
+        "memory": ("operation", "owner", "path", "revision", "task", "changed_paths"),
         "send_message": ("recipient",),
         "bash": ("command", "command_characters", "command_complete"),
     }.get(name)

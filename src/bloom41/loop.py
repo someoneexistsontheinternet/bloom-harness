@@ -20,6 +20,10 @@ from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
 from .evidence_view import configure
+from .tasks import Tasks
+from .memory import Memory, Repository, configure as configure_memory
+from .memory_history import MemoryHistory
+from .memory_recall import MemoryRecall
 
 
 class Loop:
@@ -33,20 +37,28 @@ class Loop:
         services=None,
         output=None,
         evidence_view=None,
+        memory_format=None,
     ):
         self.store = Store(root)
         try:
             configure(self.store, evidence_view)
+            configure_memory(self.store, memory_format)
         except ValueError:
             self.store.close()
             raise
         self.agents = Agents(self.store)
         self.agents.bootstrap()
+        for row in self.store.events("memory.initialized"):
+            Memory(self.store).recover(row["subject"])
+            MemoryHistory(self.store).recover(row["subject"])
         for row in self.store.events("branch.created"):
             self.agents.create_terra(Actor(row["data"]["owner"], row["subject"]))
         self.context = Context(self.store)
+        self.memory_recall = MemoryRecall(self.store)
+        self.outbox = self.context.outbox
         self.messages = Messages(self.store)
         self.models = Models(self.store, provider)
+        self.memory_recall.recover(self.models)
         self.reader_locks = {}
         self.jobs = Jobs(self.store, trusted_tools=trusted_tools)
         self.inbox = Inbox(self.store, self.jobs)
@@ -61,6 +73,8 @@ class Loop:
                 "create_agent": self.create_api,
                 "fork_self": self.fork_api,
                 "memory_write": self.memory_api,
+                "memory": self.semantic_memory_api,
+                "memory_recall": self.recall_api,
                 "explain_self": self.explanation_api,
             }
         )
@@ -83,6 +97,8 @@ class Loop:
         ]
 
     def turn(self, ident):
+        if ident is None:
+            return None
         row = self.store.latest("turn.state", ident)
         return row["data"] if row else None
 
@@ -397,6 +413,8 @@ class Loop:
         }
 
     async def memory_api(self, actor, job, args):
+        if configure_memory(self.store) == "semantic":
+            raise ValueError("Use the memory tool for tracked semantic edits")
         turn = self.turn(job.get("turn"))
         completed = self.models.completion(turn["id"]) if turn else None
         if not turn or turn["scope"] != actor.scope or not completed:
@@ -415,6 +433,102 @@ class Loop:
         ):
             raise PermissionError("Memory approval is not the owner's exact declared edit call")
         return self.context.publish_memory(actor, job, args)
+
+    async def recall_api(self, actor, job, args):
+        return await self.memory_recall.run(
+            actor, job, args["task"], self.models, args.get("query")
+        )
+
+    async def semantic_memory_api(self, actor, job, args):
+        if configure_memory(self.store) != "semantic":
+            raise ValueError("This workspace still uses legacy memory")
+        operation = args.get("operation")
+        memory = Memory(self.store)
+        owner = args.get("owner") or memory.owner(actor)
+        path, revision = args.get("path"), args.get("revision")
+        if operation == "read":
+            return self.context.memories.read_result(actor, owner, path, revision)
+        if operation in ("list", "search"):
+            if operation == "search" and not args.get("query"):
+                raise ValueError("Search needs a query")
+            return memory.listing(actor, owner, revision=revision, query=args.get("query"))
+        if operation == "history":
+            memory.authorize(actor, owner, path)
+            return {
+                "path": path,
+                "history": [
+                    {
+                        "revision": "m" + str(row["seq"]),
+                        "editor": row["data"].get("editor", owner),
+                        "at": row["at"],
+                        "task": row["data"].get("task"),
+                    }
+                    for row in Repository(self.store, owner).versions()
+                    if path in row["data"]["files"]
+                ],
+            }
+        if operation not in ("publish", "share", "closeout"):
+            raise ValueError("Choose list/read/search/history/publish/share/closeout")
+        turn = self.turn(job.get("turn"))
+        completed = self.models.completion(turn["id"]) if turn else None
+        if not turn or turn["scope"] != actor.scope or not completed or job.get("parent"):
+            raise PermissionError("Memory publication needs this actor's completed decision")
+        response = self.store.json(completed["data"]["response"])
+        native = [c for c in response.get("output", []) if c.get("type") == "function_call"]
+        approvals = turn_notes.action_calls(self.store, turn, native)
+        if not any(
+            c.get("name") == "memory"
+            and c.get("status", "completed") == "completed"
+            and turn_notes.job_id(turn, c) == job["id"]
+            and json.loads(c["arguments"]) == job["arguments"]
+            for c in approvals
+        ):
+            raise PermissionError("Memory publication must match the actual declared action")
+        defaults = {
+            key: value["default"]
+            for key, value in job["schema"]["parameters"]["properties"].items()
+            if "default" in value
+        }
+        if args != {**defaults, **job["arguments"]}:
+            raise PermissionError("Memory payload differs from the declared action")
+        if operation == "share":
+            if not isinstance(args.get("recipient"), str) or not args["recipient"]:
+                raise ValueError("Read sharing needs a recipient identity")
+            row = memory.grant(
+                actor,
+                owner,
+                path,
+                args.get("recipient"),
+                enabled=args.get("enabled"),
+                operation=job["id"],
+            )
+            return {
+                "status": "shared" if row["data"]["enabled"] else "revoked",
+                "path": path,
+                "recipient": row["data"]["recipient"],
+            }
+        if operation == "closeout":
+            changes = args.get("changes")
+            if not isinstance(changes, list) or len(changes) != 1:
+                raise ValueError("Closeout takes one authored episode payload in changes")
+            return MemoryHistory(self.store).closeout(
+                actor,
+                owner,
+                revision,
+                args.get("task") or turn.get("task"),
+                changes[0],
+                operation=job["id"],
+                turn=turn["id"],
+            )
+        return memory.publish(
+            actor,
+            owner,
+            revision,
+            args.get("changes"),
+            operation=job["id"],
+            turn=turn["id"],
+            task=args.get("task") or turn.get("task"),
+        )
 
     def package(self, ident):
         row = self.store.by_key("message-prepare:" + ident)
@@ -634,6 +748,25 @@ class Loop:
                 or self.store.by_key("job-notified:" + job["id"])
             ):
                 continue
+            intent = self.store.by_key("delivery-intent:" + job["id"])
+            outcome = self.outbox.outcome(intent) if intent else None
+            if outcome and outcome["status"] == "missing":
+                self.messages.deliver(
+                    "system",
+                    outcome["actor"],
+                    "Delivery " + outcome["id"] + " has no matching message receipt although its "
+                    "tool completed. The message was not delivered. Inspect outbound/receipts/"
+                    + outcome["id"]
+                    + ".md and send a corrected final if it is still needed.",
+                    message_id="delivery_failure_" + digest(outcome["job"].encode())[:24],
+                    kind="tool_result",
+                    metadata={
+                        "origin": outcome["origin"],
+                        "urgent": True,
+                        "delivery_failure": outcome["id"],
+                    },
+                )
+                self.outbox.reject(outcome["job"], outcome["reason"])
             if (
                 job.get("cancellation_acknowledged")
                 and job["status"] == "uncertain"
@@ -663,7 +796,10 @@ class Loop:
                 attachments = [
                     self.store.by_key(i)["data"] for i in [item["id"], *item.get("related", [])]
                 ]
-                source_turn = self.turn(job["turn"]) if job.get("turn") else None
+                recall = self.store.by_key("memory-recall-job:" + job["id"])
+                source_turn = self.turn(
+                    job.get("turn") or (recall or {}).get("data", {}).get("turn")
+                )
                 self.messages.deliver(
                     "tool:" + job["name"],
                     actor.scope,
@@ -814,22 +950,37 @@ class Loop:
     def preempted(self, actor, turn):
         seen = set(turn["input_ids"])
         received = self.store.by_key("turn-received:" + turn["id"])
-        return [
-            row["data"]
-            for row in self.store.events(
-                "message.prepared", after=received["seq"] if received else 0
-            )
-            if (p := row["data"])["recipient"] == actor.scope
-            and p["id"] not in seen
-            and (p["sender"] == "user" or p["metadata"].get("urgent"))
-        ]
+        cancelled = []
+        for row in self.store.events("message.prepared", after=received["seq"] if received else 0):
+            packet = row["data"]
+            if packet["recipient"] != actor.scope or packet["id"] in seen:
+                continue
+            if turn.get("supersession_policy") != "explicit":
+                # Preserve already-prepared historical decisions on recovery.
+                matches = packet["sender"] == "user" or packet["metadata"].get("urgent")
+            else:
+                control = packet["metadata"].get("supersedes") or {}
+                matches = (
+                    isinstance(control, dict)
+                    and packet["sender"] in self.agents.instruction_senders(actor)
+                    and (
+                        turn["id"] in control.get("turns", [])
+                        or turn.get("origin") in control.get("tasks", [])
+                    )
+                )
+            if matches:
+                cancelled.append(packet)
+        return cancelled
 
     def admit_job(self, job):
-        turn = self.turn(job.get("turn"))
+        recall = self.store.by_key("memory-recall-job:" + job["id"])
+        turn = self.turn(job.get("turn") or (recall or {}).get("data", {}).get("turn"))
         if not turn:
             return True
         if self.preempted(self.jobs.actor(job), turn):
             return False
+        if recall:
+            return True
         return True if turn.get("status", "completed") == "completed" else None
 
     def actor_blocked(self, actor):
@@ -910,11 +1061,13 @@ class Loop:
                     None,
                 )
                 origin = self.agents.task_origin(actor, packages)
+                task = Tasks(self.store).register(actor, packages, origin)
                 request, definitions = self.context.request(
                     actor,
                     packages,
                     episode=(request_context or {}).get("request_id") or origin,
                     answer=answer,
+                    task=task,
                 )
                 parent = (
                     (self.store.latest("branch.created", actor.branch) or {})
@@ -936,10 +1089,13 @@ class Loop:
                     "scope": actor.scope,
                     "status": "prepared",
                     "input_ids": ids,
-                    "input_start": len(request["input"]) - len(packages),
+                    "input_start": self.context.request_view(self.store.put(request)).get(
+                        "input_start", len(request["input"]) - len(packages)
+                    ),
                     "request": self.store.put(request),
                     "tools": definitions,
                     "origin": origin,
+                    "task": task,
                     "default_recipient": default_target,
                     "context_request": request_context,
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
@@ -947,6 +1103,8 @@ class Loop:
                     # turns must not acquire new continuations on restart.
                     "continue_quiet": continue_actions,
                     "continue_staged": continue_actions,
+                    "supersession_policy": "explicit",
+                    "delivery_receipts": True,
                 }
                 self.store.event(
                     "turn.received",
@@ -956,6 +1114,7 @@ class Loop:
                 )
                 self.save_turn(turn)
             if turn["status"] == "prepared":
+                self.memory_recall.schedule(actor, turn.get("task"), turn["id"], self.jobs)
                 response = await self.models.call(
                     actor,
                     self.store.json(turn["request"]),
@@ -1071,6 +1230,8 @@ class Loop:
         target, header = addressed(text) if text else (None, {})
         info = turn.get("context_request")
         message_metadata = {"urgent": bool(header.get("urgent", False))}
+        if "supersedes" in header:
+            message_metadata["supersedes"] = header["supersedes"]
         if header.get("kind") == "report":
             message_metadata["report"] = True
         if header.get("kind") == "answer" and actor == Actor("astra"):
@@ -1081,27 +1242,36 @@ class Loop:
             turn, message_metadata=message_metadata, message_kind="context" if info else "message"
         )
         stale = bool(self.preempted(actor, turn))
+        tracking = turn.get("delivery_receipts", False)
         protocol_error = (
             None
-            if stale
+            if stale and not tracking
             else turn_notes.prepare(
                 self.store, actor, turn, calls, self.agents.path(actor), self.jobs.clean
             )
         )
         native_calls = calls
         actions = [c for c in calls if c["name"] != "explain_self"]
-        if not stale and not protocol_error:
+        if (not stale or tracking) and not protocol_error:
             actions = turn_notes.action_calls(self.store, turn, native_calls)
             calls = [c for c in native_calls if c["name"] == "explain_self"] + actions
         values = {}
         handles_message = False
         explicit_recipients = set()
         for call in calls:
+            intent_job = None
+            if tracking and call["name"] == "send_message":
+                handles_message = True  # A rejected explicit send must not reroute its body.
             atomic(
                 outbound / "calls" / ("call-" + digest(call["call_id"].encode())[:24] + ".json"),
                 encoded(call),
             )
             try:
+                if tracking and text.strip() and call["name"] == "send_message":
+                    planned = json.loads(call["arguments"])
+                    recipient = self.messages.canonical(planned["recipient"])
+                    intent_job = turn_notes.job_id(turn, call)
+                    self.outbox.intend(actor, turn, intent_job, recipient)
                 if protocol_error:
                     raise ValueError(protocol_error)
                 if stale:
@@ -1110,6 +1280,14 @@ class Loop:
                     raise ValueError("Incomplete tool arguments are not executable")
                 spec = definitions[call["name"]]
                 args = json.loads(call["arguments"])
+                if (
+                    tracking
+                    and text.strip()
+                    and spec["handles_message"]
+                    and call["name"] != "send_message"
+                ):
+                    intent_job = turn_notes.job_id(turn, call)
+                    self.outbox.intend(actor, turn, intent_job, None)
                 if call["name"] == "send_message" and text.strip():
                     # A complete final body must not be rejected for omitting
                     # an unnecessary preparation payload. Native output is intact.
@@ -1146,6 +1324,8 @@ class Loop:
                 if call["name"] == "send_message":
                     explicit_recipients.add(recipient)
             except Exception as exc:
+                if intent_job:
+                    self.outbox.reject(intent_job, self.jobs.clean(str(exc)), cancelled=stale)
                 value = {"status": "not_executed", "error": str(exc)}
                 if not protocol_error:
                     self.messages.deliver(
@@ -1221,15 +1401,52 @@ class Loop:
                         },
                     )
                 for recipient in route["recipients"]:
+                    send_id = "send_" + digest(encoded([turn["id"], recipient]))[:24]
+                    if tracking:
+                        self.outbox.intend(actor, turn, send_id, recipient)
                     self.jobs.submit(
                         actor,
                         "send_message",
                         {"recipient": recipient, "attachments": {}},
-                        job_id="send_" + digest(encoded([turn["id"], recipient]))[:24],
+                        job_id=send_id,
                         turn=turn["id"],
                         wake=False,
                         frozen=spec,
                     )
+        if (
+            tracking
+            and text.strip()
+            and not any(
+                row["data"]["turn"] == turn["id"]
+                for row in self.store.events("delivery.intent", actor.scope)
+            )
+        ):
+            # Account for authored prose rejected before a send job could exist.
+            recipient = self.messages.canonical(target) if target else None
+            if not recipient and not protocol_error and not handles_message:
+                recipient = (
+                    info["context_for"]
+                    if info
+                    else turn.get("default_recipient", turn.get("reply_to"))
+                )
+            ident = "unsent_" + digest(turn["id"].encode())[:24]
+            self.outbox.intend(actor, turn, ident, recipient)
+            cancellations = self.preempted(actor, turn)
+            reason = (
+                (cancellations[0]["metadata"].get("supersedes") or {}).get("reason")
+                if cancellations
+                else None
+            )
+            self.outbox.reject(
+                ident,
+                self.jobs.clean(
+                    reason
+                    or protocol_error
+                    or (turn.get("message_routing") or {}).get("error")
+                    or "No deliverable route was accepted"
+                ),
+                cancelled=stale,
+            )
         packages = [self.package(i) for i in turn["input_ids"]]
         inputs = (
             self.store.json(turn["request"])["input"][turn["input_start"] :]
@@ -1374,6 +1591,7 @@ class Loop:
         self.models.recover()
         self.jobs.reconcile_cancellations()
         self.messages.recover()
+        self.outbox.recover()
         self.inbox.recover()
         self.reader_reviews.recover()
         await self.delivery.recover_progress()
