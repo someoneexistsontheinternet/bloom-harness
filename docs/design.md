@@ -37,8 +37,11 @@ The common loop is filesystem inbox → Terra timing decision → agent → outb
 Browser timing receipts keep per-page phase durations and native-action dispatch,
 queue and execution observations, without copying source bodies into telemetry.
 These intervals can be nested and must not be summed as elapsed time. Capture uses
-the available viewport in contiguous image segments, excluding rounded bottom
-corners and repeated sticky-header regions. Background tab navigation, lease
+the available viewport in contiguous image segments, excluding repeated sticky
+headers and avoiding rounded bottom corners when further scrolling is possible.
+At document end the final native pixels remain, with explicit corner coverage,
+instead of failing an impossible scroll and dropping every captured image.
+Background tab navigation, lease
 claiming/reset and final DOM extraction do not hold the visible-capture mutex;
 selection, viewport changes and screenshots do. Native layout/document checks and
 acknowledged cancellation remain authoritative.
@@ -47,6 +50,13 @@ The default pool has six active page slots in six reusable owned windows, giving
 each active capture its own viewport. Smaller pools remain configurable. The native
 helper retains its short serialized Apple Event operations; navigation and capture
 orchestration overlap across windows. No new browser installation or session is used.
+An ownership/reset failure quarantines its window, not the whole pool. The existing
+admission ceiling remains, while callers can wait for surviving slots. Capacity
+waits are cancellable and wake to fail if all windows become unusable. Every failed
+lease has a distinct degradation receipt. For a rejected URL precondition, reset
+may retry only the equivalent empty HTTP path spelled '/'; all native ownership
+checks remain in force. Known browser error pages fail explicitly, without waiting
+through the full load deadline. Modified windows remain preserved at shutdown.
 Current turn/job lookups incrementally project newly indexed state events, preserving
 first-subject order and returning defensive copies. Reindexing clears this disposable
 cache. Original events and immutable history remain authoritative and retrievable.

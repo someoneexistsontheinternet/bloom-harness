@@ -238,7 +238,11 @@ latest user corrections over inherited v3/v4 assumptions.
   background navigation/DOM reads and one capture mutex per window. Fixed slot
   layout, window anchors and document leases guard ownership; external changes
   fail explicitly and remain for review. Keep the separate versioned Tabs Helper
-  and legacy window helper compatible with their frozen clients. CLI shutdown
+  and legacy window helper compatible with their frozen clients.
+  A quarantined window must not disable healthy capture windows. Reset recovery
+  may normalize only an HTTP origin's empty path to '/', retaining the same native
+  ownership checks. Failed captures and protected-window cleanup remain explicit.
+  CLI shutdown
   drains operations, closes owned idle windows and quits Safari only when no
   windows or other shared browser clients remain. Propagate job cancellation to
   browser operations, discard queued pages and await owned-page cleanup.

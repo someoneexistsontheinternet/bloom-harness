@@ -2,6 +2,17 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Safari failures quarantine the affected capture window while healthy windows keep
+serving pages. Waiting callers resume when surviving slots become free, or fail
+explicitly when no usable window remains. A rejected reset can retry the exact
+HTTP-root spelling with a trailing slash, using the same native anchor, layout,
+lease and URL checks; arbitrary redirects and foreign leases remain protected.
+Known Safari error pages are reported promptly as failed captures. Cleanup still
+preserves genuinely modified windows and reports that limitation explicitly.
+Short pages also retain their native image at document end, where the old fixed
+bottom margin requested an impossible extra scroll and discarded the whole image.
+Coverage records explicitly mark native rounded corners when they must be included.
+
 New turns record outgoing delivery intentions before launching sends. Subsequent
 inputs show concise receipt updates—pending, delivered, failed, cancelled or
 uncertain—without repeating authored prose or waking an agent to acknowledge them.

@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from bloom_safari.tabs import TabPage, TabPool
+from bloom_safari.tabs import TabPage, TabPool, navigation_url
 from bloom_safari.safari import lease
 
 
@@ -159,6 +159,137 @@ async def test_modified_slot_preserved_and_new_work_fails_without_hanging(tmp_pa
         await pool.close()
     assert helper.windows and pool.lifetime is None
     assert "quit-if-empty" not in [c[0] for c in helper.calls]
+
+
+@pytest.mark.parametrize(
+    "source,expected",
+    [
+        ("https://example.test", "https://example.test/"),
+        ("https://example.test?q=a%2Fb#x", "https://example.test/?q=a%2Fb#x"),
+        ("http://example.test:8080", "http://example.test:8080/"),
+        ("https://example.test/path?a=2&a=1", "https://example.test/path?a=2&a=1"),
+        ("about:blank#owned", "about:blank#owned"),
+    ],
+)
+def test_navigation_normalization_changes_only_an_empty_http_path(source, expected):
+    assert navigation_url(source) == expected
+
+
+async def test_native_error_page_with_normalized_root_url_releases_its_slot(tmp_path):
+    class ErrorPage(Native):
+        async def call(self, action, *args):
+            result = await super().call(action, *args)
+            if action == "navigate":
+                self.windows[args[0]]["slots"][args[3]]["url"] = args[-1] + "/"
+            elif action == "state":
+                native, raw = result.split("\n", 1)
+                state = json.loads(raw)
+                if native.startswith("https://"):
+                    state["url"] = "safari-resource:/ErrorPage.html"
+                return native + "\n" + json.dumps(state)
+            return result
+
+    helper = ErrorPage(tmp_path)
+    events = []
+    pool = TabPool(
+        tmp_path,
+        windows=1,
+        tabs=1,
+        helper=helper,
+        event=lambda kind, data: events.append((kind, data)),
+    )
+    page = await Page(pool, "failed-root", {"page_timeout_seconds": 2}).__aenter__()
+    with pytest.raises(RuntimeError, match="browser error page"):
+        await page.navigate("https://example.test")
+    await page.__aexit__()
+    assert not pool.broken and pool.available.qsize() == 1
+    assert [name for name, _ in events].count("web.page_reset_recovered") == 1
+    assert len([c for c in helper.calls if c[0] == "reset"]) == 2
+    async with Page(pool, "reuse"):
+        pass
+    await pool.close()
+    assert not helper.windows
+
+
+async def test_one_bad_window_does_not_disable_the_surviving_capture_lane(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, windows=2, tabs=2, helper=helper)
+    bad = await Page(pool, "bad").__aenter__()
+    good = await Page(pool, "good").__aenter__()
+    bad_id = bad.window
+    helper.windows[bad_id]["slots"][bad.slot]["url"] = "https://user.test/changed"
+    with pytest.raises(RuntimeError, match="Tab URL changed"):
+        await bad.__aexit__()
+    assert not pool.broken
+    queued = Page(pool, "queued")
+    waiting = asyncio.create_task(queued.__aenter__())
+    await asyncio.sleep(0)
+    assert not waiting.done()
+    await good.__aexit__()
+    async with asyncio.timeout(2):
+        await waiting
+    assert queued.window == good.window
+    await queued.__aexit__()
+    with pytest.raises(RuntimeError, match="cleanup needs review"):
+        await pool.close()
+    assert set(helper.windows) == {bad_id}
+    assert helper.windows[bad_id]["slots"][1]["url"] == "https://user.test/changed"
+
+
+async def test_waiters_wake_when_the_last_usable_window_is_quarantined(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, windows=2, tabs=2, helper=helper)
+    pages = [await Page(pool, str(n)).__aenter__() for n in range(2)]
+    waiting = asyncio.create_task(Page(pool, "waiting").__aenter__())
+    await asyncio.sleep(0)
+    for page in pages:
+        helper.windows[page.window]["slots"][page.slot]["stamp"] = "foreign"
+        with pytest.raises(RuntimeError, match="Tab lease changed"):
+            await page.__aexit__()
+    async with asyncio.timeout(2):
+        with pytest.raises(RuntimeError, match="ownership changed"):
+            await waiting
+    assert pool.broken and not pool.active
+    with pytest.raises(RuntimeError, match="cleanup needs review"):
+        await pool.close()
+
+
+async def test_cancelling_capacity_wait_does_not_leak_a_lease(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    page = await Page(pool, "active").__aenter__()
+    waiting = asyncio.create_task(Page(pool, "waiting").__aenter__())
+    await asyncio.sleep(0)
+    waiting.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await waiting
+    assert len(pool.active) == 1
+    await page.__aexit__()
+    assert pool.available.qsize() == 1 and not pool.active
+    await pool.close()
+
+
+async def test_service_journal_distinguishes_several_window_failures(tmp_path):
+    from bloom41.store import Store
+    from bloom_safari.tab_service import TabBrowserService
+
+    store = Store(tmp_path / "run")
+    helper = Native(tmp_path / "browser")
+    service = TabBrowserService(
+        store, browser_workspace=tmp_path / "browser", window_limit=2, tab_limit=2, helper=helper
+    )
+    try:
+        pages = [await Page(service.pool, str(n)).__aenter__() for n in range(2)]
+        for page in pages:
+            helper.windows[page.window]["slots"][page.slot]["url"] = "https://user.test/"
+            with pytest.raises(RuntimeError, match="Tab URL changed"):
+                await page.__aexit__()
+        assert len(store.events("web.pool_degraded")) == 2
+        with pytest.raises(RuntimeError, match="cleanup needs review"):
+            await service.close()
+        assert len(store.events("web.pool_closed")) == 1
+    finally:
+        store.close()
 
 
 @pytest.mark.parametrize("windows,pages_count", [(2, 4), (None, 6)])
