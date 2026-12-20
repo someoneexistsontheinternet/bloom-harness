@@ -87,13 +87,24 @@ class MemoryView:
         return None
 
     def task_update(self, actor, items, task):
-        if not self.enabled() or self.agents.get(actor)["role"] not in ("astra", "sol") or not task:
+        if self.agents.get(actor)["role"] not in ("astra", "sol") or not task:
             return []
-        return (
-            []
-            if self.task(items) == task
-            else [{"role": "developer", "content": TASK + Tasks(self.store).get(task)["id"]}]
+        policy = (
+            "Task focus: new user instructions or a newer owner assignment change the default task. "
+            "Late reports keep their original provenance without switching that focus. "
+            "To work on an older assigned task, set task: <task ID or original instruction ID> "
+            "in your final-field YAML header; it scopes this response's actions and message, "
+            "without cancelling other work or changing the default task. A header alone sends "
+            "no message. Omit task for ordinary work on the current task."
         )
+        updates = []
+        if not any(i.get("role") == "developer" and i.get("content") == policy for i in items):
+            updates.append({"role": "developer", "content": policy})
+        if self.task(items) != task:
+            updates.append(
+                {"role": "developer", "content": TASK + Tasks(self.store).get(task)["id"]}
+            )
+        return updates
 
     def receipt(self, text):
         row = self.store.by_key("memory-view:" + digest(text.encode()))

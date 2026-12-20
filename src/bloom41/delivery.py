@@ -335,7 +335,8 @@ class Delivery:
         self.messages.inbox(recipient)
         turn = self.turn(actor, job)
         text = self.store.read(turn["final"]).decode()
-        if turn.get("delivery_receipts") and text.strip():
+        body_present = turn.get("message_has_body", bool(text.strip()))
+        if turn.get("delivery_receipts") and body_present:
             Outbox(self.store).intend(actor, turn, job["id"], recipient)
         message_id = "message_" + digest(encoded([turn["id"], recipient]))[:24]
         prepared = self.store.by_key("message-prepare:" + message_id)
@@ -358,7 +359,7 @@ class Delivery:
             row = self.store.by_key(ident)
             if not row or row["kind"] != "attachment.prepared" or row["subject"] != actor.scope:
                 raise PermissionError("Attachment is outside the sender's prepared evidence")
-        if not text.strip():
+        if not body_present:
             if not self.store.by_key("draft:" + job["id"]):
                 self.store.event(
                     "message.draft",

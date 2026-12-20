@@ -184,7 +184,7 @@ class Outbox:
                 for k in ("inbox_review", "reader_review")
             ):
                 continue
-            if self.store.read(turn["final"]).strip():
+            if turn.get("message_has_body", bool(self.store.read(turn["final"]).strip())):
                 if not turn.get("delivery_receipts"):
                     legacy.append(turn["id"])
                     continue

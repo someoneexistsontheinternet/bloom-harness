@@ -13,7 +13,7 @@ from .context import Context
 from .delivery import Delivery
 from .jobs import Jobs, TERMINAL
 from .inbox import Inbox, attention
-from .messages import Messages, addressed
+from .messages import Messages, addressed, has_body
 from .models import BudgetExceeded, ModelFailure, Models, final_text
 from .reader_watch import ReaderReviews
 from . import turn_notes
@@ -188,6 +188,19 @@ class Loop:
             original = self.store.by_key("message-prepare:" + turn["origin"])
             if original:
                 objective = self.store.read(original["data"]["body"]).decode()
+                anchor = self.store.by_key("message-prepare:" + str(turn.get("focus_anchor")))
+                root = Tasks(self.store).original(anchor["data"]["id"]) if anchor else None
+                if (
+                    anchor
+                    and anchor["data"]["sender"] == "user"
+                    and anchor["data"]["id"] != turn["origin"]
+                    and root
+                    and root["data"]["id"] == turn["origin"]
+                ):
+                    objective += (
+                        "\n\nLatest user refinement:\n"
+                        + self.store.read(anchor["data"]["body"]).decode()
+                    )
                 parts.append(
                     {
                         "type": "input_text",
@@ -403,7 +416,11 @@ class Loop:
             args["question"],
             message_id="assignment_" + digest(job["id"].encode())[:24],
             reply_to=actor.scope,
-            metadata={"origin": turn["origin"], "parent_scope": actor.scope},
+            metadata={
+                "origin": turn["origin"],
+                "parent_scope": actor.scope,
+                "turn": turn["id"],
+            },
         )
         return {
             "branch": branch.scope,
@@ -877,7 +894,7 @@ class Loop:
                 or turn["status"] != "completed"
                 or turn.get("superseded")
                 or turn.get("protocol_error")
-                or self.store.read(turn["final"]).decode().strip()
+                or turn.get("message_has_body", bool(self.store.read(turn["final"]).strip()))
             ):
                 continue
             actor = Actor(turn["agent"], turn["branch"])
@@ -1015,6 +1032,7 @@ class Loop:
                 self.save_turn(turn, status="abandoned", resolution=row["key"])
                 abandoned.append(turn["id"])
         if abandoned:
+            origins = [turn.get("origin") for turn in blocked if turn.get("origin")]
             self.messages.deliver(
                 "system",
                 actor.scope,
@@ -1025,6 +1043,7 @@ class Loop:
                 + ". Original inputs and receipts remain. No uncertain effect was replayed.",
                 message_id=uid("recovery"),
                 kind="message",
+                metadata={"origin": origins[-1]} if origins else {},
             )
         return {"actor": actor.scope, "resumed": len(blocked), "abandoned_requests": abandoned}
 
@@ -1096,6 +1115,8 @@ class Loop:
                     "tools": definitions,
                     "origin": origin,
                     "task": task,
+                    "focus_anchor": (Tasks(self.store).focus(actor) or {}).get("anchor"),
+                    "task_focus": True,
                     "default_recipient": default_target,
                     "context_request": request_context,
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
@@ -1229,6 +1250,32 @@ class Loop:
         atomic(outbound / "message.txt", text.encode())
         target, header = addressed(text) if text else (None, {})
         info = turn.get("context_request")
+        task_error = None
+        if (
+            turn.get("task_focus")
+            and "task" in header
+            and self.agents.get(actor)["role"] in ("astra", "sol")
+        ):
+            try:
+                if not isinstance(header["task"], str):
+                    raise ValueError(
+                        "Task must name an assigned task ID or its original instruction ID"
+                    )
+                selected = Tasks(self.store).get(header["task"])
+                if not Tasks(self.store).member(actor, selected["id"]):
+                    raise PermissionError("This identity has not been assigned that task")
+                turn = self.save_turn(
+                    turn,
+                    input_origin=turn.get("input_origin", turn["origin"]),
+                    input_task=turn.get("input_task", turn.get("task")),
+                    origin=selected["origin"],
+                    task=selected["id"],
+                )
+            except (ValueError, PermissionError) as exc:
+                task_error = (
+                    str(exc)
+                    + ". Use an assigned task or omit the task header to keep the current focus. No actions from this response were delivered."
+                )
         message_metadata = {"urgent": bool(header.get("urgent", False))}
         if "supersedes" in header:
             message_metadata["supersedes"] = header["supersedes"]
@@ -1239,11 +1286,15 @@ class Loop:
         if info:
             message_metadata.update({**info, "disposition": header.get("disposition", "deliver")})
         turn = self.save_turn(
-            turn, message_metadata=message_metadata, message_kind="context" if info else "message"
+            turn,
+            message_metadata=message_metadata,
+            message_kind="context" if info else "message",
+            message_has_body=has_body(text) if turn.get("task_focus") else bool(text.strip()),
         )
+        body_present = turn["message_has_body"]
         stale = bool(self.preempted(actor, turn))
         tracking = turn.get("delivery_receipts", False)
-        protocol_error = (
+        protocol_error = task_error or (
             None
             if stale and not tracking
             else turn_notes.prepare(
@@ -1267,7 +1318,7 @@ class Loop:
                 encoded(call),
             )
             try:
-                if tracking and text.strip() and call["name"] == "send_message":
+                if tracking and body_present and call["name"] == "send_message":
                     planned = json.loads(call["arguments"])
                     recipient = self.messages.canonical(planned["recipient"])
                     intent_job = turn_notes.job_id(turn, call)
@@ -1282,13 +1333,13 @@ class Loop:
                 args = json.loads(call["arguments"])
                 if (
                     tracking
-                    and text.strip()
+                    and body_present
                     and spec["handles_message"]
                     and call["name"] != "send_message"
                 ):
                     intent_job = turn_notes.job_id(turn, call)
                     self.outbox.intend(actor, turn, intent_job, None)
-                if call["name"] == "send_message" and text.strip():
+                if call["name"] == "send_message" and body_present:
                     # A complete final body must not be rejected for omitting
                     # an unnecessary preparation payload. Native output is intact.
                     args = message_arguments(args, spec["schema"])
@@ -1365,7 +1416,7 @@ class Loop:
                 kind="tool_result",
                 metadata={"origin": turn["origin"]},
             )
-        if text.strip() and not stale and not protocol_error:
+        if body_present and not stale and not protocol_error:
             fallback = (
                 info["context_for"] if info else turn.get("default_recipient", turn.get("reply_to"))
             )
@@ -1415,7 +1466,7 @@ class Loop:
                     )
         if (
             tracking
-            and text.strip()
+            and body_present
             and not any(
                 row["data"]["turn"] == turn["id"]
                 for row in self.store.events("delivery.intent", actor.scope)
@@ -1472,7 +1523,7 @@ class Loop:
                     {"request": request_id},
                     key="context-finished:" + request_id,
                 )
-        if info and not actions and not text.strip():
+        if info and not actions and not body_present:
             self.store.event(
                 "context.finished",
                 info["context_for"],
@@ -1483,13 +1534,13 @@ class Loop:
             turn,
             status="completed",
             superseded=stale,
-            idle=not actions and not text.strip(),
+            idle=not actions and not body_present,
             **({"protocol_error": protocol_error} if protocol_error else {}),
         )
         if (
             self.agents.get(actor)["role"] == "sol"
             and actions
-            and not text.strip()
+            and not body_present
             and not stale
             and not protocol_error
         ):

@@ -1952,3 +1952,11 @@ Workers acknowledge graceful cancellation, including nested invocations. Accepte
 model/service work keeps an uncertain job receipt until it settles; a late terminal
 receipt can reconcile acknowledged cancellation. Unacknowledged child shutdowns
 and uncertain external effects remain explicit.
+
+Task focus persists across later turns and restarts. A new user direction or newer
+owner assignment advances it; a late tool result/report retains its own provenance
+without switching the current objective. A final-field `task: <assigned task ID or
+original instruction ID>` header selects an older task for that response's actions
+and message without cancelling background work. A header without prose sends no
+message. Input-purchase attribution remains distinct from explicitly selected
+output/action attribution. Operator recovery retains the inspected task root.

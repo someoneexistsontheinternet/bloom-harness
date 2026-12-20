@@ -22,6 +22,7 @@ from .memory import Memory
 from .memory_view import MemoryView
 from .memory_history import MemoryHistory
 from .memory import Repository
+from .tasks import Tasks
 
 
 class Context:
@@ -176,6 +177,9 @@ class Context:
         if actor != Actor("astra") or not packages or any(p["sender"] == "user" for p in packages):
             return None
         origins = {p.get("metadata", {}).get("origin") for p in packages}
+        focus = Tasks(self.store).focus(actor)
+        if focus and origins != {focus["origin"]}:
+            return None
         if len(origins) != 1 or None in origins:
             return None
         for row in reversed(self.store.events("message.prepared")):

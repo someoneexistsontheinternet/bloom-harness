@@ -31,6 +31,16 @@ def addressed(text):
     return target, metadata
 
 
+def has_body(text):
+    """Front matter can select a task without authoring an outgoing message."""
+    lines = text.splitlines()
+    if lines and lines[0].strip() == "---":
+        addressed(text)  # Validate, without changing the saved native final field.
+        end = next(i for i in range(1, len(lines)) if lines[i].strip() == "---")
+        return bool("\n".join(lines[end + 1 :]).strip())
+    return bool(text.strip())
+
+
 def supersession(value):
     """An explicit cancellation scope; urgency is a separate attention request."""
     if value is None:
