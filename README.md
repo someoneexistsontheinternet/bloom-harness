@@ -2,6 +2,15 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+The semantic-memory module provides nested Markdown L0–L3 repositories: self,
+current collaborative work, recent events/lessons, and detailed project history.
+Private Git objects live under `control/memory/`, outside tool read roots and the
+application repository. Exact raw history/evidence remains DRAM. Published versions
+have short `m` references, scoped historical reads and local text search. Repository
+initialization is recoverable across a Git-publication/journal interruption.
+This foundation does not automatically migrate or activate new memory in existing
+workspaces; the compatibility reader preserves their original file meanings.
+
 Ordinary turns and post-answer continuations use the same frozen identity/memory
 base. Changed accepted memory files append at the next normal input boundary;
 only files differing from the actual retained view are included. Forks keep the

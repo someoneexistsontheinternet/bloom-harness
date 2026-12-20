@@ -18,6 +18,7 @@ from .turn_notes import batch_tool
 from .inbox import REVIEW_INSTRUCTIONS
 from .reader_watch import READER_REVIEW_INSTRUCTIONS
 from .outbox import Outbox
+from .memory import Memory
 
 
 class Context:
@@ -29,40 +30,7 @@ class Context:
         self.outbox = Outbox(store)
 
     def memory(self, actor):
-        """Accepted file revisions plus an L2 retrieval index, refreshed only at boundaries."""
-        groups = {}
-        for scope, folder in (
-            (actor.agent, self.agents.path(Actor(actor.agent)) / "memory"),
-            ("shared", self.store.root / "workspace/shared/memory"),
-        ):
-            # Reapply accepted originals after a crash between receipt and file materialization.
-            accepted = {}
-            for row in self.store.events("memory.accepted", scope):
-                accepted[row["data"]["path"]] = row
-            for row in accepted.values():
-                relative = Path(row["data"]["path"])
-                relative = (
-                    Path(*relative.parts[2:]) if scope == "shared" else Path(*relative.parts[1:])
-                )
-                destination = folder / relative
-                raw = self.store.read(row["data"]["source"])
-                if not destination.exists() or destination.read_bytes() != raw:
-                    atomic(destination, raw)
-            records = {}
-            for name in ("L0.md", "L1.md"):
-                path = folder / name
-                records[name] = path.read_text() if path.exists() else ""
-            records["L2_index"] = [
-                {
-                    "path": ("shared/memory/" if scope == "shared" else "memory/")
-                    + str(p.relative_to(folder)),
-                    "sha256": digest(p.read_bytes()),
-                    "bytes": p.stat().st_size,
-                }
-                for p in sorted((folder / "L2").glob("*.md"))
-            ]
-            groups["shared" if scope == "shared" else "private"] = records
-        return groups
+        return Memory(self.store).legacy(actor)
 
     def identity_prefix(self, actor):
         identity = self.agents.get(actor)

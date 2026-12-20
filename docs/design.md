@@ -1,5 +1,16 @@
 # The v4.1 implementation contract
 
+Semantic memory is separate from Context's history assembly. Its private bare Git
+repositories retain Markdown files and commits under control/memory/<owner>/;
+Git objects are outside worker read roots. L0 is self/personality, L1 current work,
+L2 recent events and reusable scoped lessons, L3 detailed project episodes, and DRAM
+is the existing exact raw archive. Short m-revisions resolve only to acknowledged
+commits in the selected scope. No public remote is configured. Initialization has
+a durable source manifest and deterministic commit, so interruption after moving
+the Git reference can be acknowledged without creating another version. Explicit
+migration and tool publication are separate integration steps; legacy reads retain
+the prior layout and do not classify old L2 notes automatically.
+
 Memory changes append to normal input boundaries. An answer continuation retains
 the identity prefix of its frozen context snapshot, rather than sampling current
 memory into a temporary base that disappears on the next user instruction.
