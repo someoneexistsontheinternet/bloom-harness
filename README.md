@@ -1975,3 +1975,10 @@ this restores exact raw objects and selects raw writes for subsequent calls.
 Failed/uncertain purchase receipts and stream diagnostics are retained. No model
 call is made by storage maintenance, and no historical request is regenerated from
 changed prompts or code.
+
+Inbox timing snapshots identify the current original request, its latest direct
+instruction and the owner's latest sent message. The delivered-answer flag is
+scoped to that instruction, so an old answer cannot stand in for a new request.
+Terra can deliver a requested recap even when its facts have not changed; staging
+and wake behavior otherwise remain unchanged. Existing reviews retain their frozen
+snapshots and decisions.

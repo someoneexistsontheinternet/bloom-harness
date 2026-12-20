@@ -10,6 +10,7 @@ from .references import project
 from .reports import arguments_view
 from .store import digest, encoded
 from .tool import resolve_path
+from .tasks import Tasks
 
 REVIEW_SECONDS = 30
 REVIEW_INSTRUCTIONS = """You are Terra, the named recipient's inbox timing controller.
@@ -31,6 +32,9 @@ The new finding lets the owner continue its next independent step.
 Choose deliver when any update enables useful work, answers a question, changes a
 material fact, or needs the owner's decision. Do not delay useful independent work
 just because some jobs remain running. Initial assignments normally need deliver.
+A requested reply can enable work even when its facts are unchanged. Use the
+current request and latest sent message to identify what the owner is awaiting;
+an answer to an earlier request does not satisfy a later instruction.
 Choose stage for routine/redundant background that needs no separate owner turn;
 it remains available for the next otherwise-justified turn, even across restart.
 Decide only whether these inputs warrant a response now. You cannot schedule a
@@ -87,6 +91,7 @@ class Inbox:
         self.offset = 0
         self.requests, self.decisions, self.released = {}, {}, {}
         self.turns = {}
+        self.context_packets, self.context_delivered = [], set()
 
     def sync(self):
         for row in self.store.events(after=self.offset):
@@ -99,6 +104,19 @@ class Inbox:
                 self.released[row["subject"]] = row
             elif row["kind"] == "turn.state":
                 self.turns[row["subject"]] = row["data"]
+            elif row["kind"] == "message.prepared":
+                packet = row["data"]
+                self.context_packets.append(
+                    {
+                        "seq": row["seq"],
+                        "data": {
+                            key: packet[key]
+                            for key in ("id", "sender", "recipient", "kind", "metadata", "body")
+                        },
+                    }
+                )
+            elif row["kind"] == "message.delivered":
+                self.context_delivered.add(row["subject"])
 
     def record(self, request, disposition, *, turn=None, reason=None):
         ident = request["id"]
@@ -243,6 +261,75 @@ class Inbox:
         states, active = self.view(actor, pending)
         return bool(active) or any(states.get(p["id"]) == "hold" for p in pending)
 
+    def current_request(self, actor, pending):
+        self.sync()
+        tasks = Tasks(self.store)
+        focus = tasks.selection(actor, pending) if pending else tasks.focus(actor)
+        if not focus:
+            return None
+        root = tasks.original(focus["origin"])
+        if not root:
+            return None
+        allowed = self.agents.instruction_senders(actor)
+        instructions, outgoing, answers = [], [], []
+        origins = {}
+        for row in self.context_packets:
+            packet = row["data"]
+            if packet["kind"] != "message" or packet["id"] not in self.context_delivered:
+                continue
+            if (
+                packet["recipient"] != actor.scope
+                and packet["sender"] != actor.scope
+                and not (
+                    packet["sender"] == "astra"
+                    and packet["recipient"] == "user"
+                    and packet["metadata"].get("answer")
+                )
+            ):
+                continue
+            origin = packet["metadata"].get("origin") or packet["id"]
+            if origin not in origins:
+                origins[origin] = tasks.original(origin)
+            original = origins[origin]
+            if not original or original["subject"] != root["subject"]:
+                continue
+            if packet["recipient"] == actor.scope and packet["sender"] in allowed:
+                instructions.append(row)
+            if packet["sender"] == actor.scope:
+                outgoing.append(row)
+            if (
+                packet["sender"] == "astra"
+                and packet["recipient"] == "user"
+                and packet["metadata"].get("answer")
+            ):
+                answers.append(row)
+
+        def describe(row):
+            packet = row["data"]
+            return {
+                "id": packet["id"],
+                "sender": packet["sender"],
+                "recipient": packet["recipient"],
+                "body": excerpt(self.store.read(packet["body"]).decode(), 2000),
+            }
+
+        latest = instructions[-1] if instructions else None
+        return {
+            "origin": root["subject"],
+            "original_request": describe(root),
+            "latest_instruction": (
+                {"id": root["subject"], "same_as": "original_request"}
+                if latest and latest["data"]["id"] == root["subject"]
+                else describe(latest)
+                if latest
+                else None
+            ),
+            "latest_sent_message": describe(outgoing[-1]) if outgoing else None,
+            "user_answer_after_instruction": any(row["seq"] > latest["seq"] for row in answers)
+            if latest
+            else None,
+        }
+
     def snapshot(self, actor, pending, jobs):
         updates = []
         for p in pending:
@@ -295,6 +382,7 @@ class Inbox:
         return project(
             {
                 "recipient": actor.scope,
+                "current_request": self.current_request(actor, pending),
                 "updates": updates,
                 "latest_observations": excerpt(
                     self.store.read(note["data"]["explanation"]).decode(), 2000
