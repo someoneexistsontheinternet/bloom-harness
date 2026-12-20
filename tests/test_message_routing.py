@@ -18,25 +18,48 @@ def leaves(loop):
     owner = Actor("lead")
     request, tools = loop.context.request(owner, [])
     seed = {"request": loop.store.put(request), "tools": tools}
-    return [loop.agents.fork(owner, f"branch-{n}", seed, f"Investigate part {n}")
-            for n in (1, 2)]
+    return [loop.agents.fork(owner, f"branch-{n}", seed, f"Investigate part {n}") for n in (1, 2)]
 
 
 async def prepare(loop, actor, ident, recipients, *, attachments=None, origin="question"):
-    dispatch(loop, actor, ident, [batch(*[
-        entry("send_message", recipient=r, **({"attachments": attachments} if attachments else {}))
-        for r in recipients
-    ])], origin=origin)
+    dispatch(
+        loop,
+        actor,
+        ident,
+        [
+            batch(
+                *[
+                    entry(
+                        "send_message",
+                        recipient=r,
+                        **({"attachments": attachments} if attachments else {}),
+                    )
+                    for r in recipients
+                ]
+            )
+        ],
+        origin=origin,
+    )
     for job in [j for j in loop.jobs.states() if j["turn"] == ident]:
         assert (await done(loop.jobs, job["id"]))["status"] == "completed"
     await loop.notify_jobs()
-    return [p for p in loop.messages.pending(actor) if p["sender"] == "tool:send_message"
-            and loop.jobs.get(p["metadata"]["job"])["turn"] == ident]
+    return [
+        p
+        for p in loop.messages.pending(actor)
+        if p["sender"] == "tool:send_message"
+        and loop.jobs.get(p["metadata"]["job"])["turn"] == ident
+    ]
 
 
 async def deliver(loop, actor, ident, body, notices, *, origin="question"):
-    turn = dispatch(loop, actor, ident, [final(body)] if body else [],
-                    inputs=[p["id"] for p in notices], origin=origin)
+    turn = dispatch(
+        loop,
+        actor,
+        ident,
+        [final(body)] if body else [],
+        inputs=[p["id"] for p in notices],
+        origin=origin,
+    )
     sends = [j for j in loop.jobs.states() if j["turn"] == ident]
     for job in sends:
         assert (await done(loop.jobs, job["id"]))["status"] == "completed"
@@ -83,7 +106,10 @@ async def test_split_notices_repair_only_the_received_destination(tmp_path):
             recipient = loop.jobs.get(notice["metadata"]["job"])["arguments"]["recipient"]
             _, sends = await deliver(loop, Actor("lead"), f"repair-{n}", f"Update {n}", [notice])
             assert [j["arguments"]["recipient"] for j in sends] == [recipient]
-            assert loop.store.read(loop.messages.pending(recipient)[0]["body"]).decode() == f"Update {n}"
+            assert (
+                loop.store.read(loop.messages.pending(recipient)[0]["body"]).decode()
+                == f"Update {n}"
+            )
         assert not loop.messages.pending("astra")
     finally:
         await loop.jobs.close()
@@ -98,16 +124,29 @@ async def test_attachment_revision_follows_repaired_destination_not_another_ques
     evidence.write_text("Original evidence")
     await loop.jobs.start()
     try:
-        notices = await prepare(loop, actor, "prepare", [fork.scope], attachments={"files": ["evidence.txt"]})
+        notices = await prepare(
+            loop, actor, "prepare", [fork.scope], attachments={"files": ["evidence.txt"]}
+        )
         evidence.write_text("Later revision")
-        await deliver(loop, actor, "other-question", f"---\ntarget: {fork.scope}\n---\nUnrelated question.", [], origin="another-question")
+        await deliver(
+            loop,
+            actor,
+            "other-question",
+            f"---\ntarget: {fork.scope}\n---\nUnrelated question.",
+            [],
+            origin="another-question",
+        )
         unrelated = loop.messages.pending(fork)[0]
         assert not unrelated["metadata"].get("draft_jobs")
-        assert not any(loop.store.read(a["source"]) == b"Original evidence" for a in unrelated["attachments"])
+        assert not any(
+            loop.store.read(a["source"]) == b"Original evidence" for a in unrelated["attachments"]
+        )
         _, sends = await deliver(loop, actor, "repair", "Here is the selected evidence.", notices)
         assert [j["arguments"]["recipient"] for j in sends] == [fork.scope]
         packet = loop.messages.pending(fork)[-1]
-        assert any(loop.store.read(a["source"]) == b"Original evidence" for a in packet["attachments"])
+        assert any(
+            loop.store.read(a["source"]) == b"Original evidence" for a in packet["attachments"]
+        )
         assert packet["metadata"]["draft_jobs"] == [notices[0]["metadata"]["job"]]
     finally:
         await loop.jobs.close()
@@ -128,17 +167,34 @@ async def test_ambiguous_repair_requires_an_address_instead_of_parent_fallback(t
             actor_origin = "different-question"
         else:
             foreign = await prepare(loop, Actor("astra"), "foreign", ["lead"])
-            notices = [loop.messages.deliver(
-                "tool:send_message", "lead", "Misassociated repair notice", message_id="bad-notice",
-                kind="tool_result", metadata=foreign[0]["metadata"],
-            )]
+            notices = [
+                loop.messages.deliver(
+                    "tool:send_message",
+                    "lead",
+                    "Misassociated repair notice",
+                    message_id="bad-notice",
+                    kind="tool_result",
+                    metadata=foreign[0]["metadata"],
+                )
+            ]
         origin = actor_origin if mode == "wrong-origin" else "question"
-        turn, sends = await deliver(loop, actor, "ambiguous", "An unaddressed reply", notices, origin=origin)
+        turn, sends = await deliver(
+            loop, actor, "ambiguous", "An unaddressed reply", notices, origin=origin
+        )
         assert not sends and turn["message_routing"]["reason"] == "ambiguous"
         assert not [p for p in loop.messages.pending("astra") if p["sender"] == "lead"]
-        repair = next(p for p in loop.messages.pending(actor) if p["id"].startswith("routing_repair_"))
+        repair = next(
+            p for p in loop.messages.pending(actor) if p["id"].startswith("routing_repair_")
+        )
         assert bypass(repair)
-        _, sends = await deliver(loop, actor, "resolved", "---\ntarget: astra\n---\nExplicitly redirected.", [repair], origin=origin)
+        _, sends = await deliver(
+            loop,
+            actor,
+            "resolved",
+            "---\ntarget: astra\n---\nExplicitly redirected.",
+            [repair],
+            origin=origin,
+        )
         assert [j["arguments"]["recipient"] for j in sends] == ["astra"]
         assert len([p for p in loop.messages.pending("astra") if p["sender"] == "lead"]) == 1
     finally:

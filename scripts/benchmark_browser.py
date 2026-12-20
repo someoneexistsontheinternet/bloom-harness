@@ -73,8 +73,7 @@ class HistoryLoad:
         self.jobs.store = self.store
         self.actors = [Actor(r["subject"]) for r in self.store.events("agent.created")]
         self.actors += [
-            Actor(r["data"]["owner"], r["subject"])
-            for r in self.store.events("branch.created")
+            Actor(r["data"]["owner"], r["subject"]) for r in self.store.events("branch.created")
         ]
         self.report = {"workspace": str(workspace), "scopes": len(self.actors), "iterations": []}
         self.stopped = False
@@ -352,7 +351,9 @@ def main():
                     "model_calls": 0,
                     "browser_calls": 0,
                     "output": str(args.output),
-                    "history_workspace": str(args.history_workspace) if args.history_workspace else None,
+                    "history_workspace": str(args.history_workspace)
+                    if args.history_workspace
+                    else None,
                 }
             )
         )

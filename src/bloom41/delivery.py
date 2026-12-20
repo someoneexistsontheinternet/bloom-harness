@@ -347,8 +347,13 @@ class Delivery:
                 self.store.event(
                     "message.draft",
                     actor.scope,
-                    {"job": job["id"], "recipient": recipient, "attachments": attachments,
-                     "turn": turn["id"], "origin": turn.get("origin")},
+                    {
+                        "job": job["id"],
+                        "recipient": recipient,
+                        "attachments": attachments,
+                        "turn": turn["id"],
+                        "origin": turn.get("origin"),
+                    },
                     key="draft:" + job["id"],
                 )
             return {
@@ -368,7 +373,8 @@ class Delivery:
             for r in self.store.events("message.draft", actor.scope)
             if r["data"]["recipient"] == recipient
             and not self.store.by_key("draft-used:" + r["data"]["job"])
-            and self.turn(actor, self.jobs.get(r["data"]["job"])).get("origin") == turn.get("origin")
+            and self.turn(actor, self.jobs.get(r["data"]["job"])).get("origin")
+            == turn.get("origin")
             and (route.get("reason") != "pending-send" or r["data"]["job"] in route["repair_jobs"])
         ]
         attachments = list(
