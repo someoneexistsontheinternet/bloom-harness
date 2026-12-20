@@ -240,10 +240,15 @@ async def test_real_worker_publishes_exact_declared_batch_without_an_approval_tu
         result = loop.store.json(state["result"])
         assert result["status"] == "published" and result["attention"] is False
         assert len(loop.models.provider.requests) == 1
-        text = Memory(loop.store).read(lead, "lead", result["files"][0])["text"]
+        assert "files" not in result
+        text = Memory(loop.store).read(lead, "lead", result["changed_paths"][0])["text"]
         meta, _ = Records.parse(text)
         assert meta["created_by"] == "lead" and meta["responsible"] == "peer"
         assert meta["task"] == task
+        await loop.notify_jobs()
+        packet = next(p for p in loop.messages.pending(lead) if p["sender"] == "tool:memory")
+        assert len(packet["attachments"]) == 1
+        assert not loop.store.events("model.failed")
         assert not list(loop.agents.path(lead).rglob(".git"))
         with pytest.raises(PermissionError):
             resolve_path(loop.agents.path(lead), "memory/L0.md", write=True)
