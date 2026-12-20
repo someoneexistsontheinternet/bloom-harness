@@ -374,3 +374,39 @@ def test_current_revision_and_projected_files_do_not_replay_all_history(tmp_path
         assert reads and all(number > 0 for number in reads)
     finally:
         loop.store.close()
+
+
+def test_bare_repository_deletion_preserves_history_and_stays_deleted_after_restart(tmp_path):
+    loop, (_, lead, _, _) = workspace(tmp_path)
+    memory = Memory(loop.store)
+    first = memory.publish(
+        lead,
+        "lead",
+        revision(loop),
+        [{"path": "L2/retired.md", "text": "Previous lesson"}],
+        operation="create",
+    )
+    deleted = memory.publish(
+        lead,
+        "lead",
+        first["revision"],
+        [{"path": "L2/retired.md", "text": None}],
+        operation="delete",
+    )
+    assert deleted["status"] == "published"
+    assert (
+        memory.read(lead, "lead", "L2/retired.md", first["revision"])["text"] == "Previous lesson"
+    )
+    with pytest.raises(FileNotFoundError):
+        memory.read(lead, "lead", "L2/retired.md")
+    loop.store.close()
+    reopened = Loop(tmp_path, Scripted())
+    try:
+        assert "L2/retired.md" not in Repository(reopened.store, "lead").paths()
+        assert not (reopened.agents.path(lead) / "memory/L2/retired.md").exists()
+        assert (
+            Repository(reopened.store, "lead").git("rev-list", "--count", Repository.ref).strip()
+            == b"3"
+        )
+    finally:
+        reopened.store.close()

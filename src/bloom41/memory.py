@@ -134,7 +134,15 @@ class Repository:
             for name, text in sorted(changes.items()):
                 note_path(name)
                 if text is None:
-                    self.git("update-index", "--force-remove", "--", name, env=environment)
+                    # Mode-zero index records remove a path without a work tree.
+                    zero = "0" * len(parent or "0" * 40)
+                    self.git(
+                        "update-index",
+                        "-z",
+                        "--index-info",
+                        data=("0 " + zero + "\t" + name + "\0").encode(),
+                        env=environment,
+                    )
                 else:
                     if not isinstance(text, str) or "\0" in text:
                         raise ValueError("Semantic memory must be plain text")
