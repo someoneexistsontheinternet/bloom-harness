@@ -17,6 +17,11 @@ from .tool import discover
 from .turn_notes import batch_tool
 from .inbox import REVIEW_INSTRUCTIONS
 from .reader_watch import READER_REVIEW_INSTRUCTIONS
+from .outbox import Outbox
+from .memory import Memory
+from .memory_view import MemoryView
+from .memory_history import MemoryHistory
+from .memory import Repository
 
 
 class Context:
@@ -25,45 +30,22 @@ class Context:
         self.agents = Agents(store)
         self.expanded_cache = {}
         self.evidence = EvidenceView(store)
+        self.outbox = Outbox(store)
+        self.memories = MemoryView(store)
 
     def memory(self, actor):
-        """Accepted file revisions plus an L2 retrieval index, refreshed only at boundaries."""
-        groups = {}
-        for scope, folder in (
-            (actor.agent, self.agents.path(Actor(actor.agent)) / "memory"),
-            ("shared", self.store.root / "workspace/shared/memory"),
-        ):
-            # Reapply accepted originals after a crash between receipt and file materialization.
-            accepted = {}
-            for row in self.store.events("memory.accepted", scope):
-                accepted[row["data"]["path"]] = row
-            for row in accepted.values():
-                relative = Path(row["data"]["path"])
-                relative = (
-                    Path(*relative.parts[2:]) if scope == "shared" else Path(*relative.parts[1:])
-                )
-                destination = folder / relative
-                raw = self.store.read(row["data"]["source"])
-                if not destination.exists() or destination.read_bytes() != raw:
-                    atomic(destination, raw)
-            records = {}
-            for name in ("L0.md", "L1.md"):
-                path = folder / name
-                records[name] = path.read_text() if path.exists() else ""
-            records["L2_index"] = [
-                {
-                    "path": ("shared/memory/" if scope == "shared" else "memory/")
-                    + str(p.relative_to(folder)),
-                    "sha256": digest(p.read_bytes()),
-                    "bytes": p.stat().st_size,
-                }
-                for p in sorted((folder / "L2").glob("*.md"))
-            ]
-            groups["shared" if scope == "shared" else "private"] = records
-        return groups
+        return Memory(self.store).legacy(actor)
 
     def identity_prefix(self, actor):
         identity = self.agents.get(actor)
+        memory = (
+            self.memories.identity(actor)
+            if self.memories.enabled()
+            else (
+                "Accepted memory (L2 files remain retrievable):\n"
+                + json.dumps(self.memory(actor), ensure_ascii=False)
+            )
+        )
         return {
             "role": "developer",
             "content": "Identity: "
@@ -77,9 +59,41 @@ class Context:
             )
             + "\n"
             + self.agents.delegation_guidance(actor)
-            + "\nAccepted memory (L2 files remain retrievable):\n"
-            + json.dumps(self.memory(actor), ensure_ascii=False),
+            + "\n"
+            + memory,
         }
+
+    @staticmethod
+    def memory_parts(groups):
+        return {
+            scope + "/" + name: value if isinstance(value, str) else encoded(value).decode()
+            for scope, records in groups.items()
+            for name, value in records.items()
+        }
+
+    def memory_updates(self, actor, items, task=None):
+        """Append changed files against the memory actually retained in this view."""
+        if self.memories.enabled():
+            return self.memories.updates(actor, items, task)
+        current = self.memory_parts(self.memory(actor))
+        retained = {}
+        marker = "\nAccepted memory (L2 files remain retrievable):\n"
+        heading = "Accepted memory update: "
+        for item in items:
+            content = item.get("content")
+            if item.get("role") != "developer" or not isinstance(content, str):
+                continue
+            if content.startswith("Identity: ") and marker in content:
+                retained.update(self.memory_parts(json.loads(content.split(marker, 1)[1])))
+            elif content.startswith(heading):
+                name, separator, body = content[len(heading) :].partition("\n")
+                if separator and name in current:
+                    retained[name] = body
+        return [
+            {"role": "developer", "content": heading + name + "\n" + body}
+            for name, body in current.items()
+            if body != retained.get(name, "[]" if name.endswith("/L2_index") else "")
+        ]
 
     def snapshot(self, actor):
         old = self.store.latest("context.snapshot", actor.scope)
@@ -88,6 +102,7 @@ class Context:
         identity = self.agents.get(actor)
         root = self.agents.path(actor)
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        inherited = {}
         if branch:
             seed = branch["data"]["seed"]
             request = self.store.json(seed["request"])
@@ -100,7 +115,11 @@ class Context:
                     + branch["data"]["parent_scope"]
                     + ". Your own Terra is "
                     + self.agents.terra(actor).scope
-                    + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
+                    + (
+                        ". You retain the parent identity and cannot create persistent agents. Use memory to contribute to assigned-task L1; private L0/L2/L3 publication remains with the persistent owner. Your private filesystem root is "
+                        if self.memories.enabled()
+                        else ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
+                    )
                     + str(root)
                     + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. "
                     + self.agents.delegation_guidance(actor),
@@ -109,8 +128,24 @@ class Context:
             instructions = self.request_view(seed["request"]).get(
                 "base_instructions", request["instructions"]
             )
+            native = [
+                {"name": schema.get("name"), "schema": schema}
+                for schema in request.get("tools", [])
+            ]
+            if branch["data"].get("stable_prefix") and batch_tool(native):
+                view = self.request_view(seed["request"])
+                catalog = view.get("instruction_catalog") or self.store.put(
+                    [d["schema"] for d in seed.get("tools", []) if d["name"] != "explain_self"]
+                )
+                inherited = {
+                    "inherited_request": seed["request"],
+                    "instruction_catalog": catalog,
+                    "base_instructions": instructions,
+                }
+                instructions = request["instructions"]
         else:
             prefix = [self.identity_prefix(actor)]
+            prefix += self.memory_updates(actor, prefix)
             instructions = (root / "instructions.md").read_text()
         return self.store.event(
             "context.snapshot",
@@ -121,6 +156,7 @@ class Context:
                 "through": 0,
                 "window": 1_000_000,
                 "profile": identity["profile"],
+                **inherited,
                 "activity": self.request_view(seed["request"]).get("activity", {})
                 if branch
                 else {},
@@ -190,8 +226,16 @@ class Context:
                 for p in self.instruction_inputs(actor, through=history["seq"])
                 if (p["metadata"].get("origin") or p["id"]) == meta["origin"]
             ]
+            frozen = self.store.json(self.snapshot(actor)["data"]["prefix"])
             items = [
-                self.identity_prefix(actor),
+                frozen[0],
+                *[
+                    item
+                    for item in frozen[1:]
+                    if item.get("role") == "developer"
+                    and isinstance(item.get("content"), str)
+                    and self.memories.receipt(item["content"])
+                ],
                 {
                     "role": "developer",
                     "content": "You marked the following delivered message as an answer. "
@@ -644,6 +688,22 @@ class Context:
                     if media == "application/json":
                         try:
                             value = json.loads(raw)
+                            if self.memories.enabled() and package["sender"] in (
+                                "tool:memory",
+                                "tool:read_file",
+                            ):
+                                rendered_memory = (
+                                    self.memories.tool_text(value)
+                                    if package["sender"] == "tool:memory"
+                                    else self.memories.file_text(
+                                        Messages(self.store).resolve(package["recipient"]), value
+                                    )
+                                )
+                                if rendered_memory is not None:
+                                    parts.extend(
+                                        [label, {"type": "input_text", "text": rendered_memory}]
+                                    )
+                                    continue
                             reading = SearchResult.maybe(raw)
                             if modern:
                                 rendered = (
@@ -718,7 +778,36 @@ class Context:
             for d in definitions
         ]
 
-    def request(self, actor, packages, *, extra=(), episode=None, answer=None):
+    def branch_actions(self, snapshot, definitions, items):
+        """Append current branch permissions/edits without changing inherited instructions."""
+        if not snapshot.get("inherited_request"):
+            return []
+        parent = {s["name"]: s for s in self.store.json(snapshot["instruction_catalog"])}
+        current = {d["name"]: d["schema"] for d in definitions if d["name"] != "explain_self"}
+        changes = [s for name, s in current.items() if parent.get(name) != s]
+        heading = "Current branch action capabilities:\n"
+        text = (
+            heading
+            + "Only these actions are available here: "
+            + ", ".join(current)
+            + ". This replaces earlier branch capability notices. Use inherited action "
+            "definitions except for replacements below; explain_self remains the envelope."
+        )
+        if changes:
+            text += "\nReplacement/new action definitions:\n" + encoded(changes).decode()
+        previous = next(
+            (
+                i.get("content")
+                for i in reversed(items)
+                if i.get("role") == "developer"
+                and isinstance(i.get("content"), str)
+                and i["content"].startswith(heading)
+            ),
+            None,
+        )
+        return [] if previous == text else [{"role": "developer", "content": text}]
+
+    def request(self, actor, packages, *, extra=(), episode=None, answer=None, task=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
         reader_review = any(p.get("metadata", {}).get("reader_review") for p in packages)
@@ -735,6 +824,17 @@ class Context:
             )
         )
         previous_readings, previous_activity = readings.copy(), activity.copy()
+        input_start = len(items)
+        items += self.memories.task_update(actor, items, task)
+        if not self.memories.enabled():
+            items += self.memory_updates(actor, items)
+        items += self.branch_actions(snap["data"], definitions, items)
+        boundary = (
+            self.store.by_key("answer-working:" + actor.scope + ":" + answer["subject"])
+            if answer
+            else snap
+        )
+        items += self.outbox.updates(actor, items, after=boundary["data"]["through"])
         details = self.reading_details(items)
         evidence = self.evidence.seen(items) if self.evidence.applies(actor.scope) else None
         for package in packages:
@@ -747,6 +847,8 @@ class Context:
             )
             items.append(incoming)
             details.update(self.reading_details([incoming]))
+        if self.memories.enabled():
+            items += self.memory_updates(actor, items, task)
         items += list(extra)
         profile = snap["data"]["profile"]
         advertised = [] if timing else definitions
@@ -756,8 +858,8 @@ class Context:
             if timing
             else snap["data"]["instructions"]
         )
-        if batch:
-            catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
+        catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
+        if batch and not snap["data"].get("inherited_request"):
             instructions += (
                 "\n\nAction catalog for explain_self.tools_calling: use {name, arguments} entries, "
                 "not standalone native calls. Independent entries launch together. "
@@ -776,22 +878,40 @@ class Context:
             "parallel_tool_calls": not timing and not bool(batch),
         }
         request_source = self.store.put(request)
-        self.store.event(
-            "context.view",
-            actor.scope,
-            {
-                "request": request_source,
-                "base_instructions": snap["data"]["instructions"],
-                "readings": sorted(readings),
-                "new_readings": sorted(readings - previous_readings),
-                "activity": activity,
-                "new_activity": {
-                    k: v for k, v in activity.items() if v > previous_activity.get(k, -1)
+        existing = self.store.by_key("context-view:" + request_source["sha256"])
+        if existing:
+            if existing["subject"] != actor.scope or existing["data"]["request"] != request_source:
+                raise ValueError("Context view belongs to a different native request or actor")
+        else:
+            self.store.event(
+                "context.view",
+                actor.scope,
+                {
+                    "request": request_source,
+                    "input_start": input_start,
+                    "base_instructions": snap["data"].get(
+                        "base_instructions", snap["data"]["instructions"]
+                    ),
+                    "instruction_catalog": snap["data"].get("instruction_catalog")
+                    or self.store.put(catalog),
+                    "readings": sorted(readings),
+                    "new_readings": sorted(readings - previous_readings),
+                    "activity": activity,
+                    "new_activity": {
+                        k: v for k, v in activity.items() if v > previous_activity.get(k, -1)
+                    },
+                    **(
+                        {
+                            "memory": self.memories.seen(items),
+                            "task": task or self.memories.task(items),
+                        }
+                        if self.memories.enabled()
+                        else {}
+                    ),
+                    **({"answer": answer["subject"]} if answer else {}),
                 },
-                **({"answer": answer["subject"]} if answer else {}),
-            },
-            key="context-view:" + request_source["sha256"],
-        )
+                key="context-view:" + request_source["sha256"],
+            )
         return request, definitions
 
     def publish_memory(self, actor, job, arguments):
@@ -844,6 +964,8 @@ class Context:
     async def compact(self, actor, models, *, force=False):
         snap = self.snapshot(actor)
         items = self.working_history(actor)
+        items += self.memory_updates(actor, items)
+        items += self.outbox.updates(actor, items, after=snap["data"]["through"])
         size = count(encoded(visible(items)).decode())
         role = self.agents.get(actor)["role"]
         inputs = len(self.instruction_inputs(actor, after=snap["seq"]))
@@ -889,6 +1011,17 @@ class Context:
             "reasoning": {"effort": profile["effort"]},
             "include": ["reasoning.encrypted_content"],
         }
+        semantic_history = self.memories.enabled() and not actor.branch and role in ("astra", "sol")
+        if semantic_history:
+            body["instructions"] += (
+                " This same owning response also supplies your private semantic history. "
+                "You may use three Markdown sections: ## Working memo, ## Recent event, "
+                "and ## Reusable lessons. The working memo preserves current context; the recent "
+                "event briefly records what meaningfully happened; lessons retain only useful "
+                "learning with applicability and qualifications (write None when there is none). "
+                "Reference exact originals instead of copying raw logs or images. No separate "
+                "summary call is required, and open parent questions/current findings remain in L1."
+            )
         # A completed purchase survives an interruption before snapshot adoption,
         # including an explicit operator resume or a new projection policy.
         for stamp in [0, *(r["seq"] for r in self.store.events("actor.resumed", actor.scope))]:
@@ -914,19 +1047,28 @@ class Context:
         )
         response = await models.call(actor, body, call_id=call_id, purpose="compact", profile=role)
         memo = final_text(response)
+        memory_task = self.memories.task(items)
+        history_payload = None
+        if semantic_history:
+            memo, history_payload = MemoryHistory.compaction_payload(memo, memory_task)
 
         def reject(reason):
+            data = {
+                "call": call_id,
+                "through": through,
+                "reason": reason,
+                "input_tokens": size,
+                "original_retained": True,
+            }
+            key = "compaction-rejected:" + call_id
+            previous = self.store.by_key(key)
+            if previous and previous["data"] != data:
+                key += ":" + digest(encoded(data))[:16]
             self.store.event(
                 "context.compaction_rejected",
                 actor.scope,
-                {
-                    "call": call_id,
-                    "through": through,
-                    "reason": reason,
-                    "input_tokens": size,
-                    "original_retained": True,
-                },
-                key="compaction-rejected:" + call_id,
+                data,
+                key=key,
             )
             return False
 
@@ -941,6 +1083,8 @@ class Context:
         )
         initial = self.store.json(snap["data"]["prefix"])
         identity = initial[0] if actor.branch else self.identity_prefix(actor)
+        memory_base = [identity]
+        memory_base += self.memories.task_update(actor, memory_base, memory_task)
         branch_instruction = (
             [
                 i
@@ -953,7 +1097,8 @@ class Context:
             else []
         )
         prefix = [
-            identity,
+            *memory_base,
+            *self.memory_updates(actor, memory_base, memory_task),
             *branch_instruction,
             {"role": "user", "content": "Owner-approved working memo:\n" + memo},
             *protected,
@@ -961,6 +1106,65 @@ class Context:
         working_tokens = count(encoded(visible(prefix)).decode())
         if not force and working_tokens >= size:
             return reject("working context did not shrink")
+        history = None
+        if semantic_history:
+            adoption_key = "compaction-adoption:" + call_id
+            adoption = self.store.by_key(adoption_key)
+            if not adoption:
+                history_path = "history/" + f"{through:012d}.json"
+                adoption = self.store.event(
+                    "context.compaction_adoption",
+                    actor.scope,
+                    {
+                        "prefix": self.store.put(prefix),
+                        "working_tokens": working_tokens,
+                        "expected_memory": Repository(self.store, actor.agent).version()[
+                            "revision"
+                        ],
+                        "task": memory_task,
+                        "payload": history_payload,
+                        "references": (
+                            [history_path]
+                            if (self.agents.path(actor) / history_path).is_file()
+                            else []
+                        )
+                        + ["context snapshot " + snap["key"]],
+                    },
+                    key=adoption_key,
+                )
+            data = adoption["data"]
+            prefix, working_tokens = self.store.json(data["prefix"]), data["working_tokens"]
+            try:
+                history = MemoryHistory(self.store).closeout(
+                    actor,
+                    actor.agent,
+                    data["expected_memory"],
+                    data["task"],
+                    {**data["payload"], "references": data["references"]},
+                    operation="history_" + call_id,
+                    turn=call_id,
+                )
+            except (ValueError, OSError, RuntimeError) as exc:
+                # Keep the complete original context. This optional failed
+                # rebuild must not prevent ordinary response/message delivery.
+                return reject("semantic history publication deferred: " + str(exc))
+            prefix = [
+                *prefix,
+                {
+                    "role": "developer",
+                    "content": "Semantic history saved: "
+                    + history["episode"]
+                    + " @ "
+                    + history["revision"]
+                    + ". Recent event: "
+                    + history["event"]
+                    + (". Lessons: " + ", ".join(history["lessons"]) if history["lessons"] else "")
+                    + ".",
+                },
+            ]
+            working_tokens = count(encoded(visible(prefix)).decode())
+            if not force and working_tokens >= size:
+                return reject("working context did not shrink")
         self.store.event(
             "context.snapshot",
             actor.scope,
@@ -973,6 +1177,7 @@ class Context:
                 "working_tokens": working_tokens,
                 "readings": [],
                 "activity": {},
+                **({"semantic_history": history} if history else {}),
             },
             key="compaction:" + call_id,
         )

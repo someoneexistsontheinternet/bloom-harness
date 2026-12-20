@@ -43,17 +43,25 @@ def test_request_exposes_one_entry_point_and_the_actual_scoped_action_catalog(tm
             catalog = json.loads(request["instructions"].rsplit("\n", 1)[1])
             assert catalog == [d["schema"] for d in definitions if d["name"] != "explain_self"]
             assert ("create_agent" in {d["name"] for d in catalog}) == (actor == Actor("astra"))
-        # A branch gets its current catalog once, with its own reduced authority.
+        # A branch keeps the inherited request prefix and appends its reduced authority.
         request, definitions = loop.context.request(Actor("astra"), [])
+        parent = request
         branch = loop.agents.fork(
             Actor("astra"),
             "branch-catalog",
             {"request": loop.store.put(request), "tools": definitions},
             "Inspect a source",
         )
-        request, _ = loop.context.request(branch, [])
+        request, scoped = loop.context.request(branch, [])
         assert request["instructions"].count("Action catalog for explain_self.tools_calling") == 1
-        assert '"name":"create_agent"' not in request["instructions"]
+        assert request["instructions"] == parent["instructions"]
+        assert "create_agent" not in {d["name"] for d in scoped}
+        assert any(
+            i.get("role") == "developer"
+            and isinstance(i.get("content"), str)
+            and i["content"].startswith("Current branch action capabilities:")
+            for i in request["input"]
+        )
         # Historical informational schemas still expose their original calling interface.
         path = loop.agents.path(Actor("lead")) / "tools/explain_self.py"
         path.write_text(

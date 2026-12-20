@@ -174,6 +174,9 @@ class Store:
     def by_key(self, key):
         return self.decode(self.db.execute("SELECT * FROM events WHERE key=?", (key,)).fetchone())
 
+    def at(self, seq):
+        return self.decode(self.db.execute("SELECT * FROM events WHERE seq=?", (seq,)).fetchone())
+
     def events(self, kind=None, subject=None, *, after=0):
         terms, args = ["seq>?"], [after]
         for name, value in (("kind", kind), ("subject", subject)):
