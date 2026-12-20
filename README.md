@@ -2,6 +2,132 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Task entry starts local L2 recall beside the owner's ordinary work. One standalone
+job per owner/task is reused by its forks. Across the entire user task there is at
+most one Luna selection purchase; empty memory, a sole match, or an already-used
+allowance stays local. Selection admits whole qualified notes within 16k candidate
+tokens/18k request tokens, returns at most six IDs within 2,048 output tokens and
+45 seconds, and never retries or asks Terra to review. Failed selection falls back
+to explicitly identified local results. Corrections/deletions replace recalled
+versions at normal context boundaries. This conservative global purchase limit is
+the current default, not a claim about optimal recall quality.
+
+Semantic owners can close out meaningful work in one `memory` batch: an L3 episode,
+an L2 event, optional scoped lessons and explicit retired-task pointers. Other tasks
+and current claims remain in L1. Owner compaction can author those notes in its
+existing response; it adds no summarizer call. Publication and snapshot adoption
+recover independently from their receipts. A failed history publication retains
+the complete original context so ordinary work can continue. Raw requests, native
+history and images remain outside memory Git.
+
+Semantic memory now reaches normal context boundaries as Markdown: the owner's L0
+and the current task's authorized L1 notes. Later edits use a small exact diff when
+its full base is actually retained, otherwise a complete note. Compaction, answer
+views and restart reconstruct this exposure from receipts and retained text; a
+prepared view or attachment handle alone does not count as read. Complete memory
+tool/file reads use the same presentation. No publication wakes every collaborator,
+and Terra receives no automatic board dump. Shared claims reuse authorized saved
+evidence grants; unavailable/private sources are flagged without blocking the note
+or commissioning a reader. Explicit note snapshots carry usable public evidence
+references without granting access to the owner's live private repository.
+
+Fresh CLI `init` workspaces use semantic memory; `--memory-format legacy init`
+explicitly retains the older format. Existing workspaces keep their recorded format.
+The standalone `memory` tool lists/reads/searches scoped notes, inspects history,
+publishes atomic note/record batches and explicitly shares selected reads. Publications
+require the caller's exact completed action; ordinary file/shell writes cannot
+bypass the memory boundary. Unrelated concurrent note edits can merge, while a
+changed target note rejects a stale write. Restoring an older note or claim creates
+a new attributed commit. Git/receipt/projection interruptions recover without a
+new model call or duplicate commit. Role contracts select format-specific guidance:
+Sol owns shared project L1, Astra interaction/coordination, and forks contribute to
+assigned L1. Raw role files retain the legacy contract for historical compatibility;
+`scripts/export_steering.py` prints both effective variants.
+
+For an idle legacy workspace, `memory prepare-migration` creates verified private
+copies and a readable source-to-destination manifest. Inspect it, then explicitly
+run `memory activate-migration --migration ID`. Existing files remain readable;
+old L1 is preserved as active legacy commitments, and old L2 is imported under L3
+as unclassified history, not automatically endorsed as lessons. Changed files,
+custom conflicting tools, active runners and unsettled work prevent activation.
+An interrupted accepted activation is resumed with the same ID. Frozen native
+requests remain unchanged and receive a recorded format update on continuation.
+
+`memory status` distinguishes published revisions from views in completed model
+requests. `memory history --owner NAME [--path NOTE]` shows authorship and changes;
+`memory read --owner NAME --path NOTE [--revision mN]` retrieves exact versions.
+These operator commands make no model calls. Git and migration copies remain under
+private `control/`, separate from the source repository and raw DRAM payloads.
+
+L1 records distinguish tasks (details, completion criteria, responsibility and
+status) from claims (statement, justification and status). Their content is ordinary
+Markdown. The preparation layer stamps the authenticated creator/editor, preserves
+the responsible agent separately and links the prior revision. Completing a child
+changes that record alone; it does not resolve its parent or discard a useful
+claim. Preparation receipts are drafts until the Git publication API commits them.
+
+Newly prepared turns retain a stable task ID alongside the original message ID.
+`tasks` lists recorded roots and assignments; `post 'More detail' --task t123`
+refines an existing task. Unmarked user messages retain the existing new-origin
+behavior. Peer updates cannot grant task membership. Leaf membership follows its
+seed turn or an actual authorized assignment, not later work assigned to its owner.
+The memory permission layer allows collaborators on the same task to edit that
+task's L1 notes. Private L0/L2/L3 publication stays with the persistent owner;
+cross-owner reads of L2/L3 need explicit owner sharing. Terra is read-only.
+
+The semantic-memory module provides nested Markdown L0–L3 repositories: self,
+current collaborative work, recent events/lessons, and detailed project history.
+Private Git objects live under `control/memory/`, outside tool read roots and the
+application repository. Exact raw history/evidence remains DRAM. Published versions
+have short `m` references, scoped historical reads and local text search. Repository
+initialization is recoverable across a Git-publication/journal interruption.
+This foundation does not automatically migrate or activate new memory in existing
+workspaces; the compatibility reader preserves their original file meanings.
+
+Ordinary turns and post-answer continuations use the same frozen identity/memory
+base. Changed accepted memory files append at the next normal input boundary;
+only files differing from the actual retained view are included. Forks keep the
+exact parent prefix and receive subsequent owner updates by the same mechanism.
+Compaction sees those updates and adopts them without rewriting prior requests.
+
+New executable-batch forks keep their parent's request instructions and inherited
+native input intact. Their reduced action capabilities and later tool-definition
+changes append to context instead of rewriting the inherited catalog. Runtime
+permissions still prevent leaf forks and persistent-agent creation. Historical
+forks keep their original catalog policy. Exact prefix preservation is verified
+offline; actual provider cache credits require a separate controlled measurement.
+
+Safari failures quarantine the affected capture window while healthy windows keep
+serving pages. Waiting callers resume when surviving slots become free, or fail
+explicitly when no usable window remains. A rejected reset can retry the exact
+HTTP-root spelling with a trailing slash, using the same native anchor, layout,
+lease and URL checks; arbitrary redirects and foreign leases remain protected.
+Known Safari error pages are reported promptly as failed captures. Cleanup still
+preserves genuinely modified windows and reports that limitation explicitly.
+Short pages also retain their native image at document end, where the old fixed
+bottom margin requested an impossible extra scroll and discarded the whole image.
+Coverage records explicitly mark native rounded corners when they must be included.
+
+New turns record outgoing delivery intentions before launching sends. Subsequent
+inputs show concise receipt updates—pending, delivered, failed, cancelled or
+uncertain—without repeating authored prose or waking an agent to acknowledge them.
+Detailed receipts live in the author's `outbound/receipts/`. `deliveries --audit`
+checks those intentions against actual message receipts, including suppressed
+finals that created no tool job; a completed model/tool alone does not prove delivery.
+An explicitly failed send does not silently reroute its body to the default recipient.
+Historical turns remain unchanged and are outside this new ledger's coverage.
+
+New turns treat urgent input as attention, without cancelling an in-flight
+decision's outgoing messages or queued tools. Explicit supersession names recorded
+turn/task IDs and a reason, and is accepted only from the user or recipient's
+authorized owner. For example, `post 'Stop this investigation' --to sol-markets
+--supersede-task frmi-question` revokes that recipient's unstarted effects for the
+named task. Agent messages can carry `supersedes: {tasks: [ID], reason: ...}` in
+their final-field header. Already-started effects retain their receipts and use
+the ordinary explicit job-cancellation path. New unrelated questions and peer
+reviews do not implicitly cancel earlier work. Historical prepared turns retain
+their recorded/legacy policy; no old missing message is automatically replayed.
+
 If a new user instruction arrives alongside earlier results, the latest user
 message sets the task for that turn, including the objective sent to readers.
 An explicit origin on that instruction is preserved. Without a user message,

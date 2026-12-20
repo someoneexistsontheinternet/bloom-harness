@@ -75,11 +75,16 @@ class Agents:
         secret = self.store.control / "master.key"
         if not secret.exists():
             atomic(secret, secrets.token_bytes(32))
-        shared = self.store.root / "workspace/shared/memory"
-        (shared / "L2").mkdir(parents=True, exist_ok=True)
-        for name in ("L0.md", "L1.md"):
-            if not (shared / name).exists():
-                atomic(shared / name, b"")
+        from .memory import Memory, configure
+
+        if configure(self.store) == "semantic":
+            Memory(self.store).initialize("shared")
+        else:
+            shared = self.store.root / "workspace/shared/memory"
+            (shared / "L2").mkdir(parents=True, exist_ok=True)
+            for name in ("L0.md", "L1.md"):
+                if not (shared / name).exists():
+                    atomic(shared / name, b"")
 
     def path(self, actor):
         actor = Actor(actor) if isinstance(actor, str) else actor
@@ -252,13 +257,17 @@ class Agents:
         return data
 
     def materialize(self, actor, data, *, source=None):
+        from .memory import Memory, configure
+        from .memory_guidance import role_text
+
+        semantic = configure(self.store) == "semantic"
         root = self.path(actor)
         for folder in ("tools", "inbox", "outbound", "history", "work", "scratch", "sources"):
             (root / folder).mkdir(parents=True, exist_ok=True)
         memory = root / "memory"
         if actor.branch and not memory.exists() and not memory.is_symlink():
             memory.symlink_to(self.path(actor.agent) / "memory", target_is_directory=True)
-        if not actor.branch:
+        if not actor.branch and not semantic:
             (memory / "L2").mkdir(parents=True, exist_ok=True)
         atomic(
             root / "identity.toml",
@@ -271,15 +280,21 @@ class Agents:
         if not (root / "instructions.md").exists():
             atomic(
                 root / "instructions.md",
-                instructions.read_bytes()
-                if instructions.exists()
-                else data["responsibility"].encode(),
+                role_text(
+                    instructions.read_text() if instructions.exists() else data["responsibility"],
+                    data["role"],
+                    semantic,
+                ).encode(),
             )
         allowed = (
             CONTEXT_TOOLS
             if data["role"] in ("terra", "luna")
             else BASE_TOOLS + (["create_agent"] if actor == Actor("astra") else [])
         )
+        if semantic and data["role"] in ("astra", "sol", "terra"):
+            allowed = [*allowed, "memory"]
+        if semantic and data["role"] in ("astra", "sol"):
+            allowed = [*allowed, "memory_recall"]
         origin = source / "tools" if source else resource_directory("bundled")
         if not self.store.by_key("tools-seeded:" + actor.scope):
             for name in allowed:
@@ -293,7 +308,9 @@ class Agents:
                 {"names": [p.stem for p in sorted((root / "tools").glob("*.py"))]},
                 key="tools-seeded:" + actor.scope,
             )
-        for name in () if actor.branch else ("L0.md", "L1.md"):
+        if not actor.branch and semantic and data["role"] in ("astra", "sol"):
+            Memory(self.store).initialize(actor.agent)
+        for name in () if actor.branch or semantic else ("L0.md", "L1.md"):
             path = root / "memory" / name
             if not path.exists():
                 atomic(path, b"")
@@ -310,6 +327,9 @@ class Agents:
             "seed": seed,
             "question": question,
         }
+        previous = self.store.latest("branch.created", branch)
+        if not previous or "stable_prefix" in previous["data"]:
+            record["stable_prefix"] = previous["data"]["stable_prefix"] if previous else True
         self.store.event("branch.created", branch, record, key="branch:" + branch)
         self.materialize(actor, data, source=self.path(principal))
         if seed.get("tools"):

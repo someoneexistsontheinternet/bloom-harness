@@ -99,3 +99,55 @@ async def test_timing_scopes_do_not_mix_parallel_pages():
     assert first["native"][0]["action"] == "first"
     assert second["native"][0]["action"] == "second"
     assert "args" not in first["native"][0]
+
+
+async def test_short_page_retains_its_native_image_when_it_cannot_scroll(tmp_path, monkeypatch):
+    async def command(*args, **kwargs):
+        if str(args[0]) == "/usr/sbin/screencapture":
+            Path(args[-1]).write_bytes(b"native fixture")
+            return b""
+        job = json.loads(Path(args[1]).read_text())
+        Path(job["output"]).write_bytes(b"composed fixture")
+        return json.dumps(
+            {"width": job["width"], "height": sum(p["outputHeight"] for p in job["parts"])}
+        ).encode()
+
+    monkeypatch.setattr("bloom_safari.safari.command", command)
+
+    class ShortPage(Safari):
+        async def bridge(self, action, *args):
+            assert action == "resize"
+
+        async def navigate(self, url):
+            self.last_url = url
+
+        async def image_helper(self):
+            return Path("compose")
+
+        async def metrics(self):
+            return {
+                "url": self.last_url,
+                "width": 512,
+                "height": 898,
+                "outerHeight": 950,
+                "dpr": 1,
+                "page_height": 898,
+                "scroll_y": 0,
+            }
+
+        async def evaluate(self, mode, **options):
+            if mode == "scroll":
+                return {}  # A page shorter than its viewport cannot scroll.
+            return {
+                "url": self.last_url,
+                "status": "ok",
+                "text": "The complete short page.",
+                "page_height": 898,
+            }
+
+    result = await ShortPage(tmp_path, "short").capture("https://example.test/short", tmp_path)
+    assert result["status"] == "ok" and result["images"]
+    assert result["images"][0]["height"] == 898
+    assert result["capture_coverage"][-1]["end_y"] == 898
+    assert result["capture_coverage"][-1]["bottom_corners_included"]
+    assert not result["more_below"]
