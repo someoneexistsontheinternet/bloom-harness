@@ -223,6 +223,11 @@ def main():
     sub.add_parser("status")
     sub.add_parser("usage")
     sub.add_parser("reindex")
+    storage = sub.add_parser(
+        "storage",
+        help="Inspect, losslessly pack, or materialize API payloads; maintenance requires an idle workspace",
+    )
+    storage.add_argument("operation", choices=("status", "pack", "materialize"))
     sub.add_parser("tasks", help="Inspect stable task origins and recorded assignments")
     memory = sub.add_parser(
         "memory", help="Inspect semantic revisions/exposure or explicitly migrate legacy memory"
@@ -299,7 +304,7 @@ def main():
         store = Store(args.root)
         try:
             configure(store, args.evidence_view)
-            if args.command != "memory":
+            if args.command not in ("memory", "storage"):
                 selected_memory = args.memory_format
                 if (
                     args.command == "init"
@@ -473,6 +478,10 @@ def main():
                         indent=2,
                     )
                 )
+            elif args.command == "storage":
+                from .payloads import maintain
+
+                print(json.dumps(maintain(store, args.operation), indent=2))
             elif args.command == "reindex":
                 store.sync(rebuild=True)
                 print(json.dumps({"events": len(store.events()), "status": "rebuilt_from_files"}))

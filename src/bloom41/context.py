@@ -152,7 +152,7 @@ class Context:
             "context.snapshot",
             actor.scope,
             {
-                "prefix": self.store.put(prefix),
+                "prefix": self.store.put_payload(prefix),
                 "instructions": instructions,
                 "through": 0,
                 "window": 1_000_000,
@@ -270,7 +270,7 @@ class Context:
                     "answer": package["id"],
                     "origin": meta["origin"],
                     "through": history["seq"],
-                    "prefix": self.store.put(items),
+                    "prefix": self.store.put_payload(items),
                 },
                 key=key,
             )
@@ -355,7 +355,11 @@ class Context:
             view = self.store.by_key(key) or self.store.event(
                 "context.working",
                 actor.scope,
-                {"episode": episode, "prefix": self.store.put(items), "snapshot": snap["key"]},
+                {
+                    "episode": episode,
+                    "prefix": self.store.put_payload(items),
+                    "snapshot": snap["key"],
+                },
                 key=key,
             )
             # Other requests may finish while this one waits for a tool. Its
@@ -397,7 +401,7 @@ class Context:
             )
 
     def append(self, actor, items, *, key, episode=None):
-        ref = self.store.put(items)
+        ref = self.store.put_payload(items)
         row = self.store.by_key(key)
         if row:
             if (
@@ -903,7 +907,7 @@ class Context:
             "include": ["reasoning.encrypted_content"],
             "parallel_tool_calls": not timing and not bool(batch),
         }
-        request_source = self.store.put(request)
+        request_source = self.store.put_payload(request)
         existing = self.store.by_key("context-view:" + request_source["sha256"])
         if existing:
             if existing["subject"] != actor.scope or existing["data"]["request"] != request_source:
@@ -1066,7 +1070,7 @@ class Context:
             {
                 "snapshot": snap["key"],
                 "through": through,
-                "request": self.store.put(body),
+                "request": self.store.put_payload(body),
                 "call": call_id,
             },
             key="compaction-plan:" + call_id,
@@ -1142,7 +1146,7 @@ class Context:
                     "context.compaction_adoption",
                     actor.scope,
                     {
-                        "prefix": self.store.put(prefix),
+                        "prefix": self.store.put_payload(prefix),
                         "working_tokens": working_tokens,
                         "expected_memory": Repository(self.store, actor.agent).version()[
                             "revision"
@@ -1196,10 +1200,10 @@ class Context:
             actor.scope,
             {
                 **snap["data"],
-                "prefix": self.store.put(prefix),
+                "prefix": self.store.put_payload(prefix),
                 "through": through,
                 "approval": models.completion(call_id)["key"],
-                "original": self.store.put(items),
+                "original": self.store.put_payload(items),
                 "working_tokens": working_tokens,
                 "readings": [],
                 "activity": {},
