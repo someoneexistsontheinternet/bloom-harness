@@ -23,6 +23,7 @@ from .evidence_view import configure
 from .tasks import Tasks
 from .memory import Memory, Repository, configure as configure_memory
 from .memory_history import MemoryHistory
+from .memory_recall import MemoryRecall
 
 
 class Loop:
@@ -53,9 +54,11 @@ class Loop:
         for row in self.store.events("branch.created"):
             self.agents.create_terra(Actor(row["data"]["owner"], row["subject"]))
         self.context = Context(self.store)
+        self.memory_recall = MemoryRecall(self.store)
         self.outbox = self.context.outbox
         self.messages = Messages(self.store)
         self.models = Models(self.store, provider)
+        self.memory_recall.recover(self.models)
         self.reader_locks = {}
         self.jobs = Jobs(self.store, trusted_tools=trusted_tools)
         self.inbox = Inbox(self.store, self.jobs)
@@ -71,6 +74,7 @@ class Loop:
                 "fork_self": self.fork_api,
                 "memory_write": self.memory_api,
                 "memory": self.semantic_memory_api,
+                "memory_recall": self.recall_api,
                 "explain_self": self.explanation_api,
             }
         )
@@ -93,6 +97,8 @@ class Loop:
         ]
 
     def turn(self, ident):
+        if ident is None:
+            return None
         row = self.store.latest("turn.state", ident)
         return row["data"] if row else None
 
@@ -427,6 +433,9 @@ class Loop:
         ):
             raise PermissionError("Memory approval is not the owner's exact declared edit call")
         return self.context.publish_memory(actor, job, args)
+
+    async def recall_api(self, actor, job, args):
+        return await self.memory_recall.run(actor, job, args["task"], self.models)
 
     async def semantic_memory_api(self, actor, job, args):
         if configure_memory(self.store) != "semantic":
@@ -785,7 +794,10 @@ class Loop:
                 attachments = [
                     self.store.by_key(i)["data"] for i in [item["id"], *item.get("related", [])]
                 ]
-                source_turn = self.turn(job["turn"]) if job.get("turn") else None
+                recall = self.store.by_key("memory-recall-job:" + job["id"])
+                source_turn = self.turn(
+                    job.get("turn") or (recall or {}).get("data", {}).get("turn")
+                )
                 self.messages.deliver(
                     "tool:" + job["name"],
                     actor.scope,
@@ -959,11 +971,14 @@ class Loop:
         return cancelled
 
     def admit_job(self, job):
-        turn = self.turn(job.get("turn"))
+        recall = self.store.by_key("memory-recall-job:" + job["id"])
+        turn = self.turn(job.get("turn") or (recall or {}).get("data", {}).get("turn"))
         if not turn:
             return True
         if self.preempted(self.jobs.actor(job), turn):
             return False
+        if recall:
+            return True
         return True if turn.get("status", "completed") == "completed" else None
 
     def actor_blocked(self, actor):
@@ -1097,6 +1112,7 @@ class Loop:
                 )
                 self.save_turn(turn)
             if turn["status"] == "prepared":
+                self.memory_recall.schedule(actor, turn.get("task"), turn["id"], self.jobs)
                 response = await self.models.call(
                     actor,
                     self.store.json(turn["request"]),

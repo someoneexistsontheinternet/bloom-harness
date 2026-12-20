@@ -110,7 +110,7 @@ def private_sources(store):
             refs += [
                 data.get(field) for field in ("request", "response", "items", "prefix", "original")
             ]
-        if kind == "job.state" and data.get("name") == "memory":
+        if kind == "job.state" and data.get("name") in ("memory", "memory_recall"):
             refs.append(data.get("result"))
         if kind == "attachment.prepared" and data.get("provenance", {}).get("path"):
             path = Path(data["provenance"]["path"])

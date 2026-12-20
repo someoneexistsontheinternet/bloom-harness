@@ -2,6 +2,16 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Task entry starts local L2 recall beside the owner's ordinary work. One standalone
+job per owner/task is reused by its forks. Across the entire user task there is at
+most one Luna selection purchase; empty memory, a sole match, or an already-used
+allowance stays local. Selection admits whole qualified notes within 16k candidate
+tokens/18k request tokens, returns at most six IDs within 2,048 output tokens and
+45 seconds, and never retries or asks Terra to review. Failed selection falls back
+to explicitly identified local results. Corrections/deletions replace recalled
+versions at normal context boundaries. This conservative global purchase limit is
+the current default, not a claim about optimal recall quality.
+
 Semantic owners can close out meaningful work in one `memory` batch: an L3 episode,
 an L2 event, optional scoped lessons and explicit retired-task pointers. Other tasks
 and current claims remain in L1. Owner compaction can author those notes in its
@@ -18,7 +28,8 @@ prepared view or attachment handle alone does not count as read. Complete memory
 tool/file reads use the same presentation. No publication wakes every collaborator,
 and Terra receives no automatic board dump. Shared claims reuse authorized saved
 evidence grants; unavailable/private sources are flagged without blocking the note
-or commissioning a reader. L2 recall remains a separate integration step.
+or commissioning a reader. Explicit note snapshots carry usable public evidence
+references without granting access to the owner's live private repository.
 
 Fresh workspaces can opt into semantic memory with `--memory-format semantic init`.
 The standalone `memory` tool lists/reads/searches scoped notes, inspects history,

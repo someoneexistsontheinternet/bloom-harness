@@ -333,7 +333,7 @@ class Jobs:
         handler = self.handlers.get(action)
         if handler is None:
             raise PermissionError("API capability is not available: " + action)
-        if action not in ("model", "service"):
+        if action not in ("model", "service", "memory_recall"):
             return await handler(self.actor(job), job, arguments)
         # Nested tools run inside their root executor. A remote wait releases
         # that executor's local launch budget, without adding a model slot gate.
@@ -394,7 +394,10 @@ class Jobs:
         owned = self.effect_scope(job_id)
         if any(self.pending_effects.get(ident) for ident in owned):
             return True
-        for row in self.store.events("reader.planned"):
+        for row in [
+            *self.store.events("reader.planned"),
+            *self.store.events("memory.recall_purchase"),
+        ]:
             if row["data"]["job"] not in owned:
                 continue
             root = row["data"]["call"]

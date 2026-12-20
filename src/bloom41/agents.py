@@ -290,6 +290,8 @@ class Agents:
         )
         if semantic and data["role"] in ("astra", "sol", "terra"):
             allowed = [*allowed, "memory"]
+        if semantic and data["role"] in ("astra", "sol"):
+            allowed = [*allowed, "memory_recall"]
         origin = source / "tools" if source else resource_directory("bundled")
         if not self.store.by_key("tools-seeded:" + actor.scope):
             for name in allowed:

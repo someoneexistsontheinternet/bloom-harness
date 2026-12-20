@@ -230,6 +230,40 @@ class MemoryView:
                 missing.append(ref)
         return missing
 
+    def reference_files(self, actor, text):
+        """Explicit note snapshots carry usable public dependencies, not private history."""
+        private = private_sources(self.store)
+
+        def check(ref, seen):
+            path = resolve_path(
+                self.agents.path(actor), ref, read_roots=self.agents.read_roots(actor)
+            )
+            metadata = json.loads(path.with_name(path.name + ".json").read_bytes())
+            if metadata["sha256"] in private:
+                raise PermissionError("Private memory dependency")
+            if metadata["sha256"] in seen:
+                return
+            seen.add(metadata["sha256"])
+            links = list(metadata.get("links", []))
+            reading = (
+                SearchResult.maybe(path.read_bytes())
+                if metadata.get("media") == "application/json"
+                else None
+            )
+            if reading:
+                links += reading.record()["reference_files"]
+            for link in dict.fromkeys(links):
+                check(link, seen)
+
+        result = []
+        for ref in dict.fromkeys(MENTION.findall(text)):
+            try:
+                check(ref, set())
+                result.append(ref)
+            except (ValueError, OSError, KeyError, TypeError):
+                continue
+        return result
+
     def frame(self, actor, record, *, previous=None, current=True):
         self.memory.authorize(actor, record["owner"], record["path"])
         source = record["source"]
@@ -291,11 +325,20 @@ class MemoryView:
             return []
         task = task or self.task(items)
         known, updates = self.seen(items), []
+        recalled = {}
+        row = self.store.by_key("memory-recall:" + actor.agent + ":" + str(task) + ":done")
+        if row and task and Tasks(self.store).member(actor, task):
+            for selected in row["data"]["paths"]:
+                recalled.setdefault(selected["owner"], set()).add(selected["path"])
         owners = [a["id"] for a in self.agents.all() if a["role"] in ("astra", "sol")]
         for owner in [*owners, "shared"]:
-            for path, record in self.states(owner, paths=["L0.md"], task=task).items():
-                selected = (path == "L0.md" and owner in (actor.agent, "shared")) or (
-                    task and path.startswith("L1/" + task + "/")
+            for path, record in self.states(
+                owner, paths=["L0.md", *recalled.get(owner, ())], task=task
+            ).items():
+                selected = (
+                    (path == "L0.md" and owner in (actor.agent, "shared"))
+                    or (task and path.startswith("L1/" + task + "/"))
+                    or path in recalled.get(owner, ())
                 )
                 if not selected:
                     continue
@@ -335,6 +378,7 @@ class MemoryView:
             "revision": note["revision"],
             "text": item["content"],
             "memory_view": ident,
+            "reference_files": self.reference_files(actor, note["text"]),
         }
 
     def tool_text(self, value):

@@ -688,22 +688,44 @@ class Context:
                     if media == "application/json":
                         try:
                             value = json.loads(raw)
-                            if self.memories.enabled() and package["sender"] in (
-                                "tool:memory",
-                                "tool:read_file",
-                            ):
-                                rendered_memory = (
-                                    self.memories.tool_text(value)
-                                    if package["sender"] == "tool:memory"
-                                    else self.memories.file_text(
+                            if self.memories.enabled():
+                                rendered_memory = self.memories.tool_text(value)
+                                if (
+                                    rendered_memory is None
+                                    and package["sender"] == "tool:read_file"
+                                ):
+                                    rendered_memory = self.memories.file_text(
                                         Messages(self.store).resolve(package["recipient"]), value
                                     )
-                                )
                                 if rendered_memory is not None:
                                     parts.extend(
                                         [label, {"type": "input_text", "text": rendered_memory}]
                                     )
                                     continue
+                                if isinstance(value, dict) and value.get("memory_recall") is True:
+                                    notes = [
+                                        self.memories.tool_text(note)
+                                        for note in value.get("notes", [])
+                                    ]
+                                    if notes and all(text is not None for text in notes):
+                                        parts.extend(
+                                            [
+                                                label,
+                                                *(
+                                                    {"type": "input_text", "text": text}
+                                                    for text in notes
+                                                ),
+                                            ]
+                                        )
+                                        if value.get("changes"):
+                                            parts.append(
+                                                {
+                                                    "type": "input_text",
+                                                    "text": "Recall updates: "
+                                                    + "; ".join(value["changes"]),
+                                                }
+                                            )
+                                        continue
                             reading = SearchResult.maybe(raw)
                             if modern:
                                 rendered = (
