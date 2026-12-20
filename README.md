@@ -2,6 +2,13 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+L1 records distinguish tasks (details, completion criteria, responsibility and
+status) from claims (statement, justification and status). Their content is ordinary
+Markdown. The preparation layer stamps the authenticated creator/editor, preserves
+the responsible agent separately and links the prior revision. Completing a child
+changes that record alone; it does not resolve its parent or discard a useful
+claim. Preparation receipts are drafts until the Git publication API commits them.
+
 Newly prepared turns retain a stable task ID alongside the original message ID.
 `tasks` lists recorded roots and assignments; `post 'More detail' --task t123`
 refines an existing task. Unmarked user messages retain the existing new-origin

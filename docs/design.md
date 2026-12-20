@@ -1,5 +1,14 @@
 # The v4.1 implementation contract
 
+Collaborative L1 task/claim documents use small attributed YAML headers and freeform
+Markdown detail, criteria or justification. Creator, current editor and responsible
+agent are distinct. Short w/c item IDs derive from durable preparation receipts;
+models cannot supply authorship or prior-revision fields. Updates retain exact
+previous text and its edit receipt, including arbitrary Markdown subsections.
+Parent/related links do not propagate completion: an investigated subquestion can
+close while its parent stays open and its qualified finding remains in L1. Preparing
+a document is not publishing or accepting it; coherent Git publication is separate.
+
 Task roots use stable workspace-local t-identifiers over original instruction
 receipts. An explicit continuation retains its root; unrelated new instructions
 get distinct roots even when old results arrive in the same batch. Original

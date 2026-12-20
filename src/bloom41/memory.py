@@ -6,6 +6,7 @@ import os
 from pathlib import Path, PurePosixPath
 import subprocess
 import uuid
+import yaml
 
 from .agents import Actor, Agents
 from .store import atomic, digest, identifier
@@ -338,3 +339,168 @@ class Memory:
             ]
             groups["shared" if scope == "shared" else "private"] = records
         return groups
+
+
+class Records:
+    """Attributed L1 task/claim documents; changing a child never closes its parent."""
+
+    states = {
+        "task": ("open", "working", "blocked", "done", "retired"),
+        "claim": ("hypothesis", "supported", "contested", "retracted"),
+    }
+    fields = {
+        "kind",
+        "title",
+        "details",
+        "criteria",
+        "justification",
+        "responsible",
+        "status",
+        "parent",
+        "related",
+    }
+
+    def __init__(self, store):
+        self.store = store
+        self.memory = Memory(store)
+        self.tasks = Tasks(store)
+
+    @staticmethod
+    def parse(text):
+        if not isinstance(text, str) or not text.startswith("---\n"):
+            raise ValueError("Expected an attributed L1 record")
+        try:
+            header, body = text[4:].split("\n---\n", 1)
+            metadata = yaml.safe_load(header)
+        except (ValueError, yaml.YAMLError) as exc:
+            raise ValueError("Invalid L1 record") from exc
+        if not isinstance(metadata, dict) or metadata.get("kind") not in Records.states:
+            raise ValueError("Invalid L1 record kind")
+        return metadata, body
+
+    def prepare(self, actor, owner, task, change, *, operation, previous=None):
+        """Prepare exact Markdown; the publication boundary commits it atomically later."""
+        task = self.tasks.get(task)["id"]
+        if not isinstance(change, dict) or set(change) - self.fields:
+            raise ValueError("Record edits accept content/status, not author or revision fields")
+        old, _ = self.parse(previous["text"]) if previous else ({}, "")
+        if old and old.get("task") != task:
+            raise ValueError("A record cannot silently move between tasks")
+        kind = change.get("kind", old.get("kind", "task"))
+        if kind not in self.states or (old and kind != old["kind"]):
+            raise ValueError("Choose task or claim; an existing kind is stable")
+        folder = "tasks" if kind == "task" else "claims"
+        self.memory.authorize(actor, owner, f"L1/{task}/{folder}/record.md", write=True)
+        required = "criteria" if kind == "task" else "justification"
+        content = {}
+        # Read the exact prepared fields instead of reparsing arbitrary Markdown
+        # headings inside details/criteria. The Git text must match that receipt.
+        if old:
+            receipt = next(
+                (
+                    row
+                    for row in self.store.events("memory.record_prepared", old.get("edited_by"))
+                    if "e" + str(row["seq"]) == old.get("edit")
+                ),
+                None,
+            )
+            if not receipt:
+                raise ValueError("The record's attributed edit receipt is missing")
+            content = dict(receipt["data"]["content"])
+            rendered = self.store.by_key("memory-record-rendered:" + str(receipt["seq"]))
+            if (
+                not rendered
+                or self.store.read(rendered["data"]["source"]).decode() != previous["text"]
+            ):
+                raise ValueError("Record text differs from its attributed edit")
+        for key in ("title", "details", "criteria", "justification"):
+            if key in change:
+                if not isinstance(change[key], str):
+                    raise ValueError("Record content must be Markdown text")
+                content[key] = change[key]
+        for key in ("title", "details", required):
+            if not content.get(key, "").strip():
+                raise ValueError("A " + kind + " needs " + key)
+        responsible = change.get(
+            "responsible", old.get("responsible", actor.agent if owner == "shared" else owner)
+        )
+        branch = self.store.latest("branch.created", responsible)
+        person = Actor(branch["data"]["owner"], responsible) if branch else Actor(responsible)
+        self.memory.agents.get(person)
+        if not self.tasks.member(person, task) and person.agent != owner:
+            raise PermissionError("Responsibility must identify an assigned agent")
+        status = change.get("status", old.get("status", self.states[kind][0]))
+        if status not in self.states[kind]:
+            raise ValueError("Unknown " + kind + " status")
+        links = {key: change.get(key, old.get(key)) for key in ("parent", "related")}
+        if links["parent"] is not None:
+            identifier(links["parent"])
+        if links["related"] is not None:
+            if not isinstance(links["related"], list):
+                raise ValueError("Related items must be a list of IDs")
+            for item in links["related"]:
+                identifier(item)
+        event = self.store.event(
+            "memory.record_prepared",
+            actor.scope,
+            {
+                "owner": owner,
+                "task": task,
+                "change": change,
+                "content": content,
+                "previous": previous["revision"] if previous else None,
+                "path": previous["path"] if previous else None,
+            },
+            key="memory-record:" + identifier(operation),
+        )
+        ident = old.get("id") or ("w" if kind == "task" else "c") + str(event["seq"])
+        path = f"L1/{task}/{folder}/{ident}.md"
+        if previous and previous["path"] != path:
+            raise ValueError("Record identity differs from its path")
+        if ident == links["parent"]:
+            raise ValueError("A task cannot be its own parent")
+        metadata = {
+            "id": ident,
+            "kind": kind,
+            "task": task,
+            "status": status,
+            "responsible": responsible,
+            "created_by": old.get("created_by", actor.scope),
+            "edited_by": actor.scope,
+            "created": old.get("created", event["at"]),
+            "updated": event["at"],
+            "edit": "e" + str(event["seq"]),
+            **({"previous": previous["revision"]} if previous else {}),
+            **{key: value for key, value in links.items() if value is not None},
+        }
+        text = self.render(metadata, content)
+        self.store.event(
+            "memory.record_rendered",
+            actor.scope,
+            {"prepared": event["key"], "source": self.store.put(text, "text/markdown")},
+            key="memory-record-rendered:" + str(event["seq"]),
+        )
+        return {
+            "path": path,
+            "text": text,
+            "id": ident,
+            "prepared": event["key"],
+        }
+
+    @staticmethod
+    def render(metadata, content):
+        body = "# " + content["title"]
+        for key, heading in (
+            ("details", "Details"),
+            ("criteria", "Completion criteria"),
+            ("justification", "Justification"),
+        ):
+            if key in content:
+                body += "\n\n## " + heading + "\n\n" + content[key]
+        return (
+            "---\n"
+            + yaml.safe_dump(metadata, sort_keys=False, allow_unicode=True)
+            + "---\n"
+            + body
+            + "\n"
+        )
