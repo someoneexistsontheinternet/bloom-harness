@@ -22,6 +22,7 @@ from .tool import file_media, message_arguments
 from .evidence_view import configure
 from .tasks import Tasks
 from .memory import Memory, Repository, configure as configure_memory
+from .memory_history import MemoryHistory
 
 
 class Loop:
@@ -48,6 +49,7 @@ class Loop:
         self.agents.bootstrap()
         for row in self.store.events("memory.initialized"):
             Memory(self.store).recover(row["subject"])
+            MemoryHistory(self.store).recover(row["subject"])
         for row in self.store.events("branch.created"):
             self.agents.create_terra(Actor(row["data"]["owner"], row["subject"]))
         self.context = Context(self.store)
@@ -454,8 +456,8 @@ class Loop:
                     if path in row["data"]["files"]
                 ],
             }
-        if operation not in ("publish", "share"):
-            raise ValueError("Choose list/read/search/history/publish/share")
+        if operation not in ("publish", "share", "closeout"):
+            raise ValueError("Choose list/read/search/history/publish/share/closeout")
         turn = self.turn(job.get("turn"))
         completed = self.models.completion(turn["id"]) if turn else None
         if not turn or turn["scope"] != actor.scope or not completed or job.get("parent"):
@@ -494,6 +496,19 @@ class Loop:
                 "path": path,
                 "recipient": row["data"]["recipient"],
             }
+        if operation == "closeout":
+            changes = args.get("changes")
+            if not isinstance(changes, list) or len(changes) != 1:
+                raise ValueError("Closeout takes one authored episode payload in changes")
+            return MemoryHistory(self.store).closeout(
+                actor,
+                owner,
+                revision,
+                args.get("task") or turn.get("task"),
+                changes[0],
+                operation=job["id"],
+                turn=turn["id"],
+            )
         return memory.publish(
             actor,
             owner,

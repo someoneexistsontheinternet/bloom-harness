@@ -2,6 +2,14 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Semantic owners can close out meaningful work in one `memory` batch: an L3 episode,
+an L2 event, optional scoped lessons and explicit retired-task pointers. Other tasks
+and current claims remain in L1. Owner compaction can author those notes in its
+existing response; it adds no summarizer call. Publication and snapshot adoption
+recover independently from their receipts. A failed history publication retains
+the complete original context so ordinary work can continue. Raw requests, native
+history and images remain outside memory Git.
+
 Semantic memory now reaches normal context boundaries as Markdown: the owner's L0
 and the current task's authorized L1 notes. Later edits use a small exact diff when
 its full base is actually retained, otherwise a complete note. Compaction, answer
@@ -10,7 +18,7 @@ prepared view or attachment handle alone does not count as read. Complete memory
 tool/file reads use the same presentation. No publication wakes every collaborator,
 and Terra receives no automatic board dump. Shared claims reuse authorized saved
 evidence grants; unavailable/private sources are flagged without blocking the note
-or commissioning a reader. L2 recall and L3 closeout remain separate integration steps.
+or commissioning a reader. L2 recall remains a separate integration step.
 
 Fresh workspaces can opt into semantic memory with `--memory-format semantic init`.
 The standalone `memory` tool lists/reads/searches scoped notes, inspects history,

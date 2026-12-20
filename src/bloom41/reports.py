@@ -19,7 +19,7 @@ def arguments_view(name, args):
                 if args.get(key) is not None
             },
             "changed_paths": [
-                change.get("path", "new L1 record")
+                change.get("path", "new L1 record" if "record" in change else "semantic history")
                 for change in args.get("changes") or []
                 if isinstance(change, dict)
             ],

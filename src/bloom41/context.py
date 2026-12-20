@@ -20,6 +20,8 @@ from .reader_watch import READER_REVIEW_INSTRUCTIONS
 from .outbox import Outbox
 from .memory import Memory
 from .memory_view import MemoryView
+from .memory_history import MemoryHistory
+from .memory import Repository
 
 
 class Context:
@@ -1009,6 +1011,17 @@ class Context:
             "reasoning": {"effort": profile["effort"]},
             "include": ["reasoning.encrypted_content"],
         }
+        semantic_history = self.memories.enabled() and not actor.branch and role in ("astra", "sol")
+        if semantic_history:
+            body["instructions"] += (
+                " This same owning response also supplies your private semantic history. "
+                "You may use three Markdown sections: ## Working memo, ## Recent event, "
+                "and ## Reusable lessons. The working memo preserves current context; the recent "
+                "event briefly records what meaningfully happened; lessons retain only useful "
+                "learning with applicability and qualifications (write None when there is none). "
+                "Reference exact originals instead of copying raw logs or images. No separate "
+                "summary call is required, and open parent questions/current findings remain in L1."
+            )
         # A completed purchase survives an interruption before snapshot adoption,
         # including an explicit operator resume or a new projection policy.
         for stamp in [0, *(r["seq"] for r in self.store.events("actor.resumed", actor.scope))]:
@@ -1034,19 +1047,28 @@ class Context:
         )
         response = await models.call(actor, body, call_id=call_id, purpose="compact", profile=role)
         memo = final_text(response)
+        memory_task = self.memories.task(items)
+        history_payload = None
+        if semantic_history:
+            memo, history_payload = MemoryHistory.compaction_payload(memo, memory_task)
 
         def reject(reason):
+            data = {
+                "call": call_id,
+                "through": through,
+                "reason": reason,
+                "input_tokens": size,
+                "original_retained": True,
+            }
+            key = "compaction-rejected:" + call_id
+            previous = self.store.by_key(key)
+            if previous and previous["data"] != data:
+                key += ":" + digest(encoded(data))[:16]
             self.store.event(
                 "context.compaction_rejected",
                 actor.scope,
-                {
-                    "call": call_id,
-                    "through": through,
-                    "reason": reason,
-                    "input_tokens": size,
-                    "original_retained": True,
-                },
-                key="compaction-rejected:" + call_id,
+                data,
+                key=key,
             )
             return False
 
@@ -1062,7 +1084,6 @@ class Context:
         initial = self.store.json(snap["data"]["prefix"])
         identity = initial[0] if actor.branch else self.identity_prefix(actor)
         memory_base = [identity]
-        memory_task = self.memories.task(items)
         memory_base += self.memories.task_update(actor, memory_base, memory_task)
         branch_instruction = (
             [
@@ -1085,6 +1106,65 @@ class Context:
         working_tokens = count(encoded(visible(prefix)).decode())
         if not force and working_tokens >= size:
             return reject("working context did not shrink")
+        history = None
+        if semantic_history:
+            adoption_key = "compaction-adoption:" + call_id
+            adoption = self.store.by_key(adoption_key)
+            if not adoption:
+                history_path = "history/" + f"{through:012d}.json"
+                adoption = self.store.event(
+                    "context.compaction_adoption",
+                    actor.scope,
+                    {
+                        "prefix": self.store.put(prefix),
+                        "working_tokens": working_tokens,
+                        "expected_memory": Repository(self.store, actor.agent).version()[
+                            "revision"
+                        ],
+                        "task": memory_task,
+                        "payload": history_payload,
+                        "references": (
+                            [history_path]
+                            if (self.agents.path(actor) / history_path).is_file()
+                            else []
+                        )
+                        + ["context snapshot " + snap["key"]],
+                    },
+                    key=adoption_key,
+                )
+            data = adoption["data"]
+            prefix, working_tokens = self.store.json(data["prefix"]), data["working_tokens"]
+            try:
+                history = MemoryHistory(self.store).closeout(
+                    actor,
+                    actor.agent,
+                    data["expected_memory"],
+                    data["task"],
+                    {**data["payload"], "references": data["references"]},
+                    operation="history_" + call_id,
+                    turn=call_id,
+                )
+            except (ValueError, OSError, RuntimeError) as exc:
+                # Keep the complete original context. This optional failed
+                # rebuild must not prevent ordinary response/message delivery.
+                return reject("semantic history publication deferred: " + str(exc))
+            prefix = [
+                *prefix,
+                {
+                    "role": "developer",
+                    "content": "Semantic history saved: "
+                    + history["episode"]
+                    + " @ "
+                    + history["revision"]
+                    + ". Recent event: "
+                    + history["event"]
+                    + (". Lessons: " + ", ".join(history["lessons"]) if history["lessons"] else "")
+                    + ".",
+                },
+            ]
+            working_tokens = count(encoded(visible(prefix)).decode())
+            if not force and working_tokens >= size:
+                return reject("working context did not shrink")
         self.store.event(
             "context.snapshot",
             actor.scope,
@@ -1097,6 +1177,7 @@ class Context:
                 "working_tokens": working_tokens,
                 "readings": [],
                 "activity": {},
+                **({"semantic_history": history} if history else {}),
             },
             key="compaction:" + call_id,
         )

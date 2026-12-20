@@ -1,5 +1,14 @@
 # The v4.1 implementation contract
 
+Semantic closeout publishes one owner-authored batch containing L3 detail, an L2
+event and optional qualified lessons. Only explicitly selected task records retire;
+their criteria and prior detail remain retrievable, and parent tasks/current claims
+are unchanged. Compaction can produce this history with the same owning response
+as its working memo. Frozen adoption plans and accepted publication receipts let a
+restart reuse the completed purchase and Git commit. Failed history publication
+retains the original context rather than blocking ordinary delivery. Exact native
+records stay in DRAM and are referenced, not copied into semantic Git history.
+
 Semantic-memory context is a projection of acknowledged Git notes. Current-task L1
 is visible to its authorized collaborators; own/shared L0 is retained separately.
 MemoryView records exact Markdown views, derives exposure from actual retained
