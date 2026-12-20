@@ -13,6 +13,7 @@ from .references import MENTION
 from . import reports
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
+from .outbox import Outbox
 
 
 class Delivery:
@@ -270,7 +271,16 @@ class Delivery:
         related = []
         if isinstance(output, dict):
             published = {}
-            paths = list(output.get("files", [])) if isinstance(output.get("files"), list) else []
+            # Older accepted memory results used files for Git-relative changed
+            # note names. They remain metadata, never implicit work attachments.
+            memory_changes = job.get("name") == "memory" and job.get("arguments", {}).get(
+                "operation"
+            ) in ("publish", "closeout")
+            paths = (
+                list(output.get("files", []))
+                if not memory_changes and isinstance(output.get("files"), list)
+                else []
+            )
             if output.get("image_path"):
                 paths.append(output["image_path"])
             for path in dict.fromkeys(paths):
@@ -321,6 +331,8 @@ class Delivery:
         self.messages.inbox(recipient)
         turn = self.turn(actor, job)
         text = self.store.read(turn["final"]).decode()
+        if turn.get("delivery_receipts") and text.strip():
+            Outbox(self.store).intend(actor, turn, job["id"], recipient)
         message_id = "message_" + digest(encoded([turn["id"], recipient]))[:24]
         prepared = self.store.by_key("message-prepare:" + message_id)
         existing = self.store.by_key("message-delivered:" + message_id)

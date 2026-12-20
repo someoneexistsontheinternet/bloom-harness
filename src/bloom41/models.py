@@ -253,6 +253,14 @@ class Models:
         from .reader_watch import ReaderLimits
 
         self.reader_limits = ReaderLimits()
+        self.recall_limits = ReaderLimits(
+            output_tokens=2048,
+            output_chars=16384,
+            trace_bytes=256 * 1024,
+            review_after=46,
+            max_seconds=45,
+            total_seconds=45,
+        )
         simulated = bool(getattr(provider, "simulated", False))
         if not simulated and store.events("workspace.simulated"):
             raise ValueError("A scripted workspace cannot be opened with a real model provider")
@@ -291,8 +299,10 @@ class Models:
 
     def prepare(self, request, *, purpose="agent", profile=None):
         body = dict(request)
-        if purpose == "tool_reader" and profile == "luna":
-            body["max_output_tokens"] = self.reader_limits.output_tokens
+        if purpose in ("tool_reader", "memory_recall") and profile == "luna":
+            body["max_output_tokens"] = (
+                self.recall_limits if purpose == "memory_recall" else self.reader_limits
+            ).output_tokens
         return self.provider.prepare(body) if hasattr(self.provider, "prepare") else body
 
     def completion(self, call_id):
@@ -317,10 +327,11 @@ class Models:
                 raise ModelFailure(
                     "This call already has a purchase intent; inspect its receipt before any new attempt"
                 )
-            guarded = purpose == "tool_reader" and profile == "luna"
+            guarded = purpose in ("tool_reader", "memory_recall") and profile == "luna"
+            limits = self.recall_limits if purpose == "memory_recall" else self.reader_limits
             options = dict(reader or {}) if guarded else None
             if guarded:
-                options.setdefault("deadline", time.monotonic() + self.reader_limits.total_seconds)
+                options.setdefault("deadline", time.monotonic() + limits.total_seconds)
             attempt_id = call_id
             for attempt in range(2):
                 try:
@@ -407,6 +418,7 @@ class Models:
                         )
 
     async def _call(self, actor, body, *, call_id, purpose, profile, origin, logical_call, reader):
+        limits = self.recall_limits if purpose == "memory_recall" else self.reader_limits
         started = self.store.by_key("model-started:" + call_id)
         if started and (
             started["subject"] != actor.scope or self.store.json(started["data"]["request"]) != body
@@ -440,7 +452,7 @@ class Models:
                 "origin": origin,
                 "input_estimate": estimate,
                 "request": self.store.put(body),
-                **({"reader_limits": vars(self.reader_limits)} if reader is not None else {}),
+                **({"reader_limits": vars(limits)} if reader is not None else {}),
             },
             key="model-started:" + call_id,
         )
@@ -448,9 +460,7 @@ class Models:
             if reader is not None:
                 from .reader_watch import ReaderWatch
 
-                watch = ReaderWatch(
-                    self.store, actor, call_id, logical_call, self.reader_limits, **reader
-                )
+                watch = ReaderWatch(self.store, actor, call_id, logical_call, limits, **reader)
                 response, trace = await watch.run(self.provider, body)
             else:
                 response, trace = await self.provider.generate(body)
