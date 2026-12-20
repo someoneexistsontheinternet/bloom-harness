@@ -1,5 +1,19 @@
 # The v4.1 implementation contract
 
+Semantic-memory context is a projection of acknowledged Git notes. Current-task L1
+is visible to its authorized collaborators; own/shared L0 is retained separately.
+MemoryView records exact Markdown views, derives exposure from actual retained
+text, and emits only changed note versions. A smaller unified diff is valid only
+while its exact base remains present; rebuilt contexts receive complete notes.
+Historical reads and reference-only views do not replace current memory. Ordinary
+complete read_file results and memory reads share this projection while preserving
+their immutable raw tool receipts. Relevant updates append at normal boundaries;
+publication creates no broadcast wake or acknowledgment turn. Terra stays reference-only
+unless it explicitly requests a note. Referenced evidence uses existing source
+grants, checks ownership/private sources and preserves incomplete access explicitly.
+No reader is called by memory presentation. L2 selection and L3 history authoring
+are separate operations, not bulk additions to every input.
+
 Semantic publication is an explicit capability of a standalone memory tool. The
 broker matches the mutation and its default arguments to the authenticated actor's
 completed declared action; nested readers and substituted payloads cannot approve

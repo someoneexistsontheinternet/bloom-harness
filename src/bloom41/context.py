@@ -19,6 +19,7 @@ from .inbox import REVIEW_INSTRUCTIONS
 from .reader_watch import READER_REVIEW_INSTRUCTIONS
 from .outbox import Outbox
 from .memory import Memory
+from .memory_view import MemoryView
 
 
 class Context:
@@ -28,12 +29,21 @@ class Context:
         self.expanded_cache = {}
         self.evidence = EvidenceView(store)
         self.outbox = Outbox(store)
+        self.memories = MemoryView(store)
 
     def memory(self, actor):
         return Memory(self.store).legacy(actor)
 
     def identity_prefix(self, actor):
         identity = self.agents.get(actor)
+        memory = (
+            self.memories.identity(actor)
+            if self.memories.enabled()
+            else (
+                "Accepted memory (L2 files remain retrievable):\n"
+                + json.dumps(self.memory(actor), ensure_ascii=False)
+            )
+        )
         return {
             "role": "developer",
             "content": "Identity: "
@@ -47,8 +57,8 @@ class Context:
             )
             + "\n"
             + self.agents.delegation_guidance(actor)
-            + "\nAccepted memory (L2 files remain retrievable):\n"
-            + json.dumps(self.memory(actor), ensure_ascii=False),
+            + "\n"
+            + memory,
         }
 
     @staticmethod
@@ -59,8 +69,10 @@ class Context:
             for name, value in records.items()
         }
 
-    def memory_updates(self, actor, items):
+    def memory_updates(self, actor, items, task=None):
         """Append changed files against the memory actually retained in this view."""
+        if self.memories.enabled():
+            return self.memories.updates(actor, items, task)
         current = self.memory_parts(self.memory(actor))
         retained = {}
         marker = "\nAccepted memory (L2 files remain retrievable):\n"
@@ -101,7 +113,11 @@ class Context:
                     + branch["data"]["parent_scope"]
                     + ". Your own Terra is "
                     + self.agents.terra(actor).scope
-                    + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
+                    + (
+                        ". You retain the parent identity and cannot create persistent agents. Use memory to contribute to assigned-task L1; private L0/L2/L3 publication remains with the persistent owner. Your private filesystem root is "
+                        if self.memories.enabled()
+                        else ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
+                    )
                     + str(root)
                     + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. "
                     + self.agents.delegation_guidance(actor),
@@ -127,6 +143,7 @@ class Context:
                 instructions = request["instructions"]
         else:
             prefix = [self.identity_prefix(actor)]
+            prefix += self.memory_updates(actor, prefix)
             instructions = (root / "instructions.md").read_text()
         return self.store.event(
             "context.snapshot",
@@ -207,8 +224,16 @@ class Context:
                 for p in self.instruction_inputs(actor, through=history["seq"])
                 if (p["metadata"].get("origin") or p["id"]) == meta["origin"]
             ]
+            frozen = self.store.json(self.snapshot(actor)["data"]["prefix"])
             items = [
-                self.store.json(self.snapshot(actor)["data"]["prefix"])[0],
+                frozen[0],
+                *[
+                    item
+                    for item in frozen[1:]
+                    if item.get("role") == "developer"
+                    and isinstance(item.get("content"), str)
+                    and self.memories.receipt(item["content"])
+                ],
                 {
                     "role": "developer",
                     "content": "You marked the following delivered message as an answer. "
@@ -661,6 +686,22 @@ class Context:
                     if media == "application/json":
                         try:
                             value = json.loads(raw)
+                            if self.memories.enabled() and package["sender"] in (
+                                "tool:memory",
+                                "tool:read_file",
+                            ):
+                                rendered_memory = (
+                                    self.memories.tool_text(value)
+                                    if package["sender"] == "tool:memory"
+                                    else self.memories.file_text(
+                                        Messages(self.store).resolve(package["recipient"]), value
+                                    )
+                                )
+                                if rendered_memory is not None:
+                                    parts.extend(
+                                        [label, {"type": "input_text", "text": rendered_memory}]
+                                    )
+                                    continue
                             reading = SearchResult.maybe(raw)
                             if modern:
                                 rendered = (
@@ -764,7 +805,7 @@ class Context:
         )
         return [] if previous == text else [{"role": "developer", "content": text}]
 
-    def request(self, actor, packages, *, extra=(), episode=None, answer=None):
+    def request(self, actor, packages, *, extra=(), episode=None, answer=None, task=None):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
         reader_review = any(p.get("metadata", {}).get("reader_review") for p in packages)
@@ -782,7 +823,9 @@ class Context:
         )
         previous_readings, previous_activity = readings.copy(), activity.copy()
         input_start = len(items)
-        items += self.memory_updates(actor, items)
+        items += self.memories.task_update(actor, items, task)
+        if not self.memories.enabled():
+            items += self.memory_updates(actor, items)
         items += self.branch_actions(snap["data"], definitions, items)
         boundary = (
             self.store.by_key("answer-working:" + actor.scope + ":" + answer["subject"])
@@ -802,6 +845,8 @@ class Context:
             )
             items.append(incoming)
             details.update(self.reading_details([incoming]))
+        if self.memories.enabled():
+            items += self.memory_updates(actor, items, task)
         items += list(extra)
         profile = snap["data"]["profile"]
         advertised = [] if timing else definitions
@@ -853,6 +898,14 @@ class Context:
                     "new_activity": {
                         k: v for k, v in activity.items() if v > previous_activity.get(k, -1)
                     },
+                    **(
+                        {
+                            "memory": self.memories.seen(items),
+                            "task": task or self.memories.task(items),
+                        }
+                        if self.memories.enabled()
+                        else {}
+                    ),
                     **({"answer": answer["subject"]} if answer else {}),
                 },
                 key="context-view:" + request_source["sha256"],
@@ -1008,6 +1061,9 @@ class Context:
         )
         initial = self.store.json(snap["data"]["prefix"])
         identity = initial[0] if actor.branch else self.identity_prefix(actor)
+        memory_base = [identity]
+        memory_task = self.memories.task(items)
+        memory_base += self.memories.task_update(actor, memory_base, memory_task)
         branch_instruction = (
             [
                 i
@@ -1020,8 +1076,8 @@ class Context:
             else []
         )
         prefix = [
-            identity,
-            *self.memory_updates(actor, [identity]),
+            *memory_base,
+            *self.memory_updates(actor, memory_base, memory_task),
             *branch_instruction,
             {"role": "user", "content": "Owner-approved working memo:\n" + memo},
             *protected,

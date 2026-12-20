@@ -434,7 +434,7 @@ class Loop:
         owner = args.get("owner") or memory.owner(actor)
         path, revision = args.get("path"), args.get("revision")
         if operation == "read":
-            return memory.read(actor, owner, path, revision)
+            return self.context.memories.read_result(actor, owner, path, revision)
         if operation in ("list", "search"):
             if operation == "search" and not args.get("query"):
                 raise ValueError("Search needs a query")
@@ -1035,6 +1035,7 @@ class Loop:
                     packages,
                     episode=(request_context or {}).get("request_id") or origin,
                     answer=answer,
+                    task=task,
                 )
                 parent = (
                     (self.store.latest("branch.created", actor.branch) or {})

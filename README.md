@@ -2,6 +2,16 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Semantic memory now reaches normal context boundaries as Markdown: the owner's L0
+and the current task's authorized L1 notes. Later edits use a small exact diff when
+its full base is actually retained, otherwise a complete note. Compaction, answer
+views and restart reconstruct this exposure from receipts and retained text; a
+prepared view or attachment handle alone does not count as read. Complete memory
+tool/file reads use the same presentation. No publication wakes every collaborator,
+and Terra receives no automatic board dump. Shared claims reuse authorized saved
+evidence grants; unavailable/private sources are flagged without blocking the note
+or commissioning a reader. L2 recall and L3 closeout remain separate integration steps.
+
 Fresh workspaces can opt into semantic memory with `--memory-format semantic init`.
 The standalone `memory` tool lists/reads/searches scoped notes, inspects history,
 publishes atomic note/record batches and explicitly shares selected reads. Publications
