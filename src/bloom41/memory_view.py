@@ -325,6 +325,18 @@ class MemoryView:
             return []
         task = task or self.task(items)
         known, updates = self.seen(items), []
+        migration = self.store.by_key("memory-migration-activated")
+        if migration:
+            from .memory_guidance import SEMANTIC
+
+            policy = (
+                "Memory format activated at "
+                + migration["subject"]
+                + ". This supersedes older memory-edit instructions; existing requests remain immutable.\n\n"
+                + SEMANTIC
+            )
+            if not any(item.get("content") == policy for item in items):
+                updates.append({"role": "developer", "content": policy})
         recalled = {}
         row = self.store.by_key("memory-recall:" + actor.agent + ":" + str(task) + ":done")
         if row and task and Tasks(self.store).member(actor, task):
@@ -333,10 +345,10 @@ class MemoryView:
         owners = [a["id"] for a in self.agents.all() if a["role"] in ("astra", "sol")]
         for owner in [*owners, "shared"]:
             for path, record in self.states(
-                owner, paths=["L0.md", *recalled.get(owner, ())], task=task
+                owner, paths=["L0.md", "L1/legacy.md", *recalled.get(owner, ())], task=task
             ).items():
                 selected = (
-                    (path == "L0.md" and owner in (actor.agent, "shared"))
+                    (path in ("L0.md", "L1/legacy.md") and owner in (actor.agent, "shared"))
                     or (task and path.startswith("L1/" + task + "/"))
                     or path in recalled.get(owner, ())
                 )
@@ -357,6 +369,7 @@ class MemoryView:
 
     def read_result(self, actor, owner, path, revision=None):
         note = self.memory.read(actor, owner, path, revision)
+        path = note["path"]
         live = self.states(owner, paths=[path]).get(path)
         current = bool(
             live

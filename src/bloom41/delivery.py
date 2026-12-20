@@ -119,12 +119,16 @@ class Delivery:
                 )
 
     def path(self, actor, value):
+        from .memory import Memory, configure
+
         return resolve_path(
             self.agents.path(actor),
             value,
             read_roots=self.agents.read_roots(actor),
             shared=self.store.root / "workspace/shared",
-            memory=self.agents.path(actor.agent) / "memory",
+            memory=Memory(self.store).directory(Memory(self.store).owner(actor))
+            if configure(self.store) == "semantic"
+            else self.agents.path(actor.agent) / "memory",
         )
 
     def attachment(

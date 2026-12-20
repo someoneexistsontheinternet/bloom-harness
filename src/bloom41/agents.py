@@ -258,6 +258,7 @@ class Agents:
 
     def materialize(self, actor, data, *, source=None):
         from .memory import Memory, configure
+        from .memory_guidance import role_text
 
         semantic = configure(self.store) == "semantic"
         root = self.path(actor)
@@ -266,7 +267,7 @@ class Agents:
         memory = root / "memory"
         if actor.branch and not memory.exists() and not memory.is_symlink():
             memory.symlink_to(self.path(actor.agent) / "memory", target_is_directory=True)
-        if not actor.branch and not (semantic and data["role"] in ("astra", "sol")):
+        if not actor.branch and not semantic:
             (memory / "L2").mkdir(parents=True, exist_ok=True)
         atomic(
             root / "identity.toml",
@@ -279,9 +280,11 @@ class Agents:
         if not (root / "instructions.md").exists():
             atomic(
                 root / "instructions.md",
-                instructions.read_bytes()
-                if instructions.exists()
-                else data["responsibility"].encode(),
+                role_text(
+                    instructions.read_text() if instructions.exists() else data["responsibility"],
+                    data["role"],
+                    semantic,
+                ).encode(),
             )
         allowed = (
             CONTEXT_TOOLS
@@ -307,11 +310,7 @@ class Agents:
             )
         if not actor.branch and semantic and data["role"] in ("astra", "sol"):
             Memory(self.store).initialize(actor.agent)
-        for name in (
-            ()
-            if actor.branch or (semantic and data["role"] in ("astra", "sol"))
-            else ("L0.md", "L1.md")
-        ):
+        for name in () if actor.branch or semantic else ("L0.md", "L1.md"):
             path = root / "memory" / name
             if not path.exists():
                 atomic(path, b"")

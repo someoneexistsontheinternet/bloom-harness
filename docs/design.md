@@ -45,8 +45,15 @@ apply only new committed batches. Current short revisions and record edits resol
 through indexed event IDs rather than replaying every historical note/version.
 Restoration creates a new commit and editor receipt, preserving earlier records.
 Filesystem memory is a read-only materialized view; Git internals remain outside
-tool grants. Fresh semantic initialization is opt-in until the full migration and
-context/recall integration is enabled. Legacy files are not silently converted.
+tool grants. Fresh CLI initialization selects semantic memory, with explicit legacy
+mode available. Existing formats remain unchanged. Legacy migration copies and verifies
+originals, then explicitly activates a manifest only in an idle, settled workspace.
+It preserves aliases and exact native inputs, imports old L2 as unclassified L3 history,
+and keeps old L1 obligations visible until the owner organizes them. Accepted partial
+activation blocks startup until the same operation finishes; custom destination conflicts
+or edits after preparation reject before activation. Effective role contracts and the
+steering export distinguish formats; inspection separates publication, prepared views
+and completed-request exposure. No live workspace is automatically migrated.
 
 Collaborative L1 task/claim documents use small attributed YAML headers and freeform
 Markdown detail, criteria or justification. Creator, current editor and responsible

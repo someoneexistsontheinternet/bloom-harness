@@ -69,6 +69,7 @@ def export():
     from bloom41.evidence import READER_INSTRUCTION, SUMMARY_INSTRUCTION
     from bloom41.inbox import REVIEW_INSTRUCTIONS
     from bloom41.reader_watch import READER_REVIEW_INSTRUCTIONS, ReaderLimits
+    from bloom41.memory_guidance import role_text
 
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     sections = [
@@ -105,6 +106,12 @@ def export():
     for role in PROFILES:
         path = f"profiles/{role}.md"
         add(role.upper() + " — COMPLETE ROLE PROMPT", path, (ROOT / path).read_text())
+        if role in ("astra", "sol", "terra"):
+            add(
+                role.upper() + " — SEMANTIC-MEMORY ROLE CONTRACT",
+                path + "; src/bloom41/memory_guidance.py",
+                role_text((ROOT / path).read_text(), role, True),
+            )
 
     add(
         "TERRA — INBOX TIMING REVIEW (replaces the ordinary role prompt for this pass)",

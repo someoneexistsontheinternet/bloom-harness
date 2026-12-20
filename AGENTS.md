@@ -234,6 +234,12 @@ latest user corrections over inherited v3/v4 assumptions.
 - Keep native histories and 1M configured capacity. Persistent owners approve
   their private memory/compaction; Astra approves shared memory. Original history
   remains available through retrieval and forks.
+- Semantic-memory workspaces use Sol-owned task L1 for collaborative plans,
+  commitments and claims; assigned forks/Astra can contribute with real editor
+  attribution. Private L0/L2/L3 remain owner-approved. This replaces the legacy
+  plan.md/read-only-fork-memory guidance for that format. L2 recall is bounded,
+  closeout preserves unfinished parents, and exact raw records remain DRAM.
+  Migration is explicit and copy-first; never silently convert recorded runs.
 - Safari search uses the preserved ordinary-session native capture implementation,
   whole document text, native images and explicit coverage. Never replace it with
   generic HTTP search as a hidden shortcut. No service-generated permission prompt.

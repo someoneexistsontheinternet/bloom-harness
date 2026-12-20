@@ -14,6 +14,15 @@ from .tasks import Tasks
 
 
 def configure(store, value=None):
+    if store.by_key("memory-migration-activating") and not store.by_key(
+        "memory-migration-activated"
+    ):
+        raise ValueError("Finish the recorded memory migration activation before running agents")
+    activated = store.by_key("memory-migration-activated")
+    if activated:
+        if value not in (None, "semantic"):
+            raise ValueError("Activated semantic memory retains compatible legacy reads")
+        return "semantic"
     existing = store.by_key("memory-format")
     if existing:
         if value is not None and value != existing["data"]["format"]:
@@ -25,6 +34,12 @@ def configure(store, value=None):
         raise ValueError("Choose legacy or semantic memory")
     if store.events("agent.created"):
         raise ValueError("Existing memory requires an explicit migration")
+    if value == "semantic" and any(
+        p.is_file() and p.stat().st_size
+        for pattern in ("workspace/agents/*/memory/**/*.md", "workspace/shared/memory/**/*.md")
+        for p in store.root.glob(pattern)
+    ):
+        raise ValueError("Existing nonempty memory files require explicit migration")
     store.event("memory.format", "workspace", {"format": value}, key="memory-format")
     return value
 
@@ -176,6 +191,16 @@ class Repository:
             index.unlink(missing_ok=True)
 
     def initialize(self, files=None):
+        if files is None:
+            accepted = self.store.by_key("memory-initialized:" + self.owner)
+            if accepted:
+                return accepted
+            prior = self.store.by_key("memory-initializing:" + self.owner)
+            if prior:
+                files = {
+                    path: self.store.read(source).decode()
+                    for path, source in prior["data"]["files"].items()
+                }
         files = dict(INITIAL if files is None else files)
         if not files:
             raise ValueError("A memory repository needs its semantic index")
@@ -529,7 +554,24 @@ class Memory:
 
     def read(self, actor, owner, path, revision=None):
         self.authorize(actor, owner, path)
-        record = Repository(self.store, owner).read(path, revision)
+        repo = Repository(self.store, owner)
+        try:
+            record = repo.read(path, revision)
+        except FileNotFoundError:
+            migration = self.store.by_key("memory-migration-activated")
+            manifest = self.store.json(migration["data"]["manifest"]) if migration else {}
+            alias = next(
+                (
+                    item["destination"]
+                    for item in manifest.get("owners", {}).get(owner, {}).get("mapping", [])
+                    if item["original"] == path
+                ),
+                None,
+            )
+            if not alias:
+                raise
+            self.authorize(actor, owner, alias)
+            record = repo.read(alias, revision)
         return {k: v for k, v in record.items() if k != "commit"}
 
     def listing(self, actor, owner, *, revision=None, query=None):

@@ -224,6 +224,17 @@ def main():
     sub.add_parser("usage")
     sub.add_parser("reindex")
     sub.add_parser("tasks", help="Inspect stable task origins and recorded assignments")
+    memory = sub.add_parser(
+        "memory", help="Inspect semantic revisions/exposure or explicitly migrate legacy memory"
+    )
+    memory.add_argument(
+        "operation",
+        choices=("status", "read", "history", "prepare-migration", "activate-migration"),
+    )
+    memory.add_argument("--owner", default="astra")
+    memory.add_argument("--path")
+    memory.add_argument("--revision")
+    memory.add_argument("--migration")
     sub.add_parser("demo")
     deliveries = sub.add_parser(
         "deliveries", help="Inspect authored-send outcomes without inference"
@@ -288,8 +299,47 @@ def main():
         store = Store(args.root)
         try:
             configure(store, args.evidence_view)
-            configure_memory(store, args.memory_format)
-            if args.command == "browser":
+            if args.command != "memory":
+                selected_memory = args.memory_format
+                if (
+                    args.command == "init"
+                    and selected_memory is None
+                    and not store.events("agent.created")
+                    and not store.by_key("memory-format")
+                ):
+                    selected_memory = "semantic"
+                configure_memory(store, selected_memory)
+            if args.command == "memory":
+                from .agents import Actor
+                from .memory import Memory, Repository
+                from .memory_migration import MemoryMigration, inspect
+
+                if args.operation == "prepare-migration":
+                    result = MemoryMigration(store).prepare()
+                elif args.operation == "activate-migration":
+                    result = MemoryMigration(store).activate(args.migration or "")
+                elif args.operation == "read":
+                    result = Memory(store).read(
+                        Actor("astra" if args.owner == "shared" else args.owner),
+                        args.owner,
+                        args.path,
+                        args.revision,
+                    )
+                elif args.operation == "history":
+                    result = [
+                        {
+                            "revision": "m" + str(row["seq"]),
+                            "editor": row["data"].get("editor", args.owner),
+                            "files": list(row["data"]["files"]),
+                            "at": row["at"],
+                        }
+                        for row in Repository(store, args.owner).versions()
+                        if args.path is None or args.path in row["data"]["files"]
+                    ]
+                else:
+                    result = inspect(store)
+                print(json.dumps(result, indent=2, ensure_ascii=False))
+            elif args.command == "browser":
                 from bloom_safari.safari_helper import SafariHelper, prepare
                 from bloom_safari.tab_helper import TabHelper
 

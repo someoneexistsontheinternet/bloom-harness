@@ -31,15 +31,33 @@ evidence grants; unavailable/private sources are flagged without blocking the no
 or commissioning a reader. Explicit note snapshots carry usable public evidence
 references without granting access to the owner's live private repository.
 
-Fresh workspaces can opt into semantic memory with `--memory-format semantic init`.
+Fresh CLI `init` workspaces use semantic memory; `--memory-format legacy init`
+explicitly retains the older format. Existing workspaces keep their recorded format.
 The standalone `memory` tool lists/reads/searches scoped notes, inspects history,
 publishes atomic note/record batches and explicitly shares selected reads. Publications
 require the caller's exact completed action; ordinary file/shell writes cannot
 bypass the memory boundary. Unrelated concurrent note edits can merge, while a
 changed target note rejects a stale write. Restoring an older note or claim creates
 a new attributed commit. Git/receipt/projection interruptions recover without a
-new model call or duplicate commit. This is opt-in pending the later recall,
-context-delivery and migration integration; existing workspaces remain unchanged.
+new model call or duplicate commit. Role contracts select format-specific guidance:
+Sol owns shared project L1, Astra interaction/coordination, and forks contribute to
+assigned L1. Raw role files retain the legacy contract for historical compatibility;
+`scripts/export_steering.py` prints both effective variants.
+
+For an idle legacy workspace, `memory prepare-migration` creates verified private
+copies and a readable source-to-destination manifest. Inspect it, then explicitly
+run `memory activate-migration --migration ID`. Existing files remain readable;
+old L1 is preserved as active legacy commitments, and old L2 is imported under L3
+as unclassified history, not automatically endorsed as lessons. Changed files,
+custom conflicting tools, active runners and unsettled work prevent activation.
+An interrupted accepted activation is resumed with the same ID. Frozen native
+requests remain unchanged and receive a recorded format update on continuation.
+
+`memory status` distinguishes published revisions from views in completed model
+requests. `memory history --owner NAME [--path NOTE]` shows authorship and changes;
+`memory read --owner NAME --path NOTE [--revision mN]` retrieves exact versions.
+These operator commands make no model calls. Git and migration copies remain under
+private `control/`, separate from the source repository and raw DRAM payloads.
 
 L1 records distinguish tasks (details, completion criteria, responsibility and
 status) from claims (statement, justification and status). Their content is ordinary

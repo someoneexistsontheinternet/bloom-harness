@@ -473,6 +473,8 @@ class Jobs:
         return visit(value)
 
     async def launch(self, job):
+        from .memory import Memory, configure
+
         actor = self.actor(job)
         root = self.agents.path(actor)
         temporary = root / "work/.tmp"
@@ -525,7 +527,9 @@ class Jobs:
             "arguments": job["arguments"],
             "read_roots": [str(p) for p in self.agents.read_roots(actor)],
             "shared_root": str(self.store.root / "workspace/shared"),
-            "memory_root": str(self.agents.path(actor.agent) / "memory"),
+            "memory_root": str(Memory(self.store).directory(Memory(self.store).owner(actor)))
+            if configure(self.store) == "semantic"
+            else str(self.agents.path(actor.agent) / "memory"),
         }
         env = {
             "PATH": "/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin",
