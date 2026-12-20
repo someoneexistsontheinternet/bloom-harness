@@ -361,15 +361,30 @@ class TabPage(Safari):
                     and state["url"] != self.last_url
                     and state["ready"] in ("interactive", "complete")
                 ):
-                    await acknowledged(
-                        self.native.call(
-                            "claim",
-                            *self.pool_window.args,
-                            self.slot,
-                            state["url"],
-                            self.tab_token,
+                    try:
+                        await acknowledged(
+                            self.native.call(
+                                "claim",
+                                *self.pool_window.args,
+                                self.slot,
+                                state["url"],
+                                self.tab_token,
+                            )
                         )
-                    )
+                    except RuntimeError as exc:
+                        if asyncio.current_task().cancelling():
+                            raise asyncio.CancelledError from exc
+                        if any(
+                            message in str(exc)
+                            for message in (
+                                "Tab navigated before ownership was recorded",
+                                "Tab document has not committed",
+                            )
+                        ):
+                            # Native preconditions rejected the claim before mutation.
+                            # Follow the original navigation; never issue it again.
+                            continue
+                        raise
                     self.last_url = state["url"]
                     self.claimed = True
                     self.loaded_request = url

@@ -292,6 +292,62 @@ async def test_service_journal_distinguishes_several_window_failures(tmp_path):
         store.close()
 
 
+@pytest.mark.parametrize(
+    "error", ["Tab navigated before ownership was recorded", "Tab document has not committed"]
+)
+async def test_initial_navigation_rechecks_a_rejected_claim_without_renavigating(tmp_path, error):
+    class Redirect(Native):
+        rejected = False
+
+        async def call(self, action, *args):
+            if action == "claim" and not self.rejected:
+                self.rejected = True
+                self.calls.append((action, args))
+                self.windows[args[0]]["slots"][args[3]]["url"] = "https://example.test/final"
+                raise RuntimeError(error)
+            return await super().call(action, *args)
+
+    helper = Redirect(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    async with Page(pool, "redirect", {"settle_seconds": 0, "page_timeout_seconds": 3}) as page:
+        await page.navigate("https://example.test/start")
+        assert page.last_url == "https://example.test/final" and page.claimed
+        assert len([c for c in helper.calls if c[0] == "navigate"]) == 1
+        assert len([c for c in helper.calls if c[0] == "claim"]) == 2
+    await pool.close()
+    assert not helper.windows
+
+
+async def test_cancelled_rejected_claim_does_not_restart_navigation(tmp_path):
+    entered, finish = asyncio.Event(), asyncio.Event()
+
+    class DelayedFailure(Native):
+        async def call(self, action, *args):
+            if action == "claim":
+                self.calls.append((action, args))
+                entered.set()
+                await finish.wait()
+                raise RuntimeError("Tab document has not committed")
+            return await super().call(action, *args)
+
+    helper = DelayedFailure(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+
+    async def capture():
+        async with Page(pool, "cancel-claim") as page:
+            await page.navigate("https://example.test/start")
+
+    task = asyncio.create_task(capture())
+    await entered.wait()
+    task.cancel()
+    finish.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert len([c for c in helper.calls if c[0] == "claim"]) == 1
+    assert not pool.active
+    await pool.close()
+
+
 @pytest.mark.parametrize("windows,pages_count", [(2, 4), (None, 6)])
 async def test_capture_mutex_is_per_window_not_per_pool(tmp_path, windows, pages_count):
     helper = Native(tmp_path)
