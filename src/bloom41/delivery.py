@@ -13,6 +13,7 @@ from .references import MENTION
 from . import reports
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
+from .outbox import Outbox
 
 
 class Delivery:
@@ -321,6 +322,8 @@ class Delivery:
         self.messages.inbox(recipient)
         turn = self.turn(actor, job)
         text = self.store.read(turn["final"]).decode()
+        if turn.get("delivery_receipts") and text.strip():
+            Outbox(self.store).intend(actor, turn, job["id"], recipient)
         message_id = "message_" + digest(encoded([turn["id"], recipient]))[:24]
         prepared = self.store.by_key("message-prepare:" + message_id)
         existing = self.store.by_key("message-delivered:" + message_id)

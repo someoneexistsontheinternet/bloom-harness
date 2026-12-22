@@ -344,7 +344,8 @@ class Safari:
             raise ValueError(
                 "Page text exceeds the configured source limit; original not silently shortened"
             )
-        # Use the visible viewport while leaving the rounded bottom corners out.
+        # Leave rounded corners out when another scroll can expose those rows.
+        # At document end, retain the native corners instead of losing the image.
         # The output still covers the exact requested source range without gaps.
         geometry = geometry or await self.metrics()
         if geometry["width"] != width or geometry["height"] < 512:
@@ -370,7 +371,8 @@ class Safari:
                     break
                 scroll = state["scroll_y"]
                 dpr = state["dpr"]
-                visible = math.floor(state["height"] - (cursor - scroll) - 32)
+                at_bottom = scroll + state["height"] >= state["page_height"] - 1
+                visible = math.floor(state["height"] - (cursor - scroll) - (0 if at_bottom else 32))
                 available = min(available, visible, self.settings.get("segment_height", height))
                 if scroll > cursor or available <= 0:
                     raise RuntimeError("Requested screenshot range is not visible")
@@ -395,7 +397,16 @@ class Safari:
                     }
                 )
                 coverage.append(
-                    {"start_y": cursor, "end_y": cursor + available, "observed_scroll_y": scroll}
+                    {
+                        "start_y": cursor,
+                        "end_y": cursor + available,
+                        "observed_scroll_y": scroll,
+                        **(
+                            {"bottom_corners_included": True}
+                            if cursor + available > scroll + state["height"] - 32
+                            else {}
+                        ),
+                    }
                 )
                 cursor += available
             if not parts:
