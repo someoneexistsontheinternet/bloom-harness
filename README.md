@@ -2,6 +2,13 @@
 
 Development and integration branch: `cli-v4.1-experimental`.
 
+Inbox timing reviews include the latest received user/owner instruction, its
+original request, the owner's latest sent message and whether an answer followed
+that instruction. A requested recap can need delivery even when its facts repeat
+an earlier answer. These are context facts; existing per-batch task selection and
+deliver/stage behavior remain unchanged. Recovery notices retain the inspected
+turn's origin rather than becoming a new task.
+
 Ordinary turns and post-answer continuations use the same frozen identity/memory
 base. Changed accepted memory files append at the next normal input boundary;
 only files differing from the actual retained view are included. Forks keep the
