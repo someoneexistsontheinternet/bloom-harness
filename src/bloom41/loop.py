@@ -896,6 +896,7 @@ class Loop:
                 self.save_turn(turn, status="abandoned", resolution=row["key"])
                 abandoned.append(turn["id"])
         if abandoned:
+            origins = [turn.get("origin") for turn in blocked if turn.get("origin")]
             self.messages.deliver(
                 "system",
                 actor.scope,
@@ -906,6 +907,7 @@ class Loop:
                 + ". Original inputs and receipts remain. No uncertain effect was replayed.",
                 message_id=uid("recovery"),
                 kind="message",
+                metadata={"origin": origins[-1]} if origins else {},
             )
         return {"actor": actor.scope, "resumed": len(blocked), "abandoned_requests": abandoned}
 
