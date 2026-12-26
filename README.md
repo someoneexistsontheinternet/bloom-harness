@@ -1875,3 +1875,18 @@ Workers acknowledge graceful cancellation, including nested invocations. Accepte
 model/service work keeps an uncertain job receipt until it settles; a late terminal
 receipt can reconcile acknowledged cancellation. Unacknowledged child shutdowns
 and uncertain external effects remain explicit.
+
+Large new API requests, responses and transport traces use lossless shared JSON
+fragments under `artifacts/payloads/`. Repeated history, evidence and image bytes
+are stored once; original hashes, full responses and receipt identities stay
+unchanged. Every reconstruction is checksum-verified. Small objects and legacy
+raw objects remain readable. This saves disk space, not provider tokens.
+
+`bloom41 --root WORKSPACE storage status` reports logical and physical sizes.
+For a stopped workspace, `storage pack` verifies each selected API/history payload
+before retiring its redundant raw file. It rejects an active runtime lock. Use
+`storage materialize` before rolling back to a release without the packed reader;
+this restores exact raw objects and selects raw writes for subsequent calls.
+Failed/uncertain purchase receipts and stream diagnostics are retained. No model
+call is made by storage maintenance, and no historical request is regenerated from
+changed prompts or code.

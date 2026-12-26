@@ -215,6 +215,11 @@ def main():
     sub.add_parser("status")
     sub.add_parser("usage")
     sub.add_parser("reindex")
+    storage = sub.add_parser(
+        "storage",
+        help="Inspect, losslessly pack, or materialize API payloads; maintenance requires an idle workspace",
+    )
+    storage.add_argument("operation", choices=("status", "pack", "materialize"))
     sub.add_parser("demo")
     deliveries = sub.add_parser(
         "deliveries", help="Inspect authored-send outcomes without inference"
@@ -406,6 +411,10 @@ def main():
                         indent=2,
                     )
                 )
+            elif args.command == "storage":
+                from .payloads import maintain
+
+                print(json.dumps(maintain(store, args.operation), indent=2))
             elif args.command == "reindex":
                 store.sync(rebuild=True)
                 print(json.dumps({"events": len(store.events()), "status": "rebuilt_from_files"}))

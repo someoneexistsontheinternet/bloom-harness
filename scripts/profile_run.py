@@ -9,6 +9,8 @@ from pathlib import Path
 import re
 import sqlite3
 
+from bloom41.payloads import read as read_payload
+
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 TERMINAL = {"completed", "failed", "cancelled", "uncertain"}
 
@@ -156,7 +158,7 @@ class Trace:
                 self.processes.append((micros(p["started_at"]), micros(p["ended_at"])))
 
     def object(self, ref):
-        raw = (self.root / "artifacts/objects" / ref["sha256"]).read_bytes()
+        raw = read_payload(self.root / "artifacts/objects", ref)
         if hashlib.sha256(raw).hexdigest() != ref["sha256"]:
             raise ValueError("Original object checksum mismatch")
         return (
