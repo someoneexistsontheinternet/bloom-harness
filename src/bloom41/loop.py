@@ -944,11 +944,12 @@ class Loop:
                     None,
                 )
                 origin = self.agents.task_origin(actor, packages)
-                request, definitions = self.context.request(
+                request, definitions, request_source = self.context.request(
                     actor,
                     packages,
                     episode=(request_context or {}).get("request_id") or origin,
                     answer=answer,
+                    with_source=True,
                 )
                 parent = (
                     (self.store.latest("branch.created", actor.branch) or {})
@@ -970,10 +971,10 @@ class Loop:
                     "scope": actor.scope,
                     "status": "prepared",
                     "input_ids": ids,
-                    "input_start": self.context.request_view(self.store.put(request)).get(
+                    "input_start": self.context.request_view(request_source).get(
                         "input_start", len(request["input"]) - len(packages)
                     ),
-                    "request": self.store.put(request),
+                    "request": request_source,
                     "tools": definitions,
                     "origin": origin,
                     "default_recipient": default_target,
@@ -1147,9 +1148,9 @@ class Loop:
             )
             try:
                 if tracking and text.strip() and call["name"] == "send_message":
+                    intent_job = turn_notes.job_id(turn, call)
                     planned = json.loads(call["arguments"])
                     recipient = self.messages.canonical(planned["recipient"])
-                    intent_job = turn_notes.job_id(turn, call)
                     self.outbox.intend(actor, turn, intent_job, recipient)
                 if protocol_error:
                     raise ValueError(protocol_error)
@@ -1204,6 +1205,8 @@ class Loop:
                     explicit_recipients.add(recipient)
             except Exception as exc:
                 if intent_job:
+                    if not self.store.by_key("delivery-intent:" + intent_job):
+                        self.outbox.intend(actor, turn, intent_job, None)
                     self.outbox.reject(intent_job, self.jobs.clean(str(exc)), cancelled=stale)
                 value = {"status": "not_executed", "error": str(exc)}
                 if not protocol_error:

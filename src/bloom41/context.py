@@ -800,7 +800,7 @@ class Context:
         )
         return [] if previous == text else [{"role": "developer", "content": text}]
 
-    def request(self, actor, packages, *, extra=(), episode=None, answer=None):
+    def request(self, actor, packages, *, extra=(), episode=None, answer=None, with_source=False):
         snap = self.snapshot(actor)
         definitions = self.tools(actor)
         reader_review = any(p.get("metadata", {}).get("reader_review") for p in packages)
@@ -893,7 +893,7 @@ class Context:
                 },
                 key="context-view:" + request_source["sha256"],
             )
-        return request, definitions
+        return (request, definitions, request_source) if with_source else (request, definitions)
 
     def publish_memory(self, actor, job, arguments):
         if actor.branch or self.agents.get(actor)["role"] not in ("astra", "sol"):

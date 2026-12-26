@@ -86,6 +86,9 @@ class Store:
         self.journal_stamp = None
         self.references = {}
         self.projections = {}
+        from .trace_index import TraceIndex
+
+        self.traces = TraceIndex(self)
         self.sync()
 
     @contextmanager
@@ -106,6 +109,7 @@ class Store:
             if rebuild:
                 self.db.execute("DELETE FROM events")
                 self.projections.clear()
+                self.traces.reset()
             known = {r[0] for r in self.db.execute("SELECT path FROM events")}
             paths = sorted(self.journal.glob("*.json"))
             actual = {p.name for p in paths}
@@ -135,6 +139,22 @@ class Store:
                 checksum,
             ),
         )
+        self.traces.project(row)
+
+    def branch_tree(self, owner, root_turn=None):
+        return self.traces.branch_tree(owner, root_turn)
+
+    def search_traces(self, owner, query, limit=15, **scope):
+        return self.traces.search_traces(owner, query, limit, **scope)
+
+    def read_trace(self, owner, target, form="summary", **scope):
+        return self.traces.read_trace(owner, target, form, **scope)
+
+    def task_rows(self, owner, limit=None):
+        return self.traces.task_rows(owner, limit)
+
+    def entity_rows(self, owner):
+        return self.traces.entity_rows(owner)
 
     def event(self, kind, subject, data, *, key):
         with self.locked():

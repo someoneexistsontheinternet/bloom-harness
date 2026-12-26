@@ -1,6 +1,20 @@
-# Bloom v4.1 experimental
+# Bloom v4.2 experimental
 
-Development and integration branch: `cli-v4.1-experimental`.
+Development and integration branch: `cli-v4.2-experimental`, based on the merged
+v4.1 reliability and lossless storage changes. The compatible Python package and
+CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
+
+V4.2 adds rebuildable branch/turn/task/entity metadata and FTS over original
+contributions, without indexing repeated model-input histories or opaque images.
+Unavailable archived text is marked explicitly while metadata remains usable.
+Model-facing tools and the memory/review lifecycle are being integrated on this
+single experimental branch; historical runtime inputs remain immutable.
+
+Explanation receipts expose their exact turn checkpoint. Pending inbox reviews
+describe the selected batch's task; an Astra answer does not mark a specialist's
+assignment answered. Every declared send attempt retains its own failure receipt,
+including malformed later sends. Turn preparation reuses the context's saved
+request object instead of repeatedly decompressing it.
 
 Inbox timing reviews include the latest received user/owner instruction, its
 original request, the owner's latest sent message and whether an answer followed

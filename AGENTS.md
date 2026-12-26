@@ -1,7 +1,9 @@
-# Working on Bloom v4.1
+# Working on Bloom v4.2
 
 Read README.md, docs/design.md and the ignored notes/current.md before substantial work.
-Integrate v4.1 work into `cli-v4.1-experimental` on the main GitHub repository.
+Integrate this experiment into `cli-v4.2-experimental` on the main GitHub repository.
+Keep `cli-v4.1-experimental` unchanged. The `bloom41` Python module/CLI remain
+compatible names while v4.2 develops on its own branch.
 The repository's default `main` branch is not this experiment's integration target.
 The user-approved architecture is inbox → agent → outbound, with Terra preparing
 supplemental context concurrently instead of blocking assignments. Preserve the
@@ -12,11 +14,11 @@ latest user corrections over inherited v3/v4 assumptions.
 - Commit coherent features after focused verification; update README with actual
   behavior and limits. Use this project's .venv, uv and explicit changed-file
   compilation plus runtime smoke checks. Offline tests make no paid requests.
-- After harness, bundled-tool or role-prompt changes, run a fresh FRMI end-to-end
-  evaluation by default unless the user explicitly asks to skip it. Retain the
-  established per-run budget, frozen source, receipts and comparison; distinguish
-  changed behavior from improved answer quality. Documentation-only updates and
-  recording results do not require another paid run.
+- For this memory/checkpoint experiment, verify the changed mechanism with focused
+  offline cases and short, explicitly budgeted live continuity/revision exercises.
+  Keep frozen source and purchase receipts; measure actual cache/uncached usage.
+  Run a full market evaluation only when requested. Do not restart previously
+  stopped runs or substitute a broad market answer for a cutover/revision check.
 - Files are authoritative; indexes are rebuildable. Preserve original messages,
   model requests, responses, tool versions, outputs, receipts and uncertain effects.
   No blind replay of accepted model purchases, commands or message delivery.

@@ -169,7 +169,11 @@ def acknowledge(store, actor, job, arguments):
         or type(arguments.get("wait", False)) is not bool
     ):
         raise PermissionError("Explanation differs from its recorded native declaration")
-    result = {"status": "recorded", "reference": store.reference(data["explanation"])}
+    result = {
+        "status": "recorded",
+        "turn": data["turn"],
+        "reference": store.reference(data["explanation"]),
+    }
     if data.get("executable"):
         result["tools_calling"] = []
         for call in store.json(data["actions"]):

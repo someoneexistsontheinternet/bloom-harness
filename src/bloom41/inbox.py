@@ -3,7 +3,7 @@
 import json
 import time
 
-from .agents import Agents
+from .agents import Actor, Agents
 from .jobs import TERMINAL
 from .messages import Messages, addressed
 from .references import project
@@ -263,8 +263,8 @@ class Inbox:
     def current_request(self, actor, pending):
         self.sync()
         allowed = self.agents.instruction_senders(actor)
-        # Describe the latest received instruction; do not choose or persist the
-        # owner's foreground task. Existing per-batch origin selection is unchanged.
+        # Describe this pending batch's task without changing its selection or
+        # persisting a competing foreground-task state.
         directions = [
             row
             for row in self.context_packets
@@ -289,7 +289,10 @@ class Inbox:
                 ident = parent
             return None
 
-        root = original(directions[-1]["data"]["id"])
+        selected = self.agents.task_origin(actor, pending) if pending else None
+        root = original(selected) if selected else None
+        if not root or root["data"]["kind"] != "message":
+            root = original(directions[-1]["data"]["id"])
         if not root:
             return None
         instructions, outgoing, answers = [], [], []
@@ -347,7 +350,7 @@ class Inbox:
             ),
             "latest_sent_message": describe(outgoing[-1]) if outgoing else None,
             "user_answer_after_instruction": any(row["seq"] > latest["seq"] for row in answers)
-            if latest
+            if latest and actor == Actor("astra")
             else None,
         }
 
