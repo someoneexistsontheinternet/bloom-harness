@@ -31,6 +31,10 @@ cancellation and supersession require a review reference; ordinary notes do not.
 This is version/authority enforcement, not a runtime claim that the reviewer is
 correct. The owner must interpret disagreement. A rejected proposal can be revised
 and reviewed again. Report delivery never waits for a board approval.
+If a reviewer requests retirement with only tool calls, the runtime retains the
+pending retirement and requests its missing final-field assessment. An explanation
+note is not treated as a delivered report. An earlier incomplete review retirement
+can be reactivated for this repair without replaying its completed operations.
 
 ## Memory layout and authority
 

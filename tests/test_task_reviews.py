@@ -52,6 +52,78 @@ async def proposal(loop, text, *, status="completed"):
     return turn, results["review_task"], arguments
 
 
+async def test_tool_only_finish_requests_final_assessment_before_retiring(tmp_path):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    await loop.jobs.start()
+    try:
+        await definition(loop)
+        _, request, _ = await proposal(loop, "# Feature\nTests remain missing.")
+        reviewer = Actor("astra", request["branch"])
+        await drive(loop, reviewer, [call("finish_branch", {"reason": "Review ready"}, "finish")])
+        assert not loop.agents.retired(reviewer)
+        repair = loop.ready(reviewer)
+        assert any(p["metadata"].get("missing_review_report") for p in repair)
+        count_before = len(loop.store.events("model.started"))
+        loop.retire_ready()
+        assert len(loop.store.events("model.started")) == count_before
+        assert len(loop.ready(reviewer)) == len(repair)
+        await drive(
+            loop,
+            reviewer,
+            [
+                final(
+                    "Completion is not justified: the original test requirement remains unsupported."
+                )
+            ],
+        )
+        assert loop.agents.retired(reviewer)
+        plan = TaskReviews(loop.store).resolve(request["review_id"])["data"]
+        assert TaskReviews(loop.store).reports(plan)
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+async def test_legacy_review_retirement_without_report_recovers_once(tmp_path):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    await loop.jobs.start()
+    try:
+        await definition(loop)
+        _, request, _ = await proposal(loop, "# Feature\nTests remain missing.")
+        reviewer = Actor("astra", request["branch"])
+        loop.store.event(
+            "branch.retirement_requested",
+            reviewer.scope,
+            {"turn": "old", "reason": "Old incomplete retirement"},
+            key="old-finish",
+        )
+        loop.agents.retire_branch(reviewer, reason="Old incomplete retirement")
+        reviews = TaskReviews(loop.store)
+        reviews.reconcile()
+        assert not loop.agents.retired(reviewer)
+        repairs = [
+            r
+            for r in loop.store.events("message.prepared")
+            if r["data"]["metadata"].get("missing_review_report")
+        ]
+        assert len(repairs) == 1
+        reviews.reconcile()
+        assert (
+            len(
+                [
+                    r
+                    for r in loop.store.events("message.prepared")
+                    if r["data"]["metadata"].get("missing_review_report")
+                ]
+            )
+            == 1
+        )
+        assert all(not lock.locked() for lock in loop.models.inflight.values())
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
 async def test_review_returns_to_owner_and_only_exact_consumed_proposal_can_be_applied(tmp_path):
     loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
     await loop.jobs.start()

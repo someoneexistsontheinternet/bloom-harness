@@ -641,6 +641,14 @@ class Loop:
                 continue
             if any(o["status"] != "delivered" for o in self.outbox.outcomes(actor)):
                 continue
+            if row["data"].get("review_id"):
+                from .task_reviews import TaskReviews
+
+                reviews = TaskReviews(self.store)
+                plan = reviews.resolve(row["data"]["review_id"])["data"]
+                if not reviews.reports(plan):
+                    reviews.request_report(plan, requested)
+                    continue
             newer = [
                 r["data"]
                 for r in self.store.events("message.prepared", after=requested["seq"])

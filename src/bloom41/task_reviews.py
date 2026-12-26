@@ -38,7 +38,13 @@ class TaskReviews:
                 continue
             if consumed and packet["id"] not in view["consumed"]:
                 continue
-            if self.store.read(packet["body"]).strip():
+            lines = self.store.read(packet["body"]).decode().splitlines()
+            if lines and lines[0].strip() == "---":
+                end = next(
+                    (i for i, line in enumerate(lines[1:], 1) if line.strip() == "---"), len(lines)
+                )
+                lines = lines[end + 1 :]
+            if any(line.strip() for line in lines):
                 result.append(row)
         return result
 
@@ -258,6 +264,14 @@ class TaskReviews:
             plan = row["data"]
             if self.reports(plan):
                 continue
+            # Recover an earlier v4.2 retirement that had no delivered assessment.
+            # This requests a new final message, never replays a purchase/action.
+            from .agents import Actor
+
+            actor = Actor(plan["owner"], plan["branch"])
+            retirement = self.store.latest("branch.retirement_requested", actor.scope)
+            if retirement and self.agents.retired(actor):
+                self.request_report(plan, retirement, retired=True)
             failed = [
                 t
                 for t in view["turns"].values()
@@ -275,3 +289,24 @@ class TaskReviews:
                     kind="tool_result",
                     metadata={"origin": plan["origin"], "review_id": row["subject"]},
                 )
+
+    def request_report(self, plan, retirement, *, retired=False):
+        """Make a missing final-field assessment visible without manufacturing its text."""
+        ident = "review-report-" + str(retirement["seq"])
+        self.messages.deliver(
+            "system",
+            plan["branch"],
+            "Your retirement was requested, but no substantive assessment was delivered to "
+            + plan["owner"]
+            + ". Put your review in the final message field, addressed to that owner. "
+            "An explain_self note and finish_branch call do not send that assessment. "
+            "Use your existing findings; do not repeat completed evidence reads merely to continue. "
+            + (
+                "This review branch was reactivated to recover the missing report; finish_branch can accompany the final message."
+                if retired
+                else "The retirement request remains pending and will settle after your report is delivered; you need not call finish_branch again."
+            ),
+            message_id=ident,
+            kind="message" if retired else "tool_result",
+            metadata={"origin": plan["origin"], "missing_review_report": retirement["key"]},
+        )
