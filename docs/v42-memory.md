@@ -1,0 +1,104 @@
+# v4.2 memory and historical review
+
+The working branch is `cli-v4.2-experimental`. The continuous identity, asynchronous
+message loop and native histories are retained. No v4.1/main migration is implied.
+
+## Objects and flow
+
+| Object | Responsibility |
+|---|---|
+| `MemoryFiles` | Plain Markdown revisions; actual caller, prior source and authoring checkpoint; recoverable private Git mirror |
+| `TraceIndex` | Rebuildable SQLite branch/turn/task/entity indexes and full-text search over unique original contributions |
+| `Checkpoints` | Authorized historical input plus exact native response/acknowledgment tail; no execution replay |
+| `TaskReviews` | Frozen revision proposal, historical reviewer, ordinary report, exact owner-applied change |
+| `MemoryViews` | Readable catalogs, recent exchanges, active definitions and deterministic reboot view |
+| `MemoryRecall` | Explicit stateless Luna selection plus local FTS; durable content-based reuse and partial timeout results |
+| `Cutovers` | Read-only continuity checks, ongoing normal work, idle-boundary catch-up and atomic snapshot publication |
+| `tool_sync` | Idle-only bundled-tool upgrades and explicit contract adoption without overwriting custom files |
+
+An L1 file holds the task's purpose, expectations and current work. It can contain
+several subtasks as ordinary Markdown. Its root assignment has one identity and an
+immutable original prompt. Editing it records a new revision and checkpoint; it
+does not silently edit the original user request.
+
+For completion or a material change, the owner proposes exact new text with
+`review_task`. A Terra-free fork receives the context that defined that revision,
+the proposal, new evidence and later relevant instructions. It reports what the
+evidence supports and what remains unresolved. The owner continues useful work,
+consumes the report, then decides whether to apply that exact proposal. A changed
+base revision or later instruction makes the application stale. Completion,
+cancellation and supersession require a review reference; ordinary notes do not.
+This is version/authority enforcement, not a runtime claim that the reviewer is
+correct. The owner must interpret disagreement. A rejected proposal can be revised
+and reviewed again. Report delivery never waits for a board approval.
+
+## Memory layout and authority
+
+```text
+memory/
+  L0.md                  identity
+  entities/*.md          private working models of continuing collaborators
+  L1/<task>.md           current definitions, commitments, findings and open work
+  L2/**/*.md             recent events and reusable learning
+  L3/**/*.md             older project accounts
+  .git/                  private revision mirror, written only on edits
+```
+
+Legacy `L1.md` and `L2/*.md` remain readable. DRAM is the retained immutable native
+history, sources, outputs and journal, not another Markdown tier. Existing payload
+packing remains lossless and reversible. The accepted journal/object pair is the
+recovery authority; Git provides readable history without per-read subprocesses.
+
+The persistent owner publishes its own private memory. Forks propose changes by
+message; Astra owns shared memory. Astra can retrieve Sol operational task history,
+but not private entity profiles or raw native prompts. Other Sols remain isolated.
+This implementation does not introduce unrestricted cross-owner board edits or a
+second structured schema hidden inside Markdown.
+
+## Context and cache behavior
+
+Historical forks preserve the request's native instructions, tools and input
+prefix byte-for-byte, optionally followed by the exact completed response and
+immediate tool acknowledgments. Later asynchronous results must arrive as explicit
+evidence. A leaf may make one ancestral audit; ordinary investigation remains flat.
+Explicit `finish_branch` retires a branch only after deliveries/jobs settle. New
+genuine messages can reactivate it; replaying an old receipt cannot.
+
+Recent views are frozen at initialization/rebuild, not regenerated into the prefix
+on every turn. Active tasks survive the recent-task limit. Changed memory appends
+against what is actually retained. Retrieval indexes source contributions once,
+not every inherited request or derived recall result. Recall caches completed Luna
+selections by scoped catalog content, query and selector configuration. A changed
+journal counter alone does not cause another purchase. Missing archives and partial
+selector failures remain explicit. Recall uses a wall deadline, not an output cap.
+
+Optional shadow handover uses two owner-profile control calls, not two live
+effectful identities. A candidate probe describes continuity; the old view judges
+it. Control outputs never execute tools. At promotion the runtime retains exact
+later history, current memory updates and delivery outcomes, and compares the
+generation/cursors atomically. The new `through` cursor covers only included
+history. Interrupted publication resumes without buying the check again. A failed
+check keeps the original working view; no automatic retry loop is introduced.
+The model check is useful evidence, not proof of all semantic continuity. Stable
+prefixes allow provider caching; cache availability/retention are provider facts.
+
+## Verification
+
+1. Offline task-review cases: omitted original requirement, justified changed
+   requirement, consumed report before application, substituted proposal, stale
+   revision/instruction, read-only reviewer, exact history pairs and retirement.
+2. Offline memory/retrieval cases: owner privacy, Markdown revision recovery,
+   deterministic reindex, no duplicated recent/native histories, parallel selectors,
+   exact reuse, timeout partials and explicit near-window omissions.
+3. Offline handover cases: normal delivery during checking, late evidence and
+   delivery receipts, atomic-race catch-up, refusal/tool-call rejection, interrupted
+   publication, shutdown and restart without replay.
+4. Upgrade checks: legacy additions, known old tools, custom file preservation,
+   idle lock, interrupted sync, frozen history and explicit contract adoption.
+5. Full offline suite, formatting/compilation and a short browser-free live
+   continuity/revision exercise using the configured Astra/Sol/Luna profiles.
+   Record actual cache usage, physical purchases, latency and receipt completeness.
+
+A short live test answers whether these mechanisms work together under real model
+behavior. It does not establish months-long continuity, semantic recall quality
+over a year of work, or improved FRMI answer quality. Those remain separate trials.

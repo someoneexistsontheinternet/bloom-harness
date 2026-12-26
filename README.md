@@ -50,6 +50,35 @@ purchase receipts and return partial coverage without automatic retries. Full
 selected content is returned unless the actual remaining context budget requires
 explicitly listed omissions. Retrieved output is not recursively reindexed.
 
+Optional `--shadow-threshold 350000` starts a background context handover near
+that working-input size; the configured window remains 1M. A fresh deterministic
+view retains identity, current task definitions, recent verbatim exchanges and
+trace references. An owner-profile probe and an old-context alignment check assess
+continuity. Both retain the native tool catalog, but their outputs cannot dispatch
+actions. Normal work continues. Promotion waits for an idle turn boundary, catches
+up exact new history/memory/delivery receipts and atomically replaces only the
+working snapshot. Refusal, timeout or a changed context generation keeps the old
+view. This is initially opt-in; threshold 0 retains existing compaction. Stable
+prefixes permit cache reuse; they do not guarantee provider cache credits.
+
+Existing agents retain their seeded tools/contracts until explicitly upgraded:
+
+```sh
+bloom41 --root WORKSPACE tools sync --dry-run
+bloom41 --root WORKSPACE tools sync --update-instructions
+```
+
+Sync requires a stopped runner and settled effects. It adds new tools, updates
+recognized bundled versions, preserves custom files, and optionally adopts an
+unmodified role contract at a recorded context boundary. Historical requests,
+branch checkpoints and tool-job copies stay exact. Interrupted sync resumes from
+its saved plan before a runner can start. `tools sync astra` selects one owner.
+The bundled-version manifest also works in installed packages/shallow checkouts;
+maintainers refresh it with `scripts/update_bundle_history.py` after bundle edits.
+
+See [the v4.2 design and test plan](docs/v42-memory.md) for boundaries, staged
+verification and current limitations.
+
 Explanation receipts expose their exact turn checkpoint. Pending inbox reviews
 describe the selected batch's task; an Astra answer does not mark a specialist's
 assignment answered. Every declared send attempt retains its own failure receipt,

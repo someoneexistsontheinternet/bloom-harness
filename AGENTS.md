@@ -106,7 +106,8 @@ latest user corrections over inherited v3/v4 assumptions.
   restore normal context. Late corrections and pending work remain deliverable.
 - A completed empty response parks cleanly; never manufacture wake-ups with shell
   sleeps. Each identity has one active turn, with no global actor cap. Each fork
-  has its own Terra context identity and authorized read scope. Remote
+  has its own authorized read scope; Terra is optional for short explicit audits.
+  Historical records default to having a Terra context identity. Remote
   model/browser waits release the local tool launch budget, including nested calls.
 - Guide substantial work with work/plan.md: task hierarchy, dependencies, owners,
   expected returns and results. Launch ready independent forks together and keep
@@ -127,7 +128,8 @@ latest user corrections over inherited v3/v4 assumptions.
 - Flat investigation forks are the current default. Persistent Astra/Sol owners
   create leaf investigations and reconsider assignments as evidence develops.
   A leaf surfaces a substantial new question to its owner while continuing useful
-  work; it cannot create children. Preserve the recorded runtime of historical
+  work; it cannot create child investigations. V4.2 permits one explicit ancestral
+  checkpoint audit, whose own delegation is disabled. Preserve the recorded runtime of historical
   workspaces instead of silently changing their frozen policies or instructions.
 - Each agent/fork verifies its own contributions within its assigned scope. Parents
   normally reuse supported findings with their evidence, attribution and limits;
@@ -236,6 +238,15 @@ latest user corrections over inherited v3/v4 assumptions.
 - Keep native histories and 1M configured capacity. Persistent owners approve
   their private memory/compaction; Astra approves shared memory. Original history
   remains available through retrieval and forks.
+  V4.2 uses Markdown L1 task definitions, private entity notes, L2 recent
+  events/learning and L3 older project accounts; raw history is DRAM. A historical
+  task review returns advice to the current owner, who applies the exact proposal
+  after consuming its report. Preserve checkpoints and stale-revision checks.
+  Working notes and ordinary messages do not require a task-review gate.
+  Shadow context replacement remains opt-in; control calls never dispatch effects,
+  and promotion catches up exact new history and delivery outcomes at an idle boundary.
+  Tool/contract sync is explicit, idle-only and preserves custom files and frozen
+  historical requests. See docs/v42-memory.md for interfaces and acceptance checks.
 - Safari search uses the preserved ordinary-session native capture implementation,
   whole document text, native images and explicit coverage. Never replace it with
   generic HTTP search as a hidden shortcut. No service-generated permission prompt.

@@ -202,6 +202,12 @@ class Jobs:
             self.lock.close()
             self.lock = None
             raise RuntimeError("A runner already owns this workspace") from None
+        from .tool_sync import pending
+
+        if pending(self.store):
+            self.lock.close()
+            self.lock = None
+            raise RuntimeError("Resume the interrupted tools sync before starting the runner")
         self.server = await asyncio.start_server(
             self._connection, "127.0.0.1", 0, limit=128 * 1024 * 1024
         )

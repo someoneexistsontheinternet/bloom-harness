@@ -69,6 +69,8 @@ def export():
     from bloom41.evidence import READER_INSTRUCTION, SUMMARY_INSTRUCTION
     from bloom41.inbox import REVIEW_INSTRUCTIONS
     from bloom41.reader_watch import READER_REVIEW_INSTRUCTIONS, ReaderLimits
+    from bloom41.recall import INSTRUCTIONS as RECALL_INSTRUCTIONS
+    from bloom41.shadow import PROBE, ALIGN
 
     revision = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ROOT, text=True).strip()
     sections = [
@@ -129,6 +131,11 @@ def export():
 
     patterns = [
         (
+            "HISTORICAL TASK REVIEW",
+            "src/bloom41/task_reviews.py",
+            "Review a proposed task-definition transition",
+        ),
+        (
             "PERSISTENT OWNER DELEGATION",
             "src/bloom41/agents.py",
             "Delegation policy: flat. Persistent",
@@ -176,6 +183,10 @@ def export():
     for title, path, marker in patterns:
         line, text = expression(path, marker)
         add(title, f"{path}:{line}", text)
+
+    add("MEMORY RECALL SELECTION", "src/bloom41/recall.py:INSTRUCTIONS", RECALL_INSTRUCTIONS)
+    add("SHADOW CONTINUITY PROBE", "src/bloom41/shadow.py:PROBE", PROBE)
+    add("SHADOW ALIGNMENT CHECK", "src/bloom41/shadow.py:ALIGN", ALIGN)
 
     path = "tools/bundled/explain_self.py"
     tree = ast.parse((ROOT / path).read_text())

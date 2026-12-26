@@ -86,6 +86,7 @@ async def execute(args):
         trusted_tools=args.trusted_tools,
         output=lambda text: print(text, flush=True),
         evidence_view=args.evidence_view,
+        shadow_threshold=args.shadow_threshold,
     )
     browser = browser_service(args, loop.store)
     loop.services["safari"] = browser
@@ -199,6 +200,12 @@ def main():
     )
     parser.add_argument("--heartbeat", type=float, default=5.0)
     parser.add_argument(
+        "--shadow-threshold",
+        type=int,
+        default=0,
+        help="Opt in to checked background context replacement at this token count; 0 retains existing compaction",
+    )
+    parser.add_argument(
         "--idle-timeout",
         type=float,
         default=180,
@@ -270,9 +277,23 @@ def main():
     inbox.add_argument("recipient", nargs="?", default="user")
     tools = sub.add_parser("tools")
     tools.add_argument("agent", nargs="?", default="astra")
+    tools.add_argument(
+        "owner", nargs="?", help="With tools sync, optionally select one persistent owner"
+    )
+    tools.add_argument(
+        "--update-instructions",
+        action="store_true",
+        help="Adopt unmodified bundled role guidance at a recorded context boundary",
+    )
+    tools.add_argument(
+        "--dry-run", action="store_true", help="Inspect tools sync without applying the plan"
+    )
+    tools.add_argument("--list", action="store_true", help="List an agent literally named sync")
     args = parser.parse_args()
     if args.idle_timeout <= 0 or args.request_deadline <= 0:
         parser.error("Provider timeouts must be positive")
+    if args.shadow_threshold < 0:
+        parser.error("Shadow threshold cannot be negative")
     if args.browser_windows is not None and args.browser_windows < 1:
         parser.error("Browser windows must be positive")
     try:
@@ -422,9 +443,26 @@ def main():
                 for package in Messages(store).pending(args.recipient):
                     print(Messages(store).display(package))
             elif args.command == "tools":
-                from .tool import discover
+                if args.agent == "sync" and not args.list:
+                    from .tool_sync import sync_tools
 
-                print(json.dumps(discover(Agents(store).path(args.agent) / "tools"), indent=2))
+                    print(
+                        json.dumps(
+                            sync_tools(
+                                store,
+                                args.owner,
+                                update_instructions=args.update_instructions,
+                                dry_run=args.dry_run,
+                            ),
+                            indent=2,
+                        )
+                    )
+                else:
+                    if args.owner or args.update_instructions or args.dry_run:
+                        raise ValueError("Use tools sync [owner] for upgrade options")
+                    from .tool import discover
+
+                    print(json.dumps(discover(Agents(store).path(args.agent) / "tools"), indent=2))
         finally:
             store.close()
     except (ValueError, RuntimeError, PermissionError) as exc:

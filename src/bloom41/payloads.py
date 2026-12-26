@@ -151,12 +151,12 @@ def stats(store):
 
 
 @contextmanager
-def idle(store):
+def idle(store, *, action="storage maintenance"):
     with (store.control / "runtime.lock").open("a") as lock:
         try:
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise RuntimeError("Stop the workspace runner before storage maintenance") from exc
+            raise RuntimeError("Stop the workspace runner before " + action) from exc
         yield
 
 

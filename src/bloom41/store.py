@@ -158,30 +158,41 @@ class Store:
 
     def event(self, kind, subject, data, *, key):
         with self.locked():
+            return self._event(kind, subject, data, key=key)
+
+    def compare_and_event(self, matches, kind, subject, data, *, key):
+        """Atomically check a trusted read-only state predicate and publish one event."""
+        with self.locked():
             self._sync()
-            old = self.by_key(key)
-            if old:
-                if (old["kind"], old["subject"], old["data"]) != (kind, subject, data):
-                    raise ValueError("Idempotency key reused with different content")
-                return old
-            seq = self.db.execute("SELECT coalesce(max(seq),0)+1 FROM events").fetchone()[0]
-            row = {
-                "seq": seq,
-                "key": key,
-                "kind": kind,
-                "subject": subject,
-                "at": now(),
-                "data": data,
-            }
-            row["digest"] = digest(encoded(row))
-            name = f"{seq:012d}-{digest(key.encode())[:16]}.json"
-            atomic(self.journal / name, encoded(row))
-            # The journal is durable first. If indexing fails, leave the stamp
-            # unchanged so the next sync recovers the acknowledged original.
-            with self.db:
-                self._index(row, name, row["digest"])
-            self.journal_stamp = self.journal.stat().st_mtime_ns
-            return row
+            if not matches():
+                return None
+            return self._event(kind, subject, data, key=key)
+
+    def _event(self, kind, subject, data, *, key):
+        self._sync()
+        old = self.by_key(key)
+        if old:
+            if (old["kind"], old["subject"], old["data"]) != (kind, subject, data):
+                raise ValueError("Idempotency key reused with different content")
+            return old
+        seq = self.db.execute("SELECT coalesce(max(seq),0)+1 FROM events").fetchone()[0]
+        row = {
+            "seq": seq,
+            "key": key,
+            "kind": kind,
+            "subject": subject,
+            "at": now(),
+            "data": data,
+        }
+        row["digest"] = digest(encoded(row))
+        name = f"{seq:012d}-{digest(key.encode())[:16]}.json"
+        atomic(self.journal / name, encoded(row))
+        # The journal is durable first. If indexing fails, leave the stamp
+        # unchanged so the next sync recovers the acknowledged original.
+        with self.db:
+            self._index(row, name, row["digest"])
+        self.journal_stamp = self.journal.stat().st_mtime_ns
+        return row
 
     @staticmethod
     def decode(row):

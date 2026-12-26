@@ -6,7 +6,7 @@ from pathlib import Path
 import secrets
 import shutil
 
-from .store import atomic, encoded, identifier
+from .store import atomic, digest, encoded, identifier
 
 
 # Current default. Historical recordings retain their frozen runtime source.
@@ -367,7 +367,16 @@ class Agents:
             self.store.event(
                 "tools.seeded",
                 actor.scope,
-                {"names": [p.stem for p in sorted((root / "tools").glob("*.py"))]},
+                {
+                    "names": [p.stem for p in sorted((root / "tools").glob("*.py"))],
+                    "bundled": {
+                        p.stem: digest(p.read_bytes())
+                        for p in (root / "tools").glob("*.py")
+                        if (resource_directory("bundled") / p.name).is_file()
+                        and not p.is_symlink()
+                        and p.read_bytes() == (resource_directory("bundled") / p.name).read_bytes()
+                    },
+                },
                 key="tools-seeded:" + actor.scope,
             )
         for name in () if actor.branch else ("L0.md", "L1.md"):

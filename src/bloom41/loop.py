@@ -33,6 +33,7 @@ class Loop:
         services=None,
         output=None,
         evidence_view=None,
+        shadow_threshold=0,
     ):
         self.store = Store(root)
         try:
@@ -48,6 +49,10 @@ class Loop:
         self.outbox = self.context.outbox
         self.messages = Messages(self.store)
         self.models = Models(self.store, provider)
+        from .shadow import Cutovers
+
+        self.cutovers = Cutovers(self.context, self.models, threshold=shadow_threshold)
+        self.shadow_tasks = {}
         self.reader_locks = {}
         self.jobs = Jobs(self.store, trusted_tools=trusted_tools)
         self.inbox = Inbox(self.store, self.jobs)
@@ -1159,7 +1164,22 @@ class Loop:
             if turn is None:
                 answer = self.context.after_answer(actor, packages)
                 if not answer:
-                    await self.context.compact(actor, self.models)
+                    if (
+                        self.cutovers.threshold > 0
+                        and not actor.branch
+                        and self.agents.get(actor)["role"] in ("astra", "sol")
+                    ):
+                        shadow = self.cutovers.prepare(actor, packages)
+                        if (
+                            shadow
+                            and not self.cutovers.terminal(shadow)
+                            and actor.scope not in self.shadow_tasks
+                        ):
+                            self.shadow_tasks[actor.scope] = asyncio.create_task(
+                                self.cutovers.check(shadow)
+                            )
+                    else:
+                        await self.context.compact(actor, self.models)
                 ids = [p["id"] for p in packages]
                 ident = "turn_" + digest(encoded([actor.scope, ids]))[:24]
                 existing = self.turn(ident)
@@ -1720,6 +1740,13 @@ class Loop:
         self.inbox.recover()
         self.reader_reviews.recover()
         await self.delivery.recover_progress()
+        if self.cutovers.threshold > 0:
+            for actor in self.scopes():
+                shadow = self.cutovers.latest(actor)
+                if shadow and not self.cutovers.terminal(shadow):
+                    self.shadow_tasks[actor.scope] = asyncio.create_task(
+                        self.cutovers.check(shadow)
+                    )
         began = time.monotonic()
         try:
             while not self.stopping and (seconds is None or time.monotonic() - began < seconds):
@@ -1728,6 +1755,19 @@ class Loop:
                     if task.done():
                         await task
                         del self.active[scope]
+                for scope, task in list(self.shadow_tasks.items()):
+                    if task.done():
+                        await task
+                        if scope not in self.active:
+                            row = self.cutovers.latest(Actor(scope))
+                            if self.actor_blocked(Actor(scope)) or any(
+                                t["status"] == "blocked" for t in self.turns(Actor(scope))
+                            ):
+                                del self.shadow_tasks[scope]
+                                continue  # Keep the checked candidate for explicit owner recovery.
+                            result = self.cutovers.promote(row) if row else None
+                            if result or row and self.cutovers.terminal(row):
+                                del self.shadow_tasks[scope]
                 await self.notify_jobs()
                 self.retire_ready()
                 from .task_reviews import TaskReviews
@@ -1819,6 +1859,7 @@ class Loop:
                 if (
                     not watch
                     and not self.active
+                    and not self.shadow_tasks
                     and not runnable_jobs
                     and (not pending_inboxes or blocked)
                 ):
@@ -1830,6 +1871,11 @@ class Loop:
             for task in self.active.values():
                 task.cancel()
             await asyncio.gather(*self.active.values(), return_exceptions=True)
+            self.active.clear()
+            for task in self.shadow_tasks.values():
+                task.cancel()
+            await asyncio.gather(*self.shadow_tasks.values(), return_exceptions=True)
+            self.shadow_tasks.clear()
             await self.jobs.close()
         return self.status()
 

@@ -96,9 +96,10 @@ timing/context; Luna performs scoped evidence reading.
 
 The current default uses flat investigations. Persistent Astra and Sol owners can
 create temporary leaf forks, including new investigations as evidence develops.
-Leaves do their assigned work and surface substantial new questions to the owner;
-fork_self is absent from their permitted actions and rejected by the runtime
-at both job submission and branch creation. New executable-batch forks retain the
+Leaves do their assigned work and surface substantial new questions to the owner.
+V4.2 additionally permits one ancestral checkpoint audit from a leaf; that audit
+cannot delegate further. Ordinary child investigations remain unavailable.
+New executable-batch forks retain the
 parent's instruction/catalog prefix and exact input, appending their current action
 permissions and any branch tool-definition changes. Documentation inherited from a
 parent grants no authority. Recorded legacy forks retain their previous catalog
@@ -450,8 +451,9 @@ isolation; a bearer token in a shared readable directory is insufficient.
 
 Context construction uses stable history and approved memory until deliberate
 compaction. All model capacities stay configured to 1M. Terra uses smaller working
-memory; owners keep richer history. L0 identity, L1 commitments and L2 lessons are
-owned revisions; L3 retains exact operations. Each owner approves private memory
+memory; owners keep richer history. L0 identity, L1 task definitions, L2 recent
+events/learning and L3 older project accounts are owned Markdown revisions.
+Exact operations remain in DRAM (immutable history and evidence). Each owner approves private memory
 and compaction, while Astra approves shared memory. A temporary fork pins its
 origin, memory/tool versions and subsequent independent history.
 
@@ -473,9 +475,13 @@ tool result or peer report an instruction. Owner rebuilds count substantive
 inputs, and temporary branches preserve the parent cutoff. Nonproductive optional
 compaction is deferred; a paid completed memo is reused across interrupted
 adoption and operator recovery. The full old context remains an immutable source.
+V4.2 also provides opt-in checked background context replacement and historical
+task-revision reviews. See [the memory design](v42-memory.md) for their separate
+authority boundaries, catch-up rules and tests. Neither controls report delivery.
 
 Bundled tools: explain_self, read_file, read_result, edit_file, bash, find, search, extract, fork_self,
-send_message, create_agent (Astra only), cancel_job. Safari search preserves the
+send_message, create_agent (Astra only), cancel_job, finish_branch, review_task,
+trace_tree, trace_search, trace_read and recall_memory. Safari search preserves the
 v3 native helper, ordinary signed-in task-owned window, full parsed document and
 native image capture. Luna sees useful source context and extracts exact evidence.
 Each usable source is read independently, with concurrent 32k-token windows for
