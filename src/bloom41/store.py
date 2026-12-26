@@ -225,19 +225,35 @@ class Store:
         checksum = digest(data)
         path = self.objects / checksum
         if not path.exists():
-            atomic(path, data)
+            from .payloads import manifest_path, read_packed
+
+            if manifest_path(self.objects, checksum).exists():
+                if read_packed(self.objects, checksum) != data:
+                    raise ValueError("Immutable packed object was modified")
+            else:
+                atomic(path, data)
         elif digest(path.read_bytes()) != checksum:
             raise ValueError("Immutable object was modified")
         return {"sha256": checksum, "media": media, "bytes": len(data)}
 
+    def put_payload(self, value):
+        """Share large native JSON content, preserving the exact logical object."""
+        from .payloads import MINIMUM, pack
+
+        data = encoded(value)
+        policy = self.latest("storage.policy", "payloads")
+        if (
+            len(data) < MINIMUM
+            or (self.objects / digest(data)).exists()
+            or (policy and policy["data"]["mode"] == "raw")
+        ):
+            return self.put(value)
+        return pack(self.objects, data)
+
     def read(self, ref):
-        checksum = ref["sha256"]
-        if not re.fullmatch(r"[a-f0-9]{64}", checksum):
-            raise ValueError("Invalid source digest")
-        data = (self.objects / checksum).read_bytes()
-        if digest(data) != checksum:
-            raise ValueError("Immutable source digest mismatch")
-        return data
+        from .payloads import read
+
+        return read(self.objects, ref)
 
     def json(self, ref):
         return json.loads(self.read(ref))
@@ -273,7 +289,12 @@ class Store:
         """Unknown references remain explicit; rendering never invents source bytes."""
         if not isinstance(value, str) or not re.fullmatch(r"source:[a-f0-9]{64}", value):
             return value
-        if not (self.objects / value[7:]).is_file():
+        from .payloads import manifest_path
+
+        if (
+            not (self.objects / value[7:]).is_file()
+            and not manifest_path(self.objects, value[7:]).is_file()
+        ):
             return value
         return self.reference(value)
 
