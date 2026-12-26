@@ -291,6 +291,9 @@ def test_v42_links_exact_revisions_reports_reuse_and_handover_without_changing_o
     assert audit["spans"] == len(data["spans"]) and audit["links"] == len(data["edges"])
     assert "v4.2 trace" in (out / "v41.html").read_text()
     assert (out / "v41-chrome-trace.json").exists()
+    chrome = json.loads((out / "v41-chrome-trace.json").read_text())["traceEvents"]
+    assert any(e.get("args", {}).get("receipt") == receipts["applied"]["seq"] for e in chrome)
+    assert any(e.get("cat") == "Explicit run-session gap" for e in chrome)
     rendered = "".join(p.read_text() for p in (out / "v41-details").glob("*.json"))
     assert "private fixture" not in rendered and "fixture-key" not in rendered
     assert hashlib.sha256((workspace / "index.sqlite3").read_bytes()).hexdigest() == original

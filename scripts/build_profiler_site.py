@@ -518,6 +518,33 @@ def build(trace, out, *, template="v41", metadata=None):
         }
         for s in dataset["spans"]
     ]
+    chrome += [
+        {
+            "ph": "i",
+            "s": "t",
+            "pid": 1,
+            "tid": lane_numbers[e["l"]],
+            "name": e["label"],
+            "ts": e["u"],
+            "args": {"receipt": e["n"], "kind": e["k"], "derived": e.get("derived", False)},
+        }
+        for e in dataset["events"]
+    ]
+    chrome += [
+        {
+            "ph": "X",
+            "pid": 1,
+            "tid": lane_numbers["runtime"],
+            "name": "Runner paused",
+            "cat": "Explicit run-session gap",
+            "ts": p["start"],
+            "dur": p["end"] - p["start"],
+            "args": {
+                "measurement": "From supplied run-session receipts; not inferred from idle time"
+            },
+        }
+        for p in dataset.get("pauses", [])
+    ]
     write_json(out / "v41-chrome-trace.json", {"traceEvents": chrome, "displayTimeUnit": "ms"})
     report = {
         "receipts": len(trace.events),
