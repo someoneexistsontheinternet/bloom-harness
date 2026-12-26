@@ -1,0 +1,511 @@
+"""Receipt-derived memory/review/recall views for the v4.2 profiler."""
+
+from collections import Counter
+import difflib
+import hashlib
+import json
+
+from profile_run import micros, public, union
+
+
+def augment(trace, data, write_detail, metadata=None):
+    metadata = metadata or {}
+    rows, keys = trace.events, trace.keys
+    events = {e["n"]: e for e in data["events"]}
+    roots = (trace.root, trace.run_directory.parents[2])
+    edges = {tuple(edge) for edge in data["edges"]}
+    models = {r["data"]["id"]: r for r in trace.kinds["model.started"]}
+    completed = {r["data"]["id"]: r for r in trace.kinds["model.completed"]}
+    failed = {r["data"]["id"]: r for r in trace.kinds["model.failed"]}
+    branches = {r["subject"]: r for r in trace.kinds["branch.created"]}
+
+    def edge(a, b, reason):
+        if a and b and a != b and a in events and b in events:
+            edges.add((a, b, reason))
+
+    def number(key):
+        return keys[key]["seq"] if key in keys else None
+
+    def detail(row, title, value):
+        path = (
+            "v41-details/"
+            + hashlib.sha256((row["key"] + title).encode()).hexdigest()[:24]
+            + ".json"
+        )
+        write_detail(path, public(value, roots))
+        events[row["seq"]].setdefault("details", []).append([title, path])
+        return path
+
+    def annotate(row, lane, label, facts=()):
+        events[row["seq"]].update(l=lane, label=label, facts=list(facts))
+
+    def text(ref):
+        if not ref:
+            return ""
+        value = trace.object(ref)
+        return value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, indent=2)
+
+    def span(start, end, lane, label, category, kind="task"):
+        if not end:
+            return
+        data["spans"].append(
+            {
+                "id": "v42:" + start["key"],
+                "a": start["seq"],
+                "b": end["seq"],
+                "u": start["us"] - trace.first,
+                "v": end["us"] - trace.first,
+                "l": lane,
+                "label": label,
+                "category": category,
+                "k": kind,
+                "measurement": "Receipt-to-receipt wall interval, including asynchronous waiting. Model calls are shown separately.",
+            }
+        )
+        edge(start["seq"], end["seq"], label)
+
+    for lane, label, role in (
+        ("reviews", "Historical reviews", "Fork"),
+        ("revisions", "Memory revisions", "Runtime"),
+        ("recall", "Memory recall", "Luna"),
+        ("handover", "Context handover", "Runtime"),
+    ):
+        data["lanes"].append({"id": lane, "label": label, "role": role})
+    for row in rows:
+        if row["kind"].startswith("memory.recall_"):
+            events[row["seq"]]["l"] = "recall"
+        elif row["kind"].startswith("context.shadow_") or (
+            row["kind"] == "context.snapshot" and row["data"].get("shadow")
+        ):
+            events[row["seq"]]["l"] = "handover"
+
+    calls, input_tokens, cached_tokens, output_tokens, reported = [], 0, 0, 0, 0
+    for ident, row in models.items():
+        end = completed.get(ident) or failed.get(ident)
+        usage = (end or {}).get("data", {}).get("usage") or {}
+        cache = usage.get("input_tokens_details", {}).get("cached_tokens")
+        history_cache = sum(
+            i.get("cached_tokens", 0)
+            for i in usage.get("attribution", {}).get("items", {}).values()
+        )
+        entry = {
+            "event": row["seq"],
+            "scope": row["subject"],
+            "profile": row["data"].get("profile"),
+            "purpose": row["data"].get("purpose"),
+            "input": usage.get("input_tokens"),
+            "cached": cache,
+            "history_cached": history_cache if "attribution" in usage else None,
+            "output": usage.get("output_tokens"),
+            "status": "completed"
+            if ident in completed
+            else "failed"
+            if ident in failed
+            else "unsettled",
+        }
+        calls.append(entry)
+        if usage:
+            reported += 1
+            input_tokens += usage.get("input_tokens", 0)
+            cached_tokens += cache or 0
+            output_tokens += usage.get("output_tokens", 0)
+        facts = [
+            ["Purpose", entry["purpose"]],
+            ["Input tokens", entry["input"]],
+            ["Cached input", cache],
+            ["Cached history", entry["history_cached"]],
+            ["Output tokens", entry["output"]],
+        ]
+        for event in (row, end):
+            if event:
+                events[event["seq"]]["facts"] = facts
+        lane = (
+            "recall"
+            if entry["purpose"] == "memory_recall"
+            else "handover"
+            if entry["purpose"] in ("shadow_probe", "shadow_alignment")
+            else None
+        )
+        if lane:
+            for event in (row, end):
+                if event:
+                    events[event["seq"]]["l"] = lane
+            for operation in data["spans"]:
+                if operation["id"] == "model:" + ident:
+                    operation["l"] = lane
+
+    revisions, by_source = [], {}
+    for row in trace.kinds["memory.accepted"]:
+        d, task = row["data"], row["data"].get("task") or {}
+        previous = d.get("previous")
+        previous_ref = by_source.get(previous) if isinstance(previous, str) else previous
+        before, after = text(previous_ref), text(d["source"])
+        entry = {
+            "event": row["seq"],
+            "revision": "v" + str(row["seq"]),
+            "owner": row["subject"],
+            "editor": d.get("editor", row["subject"]),
+            "path": d["path"],
+            "status": task.get("status"),
+            "checkpoint": number("model-started:" + str(d.get("approval_turn"))),
+            "review": task.get("review_id"),
+            "previous_available": not previous or bool(previous_ref),
+        }
+        entry["detail"] = detail(
+            row,
+            "Memory revision and exact diff",
+            {
+                **entry,
+                "before": before
+                if not previous or previous_ref
+                else "Previous original unavailable in this recording",
+                "after": after,
+                "diff": "".join(
+                    difflib.unified_diff(
+                        before.splitlines(True),
+                        after.splitlines(True),
+                        fromfile="previous",
+                        tofile=entry["revision"],
+                    )
+                ),
+            },
+        )
+        annotate(
+            row,
+            "revisions",
+            entry["revision"] + " · " + d["path"],
+            [
+                ["Editor", entry["editor"]],
+                ["Task status", entry["status"]],
+                [
+                    "Definition checkpoint",
+                    "#" + str(entry["checkpoint"]) if entry["checkpoint"] else "Not recorded",
+                ],
+            ],
+        )
+        edge(entry["checkpoint"], row["seq"], "authorizes memory revision")
+        revisions.append(entry)
+        by_source[d["source"]["sha256"]] = d["source"]
+
+    reviews = []
+    for ordinal, row in enumerate(trace.kinds["task.review_requested"], 1):
+        d = row["data"]
+        reports = []
+        for message in trace.kinds["message.prepared"]:
+            p = message["data"]
+            if (
+                p["sender"] == d["branch"]
+                and p["recipient"] == d["owner"]
+                and p["kind"] == "message"
+            ):
+                delivered = keys.get("message-delivered:" + p["id"])
+                consumed = keys.get("message-consumed:" + p["id"])
+                if delivered:
+                    reports.append(
+                        {
+                            "event": delivered["seq"],
+                            "consumed": consumed["seq"] if consumed else None,
+                            "text": text(p["body"]),
+                        }
+                    )
+                    edge(row["seq"], delivered["seq"], "review assessment delivered")
+        applied = next(
+            (r for r in revisions if r["review"] in (row["subject"], "rv" + str(row["seq"]))), None
+        )
+        checkpoint = number("model-started:" + d["checkpoint_turn"])
+        branch = branches.get(d["branch"])
+        first = next(
+            (
+                m
+                for m in models.values()
+                if m["subject"] == d["branch"] and m["data"]["purpose"] == "agent"
+            ),
+            None,
+        )
+        prefix = None
+        if branch and first:
+            parent, child = (
+                trace.object(branch["data"]["seed"]["request"]),
+                trace.object(first["data"]["request"]),
+            )
+            prefix = {
+                "instructions": parent.get("instructions") == child.get("instructions"),
+                "tools": parent.get("tools") == child.get("tools"),
+                "input": child.get("input", [])[: len(parent.get("input", []))]
+                == parent.get("input", []),
+            }
+        state = (
+            "Applied"
+            if applied
+            else "Report consumed"
+            if any(r["consumed"] for r in reports)
+            else "Report delivered"
+            if reports
+            else "Awaiting report"
+        )
+        entry = {
+            "event": row["seq"],
+            "id": "rv" + str(row["seq"]),
+            "label": "Review " + str(ordinal),
+            "owner": d["owner"],
+            "branch": d["branch"],
+            "path": d["path"],
+            "base_revision": d["base_revision"],
+            "proposed_status": d["task_status"],
+            "state": state,
+            "reports": [{k: v for k, v in r.items() if k != "text"} for r in reports],
+            "applied": applied["event"] if applied else None,
+            "checkpoint": checkpoint,
+            "prefix": prefix,
+            "first_call": first["seq"] if first else None,
+        }
+        entry["detail"] = detail(
+            row,
+            "Task proposal and delivered assessment",
+            {
+                **entry,
+                "reason": d["arguments"]["reason"],
+                "original_definition": text(d["base_source"]),
+                "proposed_definition": text(d["proposed_source"]),
+                "reports": reports,
+            },
+        )
+        annotate(
+            row,
+            "reviews",
+            entry["label"] + " · propose " + d["task_status"],
+            [
+                ["Owner", d["owner"]],
+                ["Task", d["path"]],
+                ["Base revision", d["base_revision"]],
+                ["Recorded outcome", state],
+            ],
+        )
+        if branch:
+            edge(row["seq"], branch["seq"], "start historical reviewer")
+            edge(checkpoint, branch["seq"], "inherit task-definition checkpoint")
+            for lane in data["lanes"]:
+                if lane["id"] == d["branch"]:
+                    lane["label"] = entry["label"] + " · " + d["owner"]
+        if applied:
+            edge(row["seq"], applied["event"], "current owner applies exact reviewed proposal")
+            for report in reports:
+                edge(report["consumed"], applied["event"], "assessment consumed before application")
+        if reports:
+            end = next(r for r in rows if r["seq"] == reports[0]["event"])
+            span(row, end, "reviews", entry["label"] + " · awaiting assessment", "Review lifecycle")
+        reviews.append(entry)
+
+    recalls = []
+    for row in trace.kinds["memory.recall_started"]:
+        d = row["data"]
+        end = keys.get("memory-recall-completed:" + d["job"])
+        result = trace.object(end["data"]["result"]) if end else {}
+        ids = result.get("selector_calls", [])
+        purchases = [models[i] for i in ids if i in models]
+        entry = {
+            "event": row["seq"],
+            "end": end["seq"] if end else None,
+            "owner": row["subject"],
+            "query": d["query"],
+            "status": "partial"
+            if end and (result.get("warnings") or result.get("omitted"))
+            else "completed"
+            if end
+            else "unfinished",
+            "purchases": len(purchases),
+            "cache_hits": result.get("cache_hits", 0),
+            "tokens": result.get("tokens"),
+            "selected": result.get("selected", []),
+            "warnings": result.get("warnings", []),
+            "omitted": result.get("omitted", []),
+        }
+        entry["detail"] = detail(
+            row, "Recall coverage and saved content", {**entry, "content": result.get("text", "")}
+        )
+        annotate(
+            row,
+            "recall",
+            "Recall · "
+            + (
+                "reused saved selection"
+                if end and result.get("cache_hits")
+                else "local results"
+                if end and not purchases
+                else "select memory"
+            ),
+            [
+                ["New model purchases", len(purchases)],
+                ["Reused shards", entry["cache_hits"]],
+                ["Returned tokens", entry["tokens"]],
+            ],
+        )
+        for purchase in purchases:
+            edge(row["seq"], purchase["seq"], "commission stateless memory selection")
+        span(row, end, "recall", "Memory recall", "Recall operation")
+        recalls.append(entry)
+
+    handovers = []
+    for row in trace.kinds["context.shadow_started"]:
+        d = row["data"]
+        checked = keys.get("shadow-checked:" + d["id"])
+        promoted = keys.get("shadow-promoted:" + d["id"])
+        rejected = keys.get("shadow-rejected:" + d["id"])
+        entry = {
+            "event": row["seq"],
+            "owner": row["subject"],
+            "before": d["trigger_tokens"],
+            "candidate": d["candidate_tokens"],
+            "after": promoted["data"]["working_tokens"] if promoted else None,
+            "status": "promoted"
+            if promoted
+            else "rejected"
+            if rejected
+            else "checked"
+            if checked
+            else "checking",
+            "check": checked["seq"] if checked else None,
+            "promotion": promoted["seq"] if promoted else None,
+            "base_through": d["base_through"],
+            "retired_through": promoted["data"]["retired_through"] if promoted else None,
+        }
+        entry["detail"] = detail(
+            row,
+            "Context handover assessment",
+            {
+                **entry,
+                "assessment": text(checked["data"].get("assessment")) if checked else "",
+                "rejection": rejected["data"] if rejected else None,
+                "measurement": "Working-history estimate, excluding shared request instructions/tool schemas. Control outputs never execute actions.",
+            },
+        )
+        for event in (row, checked, promoted, rejected):
+            if event:
+                annotate(
+                    event,
+                    "handover",
+                    "Context handover · " + (entry["status"] if event != row else "started"),
+                    [
+                        ["Owner", entry["owner"]],
+                        ["Before working tokens", entry["before"]],
+                        ["Candidate tokens", entry["candidate"]],
+                        ["Adopted tokens", entry["after"]],
+                    ],
+                )
+        for suffix in ("_probe", "_alignment"):
+            edge(
+                row["seq"],
+                number("model-started:" + d["id"] + suffix),
+                "read-only continuity check",
+            )
+        edge(
+            number(checked["data"]["approval"]) if checked else None,
+            entry["check"],
+            "owner alignment assessment",
+        )
+        edge(entry["check"], entry["promotion"], "checked context adopted after catch-up")
+        span(row, promoted or rejected, "handover", "Checked context handover", "Context handover")
+        handovers.append(entry)
+
+    for row in trace.kinds["memory.git_started"]:
+        end = keys.get(row["key"].removesuffix(":started"))
+        annotate(row, "revisions", "Git mirror · started")
+        if end:
+            annotate(end, "revisions", "Git mirror · recorded")
+        span(row, end, "revisions", "Record memory revision in Git", "Memory Git write", "tool")
+    for row in trace.kinds["message.prepared"]:
+        if row["data"].get("metadata", {}).get("missing_review_report"):
+            annotate(
+                row,
+                "reviews",
+                "Missing final report · repair requested",
+                [["Reviewer", row["data"]["recipient"]]],
+            )
+
+    # Session pauses come only from explicit run records; idle bubbles are never inferred as operator downtime.
+    sessions = sorted(
+        (micros(r["started"]), micros(r["ended"])) for r in metadata.get("sessions", [])
+    )
+    if any(b < a for a, b in sessions):
+        raise ValueError("Session end precedes its start")
+    sessions = union(sessions)
+    pauses = []
+    for (_, a), (b, _) in zip(sessions, sessions[1:]):
+        if b <= a:
+            continue
+        if any(
+            s["k"] == "model" and trace.first + s["u"] < b and trace.first + s["v"] > a
+            for s in data["spans"]
+        ):
+            raise ValueError("Declared runner pause overlaps a recorded model request")
+        pauses.append({"start": a - trace.first, "end": b - trace.first, "seconds": (b - a) / 1e6})
+    data["pauses"] = pauses
+    full = data["views"]["full"]
+    full.update(
+        label="All sessions",
+        brief=metadata.get("description")
+        or "Recorded memory, historical reviews, recalls and context handovers. Lifecycle envelopes include asynchronous waiting.",
+    )
+    stages = {"full": full}
+    for row in trace.kinds["evaluation.stage_started"]:
+        end = next(
+            (
+                r
+                for r in trace.kinds["evaluation.stage_completed"]
+                if r["subject"] == row["subject"]
+            ),
+            None,
+        )
+        if end:
+            stages[row["subject"]] = {
+                **full,
+                "label": row["subject"].replace("-", " ").capitalize(),
+                "lo": row["us"] - trace.first,
+                "hi": end["us"] - trace.first,
+                "start": row["at"],
+                "end": end["at"],
+                "firstReceipt": row["seq"],
+                "lastReceipt": end["seq"],
+                "initial": row["seq"],
+                "brief": "Recorded evaluation stage: " + row["subject"],
+                "landmarks": [],
+            }
+    full["landmarks"] = (
+        [[r["event"], r["label"]] for r in reviews]
+        + [[r["event"], r["revision"] + " · memory change"] for r in revisions]
+        + [[r["event"], "Recall · " + str(r["purchases"]) + " new calls"] for r in recalls]
+        + [[r["event"], "Context handover"] for r in handovers]
+    )
+    labels = {lane["id"]: lane["label"] for lane in data["lanes"]}
+    for call in calls:
+        call["actor"] = labels.get(call["scope"], call["scope"])
+    data.update(views=stages, edges=[list(e) for e in sorted(edges)], viewer="v4.2")
+    data["v42"] = public(
+        {
+            "title": metadata.get("title") or "Memory & historical reviews",
+            "description": full["brief"],
+            "calls": calls,
+            "revisions": revisions,
+            "reviews": reviews,
+            "recalls": recalls,
+            "handovers": handovers,
+            "summary": {
+                "models": len(models),
+                "completed": len(completed),
+                "failed": len(failed),
+                "unsettled": len(models.keys() - completed.keys() - failed.keys()),
+                "input": input_tokens,
+                "cached": cached_tokens,
+                "output": output_tokens,
+                "usage_reported": reported,
+                "tools": dict(Counter(j["status"] for j in trace.jobs.values())),
+                "elapsed_seconds": (trace.last - trace.first) / 1e6,
+                "active_seconds": sum(b - a for a, b in sessions) / 1e6 if sessions else None,
+                "pause_seconds": sum(p["seconds"] for p in pauses),
+                "sessions": len(sessions),
+                "profiles": dict(Counter(r["data"].get("profile") for r in models.values())),
+            },
+        },
+        roots,
+    )
+    return data

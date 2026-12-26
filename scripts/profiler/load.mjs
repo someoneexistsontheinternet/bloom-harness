@@ -19,7 +19,7 @@ function materialize(data) {
       : event.n >= view.firstReceipt && event.n <= view.lastReceipt);
     const spans = data.spans.filter(span => span.v >= view.lo && span.u <= view.hi).map(span => ({...span, u:Math.max(span.u,view.lo)-view.lo, v:Math.min(span.v,view.hi)-view.lo}));
     const lanes = new Set([...events.map(e=>e.l), ...spans.map(s=>s.l)]);
-    graph[key] = {...view, references, events, spans, lanes:data.lanes.filter(l=>lanes.has(l.id)), edges:data.edges, aliases:data.aliases, receiptCount:events.filter(e=>!e.derived).length};
+    graph[key] = {...view, references, events, spans, pauses:(data.pauses||[]).filter(p=>p.end>view.lo&&p.start<view.hi).map(p=>({...p,start:Math.max(p.start,view.lo)-view.lo,end:Math.min(p.end,view.hi)-view.lo})), lanes:data.lanes.filter(l=>lanes.has(l.id)), edges:data.edges, aliases:data.aliases, receiptCount:events.filter(e=>!e.derived).length};
   }
   return graph;
 }
@@ -64,7 +64,8 @@ try {
     button.textContent = run.label;
     return button;
   }));
-  startProfiler(graph,detailsLoader(data));
+  const controller = startProfiler(graph,detailsLoader(data));
+  if (data.v42 && typeof mountV42 === "function") mountV42(data.v42,controller);
   document.getElementById("pf-loading").hidden = true;
 } catch (error) {
   document.getElementById("pf-loading").textContent = error.message;

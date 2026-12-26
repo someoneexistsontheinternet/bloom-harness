@@ -531,6 +531,9 @@ function startProfiler(graph, loadDetails) {
         ["Turn / context", e.model ? "Model request #" + e.model : alias],
         ["Record", e.derived ? "Derived timer boundary · see its recorded source below" : "Original journal receipt #" + e.n],
       ];
+      for (const [name, value] of e.facts || []) {
+        pairs.push([name, value === null || value === undefined ? "Not reported" : String(value)]);
+      }
       if (span) {
         pairs.push([
           "Span",
@@ -1029,4 +1032,9 @@ function startProfiler(graph, loadDetails) {
   $("workspace").parentElement.hidden = false;
   document.title = "Bloom v4.1 · Execution trace";
   navigateFromURL();
+  return { select(n, showData = false) {
+    if (showData) section = "data";
+    choose(n);
+    $("inspector").scrollIntoView({behavior:"smooth", block:"nearest"});
+  }};
 }

@@ -357,6 +357,8 @@ class TraceTimeline {
       const h = Math.sqrt(bins[i] / max) * 23;
       x.fillRect((i * width) / n, 26 - h, Math.max(0.8, width / n - 1), h);
     }
+    x.fillStyle = "#c6912540";
+    for (const pause of this.run.pauses || []) x.fillRect((pause.start-this.floor)/full*width,0,(pause.end-pause.start)/full*width,31);
     const a = ((this.lo - this.floor) / full) * width,
       b = ((this.hi - this.floor) / full) * width;
     x.fillStyle = "#fafcfabf";
@@ -412,6 +414,12 @@ class TraceTimeline {
       500000, 1000000, 2000000, 5000000, 10000000, 15000000, 30000000, 60000000,
       120000000, 300000000, 600000000, 900000000, 1800000000, 3600000000,
     ];
+    for (const pause of this.run.pauses || []) {
+      const a=Math.max(left,xpos(pause.start)), b=Math.min(width-right,xpos(pause.end));
+      if(b<=a) continue;
+      x.fillStyle="#e2ba5326";x.fillRect(a,29,b-a,top-29);
+      if(b-a>130) {x.fillStyle="#806220";x.font="11px Inter, Arial, sans-serif";x.fillText("Runner paused · "+pfElapsed(pause.end-pause.start),a+8,42);}
+    }
     const step =
       steps.find(
         (s) =>

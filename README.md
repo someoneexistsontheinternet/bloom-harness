@@ -1942,6 +1942,20 @@ activity. Turn and service envelopes are optional, so idle time is not presented
 as a solid agent-activity bar. Derived supervisor boundaries are labeled separately
 from original journal receipts. Generated data remains private and outside Git.
 
+For v4.2 recordings, add `--template v42`. The viewer adds historical-review
+checkpoints and delivered reports, accepted Markdown diffs, recall coverage and
+purchase reuse, per-request provider cache credits, and checked context handovers.
+It keeps the original lane timeline, native model inspector and receipt deep links.
+The transport filenames remain `v41.*` for compatibility with the existing protected
+archive service; the page/data identify the v4.2 template.
+
+Optional `--metadata FILE.json` accepts a title, description and explicit
+`sessions: [{started: "ISO timestamp", ended: "ISO timestamp"}]` from run receipts.
+Only those records identify runner pauses; ordinary idle gaps are not classified
+as operator downtime. Declared pauses overlapping recorded model requests are
+rejected. Reports being delivered/consumed and proposals actually being applied
+are separate states, without inferring a semantic verdict from free text.
+
 Run `.venv/bin/python scripts/check.py` for the offline checks. CI runs them on
 macOS (real sandbox) and Linux (explicit trusted-tools fixtures), then builds the
 distribution. Neither CI nor the demo needs live provider credentials or browser

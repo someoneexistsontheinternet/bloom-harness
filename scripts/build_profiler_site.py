@@ -22,7 +22,10 @@ def write_json(path, value):
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(",", ":")))
 
 
-def build(trace, out):
+def build(trace, out, *, template="v41", metadata=None):
+    run_metadata = metadata
+    if template not in ("v41", "v42"):
+        raise ValueError("Choose the v41 or v42 profiler template")
     out = Path(out).resolve()
     if out.is_relative_to(trace.root):
         raise ValueError("Viewer output must be outside the original runtime")
@@ -449,32 +452,83 @@ def build(trace, out):
         },
         roots,
     )
+    if template == "v42":
+        from profiler_v42 import augment
+
+        dataset = augment(
+            trace, dataset, lambda path, value: write_json(out / path, value), run_metadata
+        )
     write_json(out / "v41-graph.json", dataset)
     source = Path(__file__).with_name("profiler")
-    script = "\n".join(
-        (source / name).read_text() for name in ("timeline.mjs", "explorer.mjs", "load.mjs")
+    modules = (
+        ["timeline.mjs", "explorer.mjs"] + (["v42.mjs"] if template == "v42" else []) + ["load.mjs"]
     )
+    script = "\n".join((source / name).read_text() for name in modules)
+    if template == "v42":
+        script = script.replace("profiler-v41", "profiler-v42").replace("Bloom v4.1", "Bloom v4.2")
     (out / "v41-explorer.js").write_text(script)
-    shutil.copy2(source / "style.css", out / "v41-style.css")
+    style = (source / "style.css").read_text()
+    if template == "v42":
+        style += "\n" + (source / "v42.css").read_text()
+    (out / "v41-style.css").write_text(style)
     shutil.copy2(source / "bloom.svg", out / "bloom.svg")
     page = (
         (source / "page.html").read_text().replace("__PANEL__", (source / "panel.html").read_text())
     )
+    if template == "v42":
+        page = page.replace('id="profiler" class="pf"', 'id="profiler" class="pf pf-version-42"')
+        page = page.replace("Bloom v4.1", "Bloom v4.2").replace("v4.1 trace", "v4.2 trace")
+        page = page.replace("<h1>Execution trace</h1>", "<h1>Execution &amp; memory</h1>")
+        page = page.replace(
+            'href="?run=frmi&amp;thread=profiler">Earlier v4 viewer',
+            'href="#pf-v42">Memory &amp; reviews',
+        )
+        page = page.replace("Turn envelopes</label>", "Lifecycle envelopes</label>")
     for name, token in (
         ("v41-style.css", "__STYLE_HASH__"),
         ("v41-explorer.js", "__SCRIPT_HASH__"),
     ):
         page = page.replace(token, hashlib.sha256((out / name).read_bytes()).hexdigest()[:12])
     (out / "v41.html").write_text(page)
+    lane_numbers = {lane["id"]: i + 1 for i, lane in enumerate(dataset["lanes"])}
+    chrome = [
+        {
+            "ph": "M",
+            "name": "thread_name",
+            "pid": 1,
+            "tid": lane_numbers[lane["id"]],
+            "args": {"name": lane["label"]},
+        }
+        for lane in dataset["lanes"]
+    ]
+    chrome += [
+        {
+            "ph": "X",
+            "pid": 1,
+            "tid": lane_numbers[s["l"]],
+            "name": s["label"],
+            "cat": s["category"],
+            "ts": s["u"],
+            "dur": s["v"] - s["u"],
+            "args": {
+                "start_receipt": s["a"],
+                "end_receipt": s["b"],
+                "measurement": s["measurement"],
+            },
+        }
+        for s in dataset["spans"]
+    ]
+    write_json(out / "v41-chrome-trace.json", {"traceEvents": chrome, "displayTimeUnit": "ms"})
     report = {
         "receipts": len(trace.events),
         "timer_boundaries": len(events) - len(trace.events),
         "model_requests": len(models),
-        "spans": len(spans),
-        "links": len(edges),
-        "payload_files": len(detail_paths),
+        "spans": len(dataset["spans"]),
+        "links": len(dataset["edges"]),
+        "payload_files": len(list((out / "v41-details").glob("*.json"))),
         "record_chunks": len(chunks),
         "schema": 1,
+        "template": template,
     }
     write_json(out / "v41-audit.json", report)
     return dataset, report
@@ -485,8 +539,19 @@ def main():
     parser.add_argument("--workspace", type=Path, required=True)
     parser.add_argument("--run-directory", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
+    parser.add_argument("--template", choices=("v41", "v42"), default="v41")
+    parser.add_argument(
+        "--metadata",
+        type=Path,
+        help="Optional title, description and explicit run-session start/end records",
+    )
     args = parser.parse_args()
-    _, report = build(Trace(args.workspace, args.run_directory).build(), args.out)
+    _, report = build(
+        Trace(args.workspace, args.run_directory).build(),
+        args.out,
+        template=args.template,
+        metadata=json.loads(args.metadata.read_text()) if args.metadata else None,
+    )
     print(json.dumps(report))
 
 
