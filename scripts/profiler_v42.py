@@ -446,7 +446,7 @@ def augment(trace, data, write_detail, metadata=None):
         brief=metadata.get("description")
         or "Recorded memory, historical reviews, recalls and context handovers. Lifecycle envelopes include asynchronous waiting.",
     )
-    stages = {"full": full}
+    stages = {"full": full} if trace.kinds["evaluation.stage_started"] else dict(data["views"])
     for row in trace.kinds["evaluation.stage_started"]:
         end = next(
             (

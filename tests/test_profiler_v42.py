@@ -307,6 +307,10 @@ def test_v42_without_run_records_does_not_label_idle_gaps_as_operator_pauses(tmp
     data, _ = build(profiler.Trace(workspace, run).build(), tmp_path / "site", template="v42")
     assert not data["pauses"]
     assert data["v42"]["summary"]["active_seconds"] is None
+    assert set(data["views"]) == {
+        "full",
+        *(c["id"] for c in profiler.Trace(workspace, run).build().cases),
+    }
     assert {e["n"] for e in data["events"] if not e.get("derived")} == {
         e["seq"] for e in profiler.Trace(workspace, run).events
     }
