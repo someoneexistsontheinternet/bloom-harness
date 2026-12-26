@@ -131,6 +131,11 @@ def export():
 
     patterns = [
         (
+            "MISSING REVIEW REPORT REPAIR",
+            "src/bloom41/task_reviews.py",
+            "Your retirement was requested, but no substantive assessment was delivered",
+        ),
+        (
             "HISTORICAL TASK REVIEW",
             "src/bloom41/task_reviews.py",
             "Review a proposed task-definition transition",

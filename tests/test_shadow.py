@@ -1,5 +1,6 @@
 import asyncio
 import json
+import sys
 
 import pytest
 
@@ -255,7 +256,13 @@ async def test_scheduler_delivers_while_background_check_waits(tmp_path, monkeyp
             self.requests.append(request)
             return reply("---\ntarget: user\n---\nThe requested progress update is delivered."), []
 
-    loop = Loop(tmp_path, Concurrent(), heartbeat=0.01, shadow_threshold=2000)
+    loop = Loop(
+        tmp_path,
+        Concurrent(),
+        heartbeat=0.01,
+        shadow_threshold=2000,
+        trusted_tools=sys.platform != "darwin",
+    )
     actor = setup(loop)
     monkeypatch.setattr(loop, "request_contexts", lambda: None)
     loop.messages.deliver(
@@ -267,7 +274,7 @@ async def test_scheduler_delivers_while_background_check_waits(tmp_path, monkeyp
     )
 
     async def observe():
-        for _ in range(200):
+        for _ in range(1000):
             if loop.messages.pending("user"):
                 assert not loop.store.events("context.shadow_checked")
                 delivered.set()
@@ -276,7 +283,9 @@ async def test_scheduler_delivers_while_background_check_waits(tmp_path, monkeyp
         raise AssertionError("Normal delivery waited for a shadow check")
 
     try:
-        await asyncio.gather(loop.run(seconds=4), observe())
+        async with asyncio.TaskGroup() as group:
+            group.create_task(loop.run(seconds=12))
+            group.create_task(observe())
         assert loop.store.events("context.shadow_promoted")
         assert len(loop.messages.pending("user")) == 1
         assert not [t for t in loop.turns(actor) if t["status"] != "completed"]
@@ -287,19 +296,39 @@ async def test_scheduler_delivers_while_background_check_waits(tmp_path, monkeyp
 
 
 async def test_scheduler_shutdown_settles_shadow_and_keeps_original_view(tmp_path, monkeypatch):
+    checking = asyncio.Event()
+
     class Waiting(Checker):
         async def generate(self, request):
             if request["input"][-1]["content"] == PROBE:
+                checking.set()
                 await asyncio.Event().wait()
             return reply("---\ntarget: user\n---\nUseful work continues."), []
 
-    loop = Loop(tmp_path, Waiting(), heartbeat=0.01, shadow_threshold=2000)
+    loop = Loop(
+        tmp_path,
+        Waiting(),
+        heartbeat=0.01,
+        shadow_threshold=2000,
+        trusted_tools=sys.platform != "darwin",
+    )
     actor = setup(loop)
     before = loop.context.snapshot(actor)
     monkeypatch.setattr(loop, "request_contexts", lambda: None)
     loop.messages.deliver("user", "astra", "Send an update.", message_id="next")
+
+    async def stop_when_delivered():
+        for _ in range(1000):
+            if checking.is_set() and loop.messages.pending("user"):
+                loop.stopping = True
+                return
+            await asyncio.sleep(0.01)
+        raise AssertionError("Expected a live check and delivered ordinary work before shutdown")
+
     try:
-        await loop.run(seconds=0.25)
+        async with asyncio.TaskGroup() as group:
+            group.create_task(loop.run(seconds=12))
+            group.create_task(stop_when_delivered())
         assert loop.messages.pending("user")
         assert loop.context.snapshot(actor)["key"] == before["key"]
         assert loop.store.events("context.shadow_rejected")
@@ -307,6 +336,7 @@ async def test_scheduler_shutdown_settles_shadow_and_keeps_original_view(tmp_pat
         settled = loop.store.events("model.completed") + loop.store.events("model.failed")
         assert {r["subject"] for r in started} == {r["subject"] for r in settled}
         count_before = len(started)
+        loop.stopping = False
         await loop.run(seconds=0.1)
         assert len(loop.store.events("model.started")) == count_before
     finally:

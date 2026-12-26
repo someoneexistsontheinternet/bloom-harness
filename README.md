@@ -44,7 +44,7 @@ Own raw traces remain retrievable as exact artifacts. Astra can inspect Sol
 operational projections; private profiles/native requests are not cross-owner
 trace results. `recall_memory` combines local full-text hits with parallel,
 stateless Luna catalog selection. Completed selections reuse exact scoped corpus
-versions rather than a changing journal counter. Each selector has a45-second
+versions rather than a changing journal counter. Each selector has a 45-second
 wall deadline and no recall-specific output-token cap; failures retain their
 purchase receipts and return partial coverage without automatic retries. Full
 selected content is returned unless the actual remaining context budget requires
@@ -77,7 +77,8 @@ The bundled-version manifest also works in installed packages/shallow checkouts;
 maintainers refresh it with `scripts/update_bundle_history.py` after bundle edits.
 
 See [the v4.2 design and test plan](docs/v42-memory.md) for boundaries, staged
-verification and current limitations.
+verification and current limitations, and [the initial validation](docs/v42-validation.md)
+for the live review/recall/handover results and actual cache usage.
 
 Explanation receipts expose their exact turn checkpoint. Pending inbox reviews
 describe the selected batch's task; an Astra answer does not mark a specialist's
