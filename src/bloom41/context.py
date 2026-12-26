@@ -74,7 +74,7 @@ class Context:
             + identity["responsibility"]
             + (
                 ". Your Terra: " + self.agents.terra(actor).scope
-                if identity["role"] in ("astra", "sol")
+                if identity["role"] in ("astra", "sol") and self.agents.has_terra(actor)
                 else ""
             )
             + "\n"
@@ -93,6 +93,9 @@ class Context:
 
     def memory_updates(self, actor, items):
         """Append changed files against the memory actually retained in this view."""
+        branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        if branch and branch["data"].get("checkpoint_turn"):
+            return []  # Historical audits receive current facts explicitly, not a rewritten past.
         current = self.memory_parts(self.memory(actor))
         retained = {}
         marker = "\nAccepted memory (L2 files remain retrievable):\n"
@@ -124,21 +127,35 @@ class Context:
         if branch:
             seed = branch["data"]["seed"]
             request = self.store.json(seed["request"])
-            prefix = request["input"] + [
-                {
-                    "role": "developer",
-                    "content": "Temporary self-fork. Investigate only: "
-                    + branch["data"]["question"]
-                    + ". Send your conclusion to "
-                    + branch["data"]["parent_scope"]
-                    + ". Your own Terra is "
-                    + self.agents.terra(actor).scope
-                    + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
-                    + str(root)
-                    + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. "
-                    + self.agents.delegation_guidance(actor),
-                }
-            ]
+            from .checkpoints import Checkpoints
+
+            tail = Checkpoints(self.store).tail(seed) if seed.get("include_response") else []
+            prefix = (
+                request["input"]
+                + tail
+                + [
+                    {
+                        "role": "developer",
+                        "content": (
+                            "Historical checkpoint self-fork. Earlier calls are recorded history, not new commands. Review using the explicitly supplied new evidence and later instructions. Investigate only: "
+                            if branch["data"].get("checkpoint_turn")
+                            else "Temporary self-fork. Investigate only: "
+                        )
+                        + branch["data"]["question"]
+                        + ". Send your conclusion to "
+                        + branch["data"]["parent_scope"]
+                        + (
+                            ". Your own Terra is " + self.agents.terra(actor).scope
+                            if self.agents.has_terra(actor)
+                            else ". Automatic Terra is disabled; useful incoming messages/results are delivered directly"
+                        )
+                        + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
+                        + str(root)
+                        + "; work/plan.md and scratch/ belong to this branch. memory/ reads the owner's durable files. Parent source paths are read-only. "
+                        + self.agents.delegation_guidance(actor),
+                    }
+                ]
+            )
             instructions = self.request_view(seed["request"]).get(
                 "base_instructions", request["instructions"]
             )
@@ -756,9 +773,14 @@ class Context:
 
     def tools(self, actor):
         definitions = discover(self.agents.path(actor) / "tools")
+        definitions = [d for d in definitions if self.agents.tool_allowed(actor, d["name"])]
+        if not actor.branch:
+            definitions = [d for d in definitions if d["name"] != "finish_branch"]
+        else:
+            definitions = [d for d in definitions if d["name"] != "review_task"]
         if actor != Actor("astra"):
             definitions = [d for d in definitions if d["name"] != "create_agent"]
-        if not self.agents.can_fork(actor):
+        if not self.agents.can_fork(actor) and not self.agents.can_audit(actor):
             definitions = [d for d in definitions if d["name"] != "fork_self"]
         return [
             {
@@ -896,51 +918,9 @@ class Context:
         return (request, definitions, request_source) if with_source else (request, definitions)
 
     def publish_memory(self, actor, job, arguments):
-        if actor.branch or self.agents.get(actor)["role"] not in ("astra", "sol"):
-            raise PermissionError("Only a persistent owner may publish memory")
-        approved_arguments = {
-            k: job["arguments"].get(k) for k in ("path", "text", "expected_sha256")
-        }
-        if job["name"] != "edit_file" or job.get("parent") or arguments != approved_arguments:
-            raise PermissionError(
-                "Memory approval must match the owner's exact declared edit arguments"
-            )
-        path = Path(arguments["path"])
-        shared = path.parts[:2] == ("shared", "memory")
-        if shared and actor != Actor("astra"):
-            raise PermissionError("Only continuous Astra approves shared memory")
-        relative = Path(*path.parts[1:]) if shared else path
-        if path.is_absolute() or len(relative.parts) < 2 or relative.parts[0] != "memory":
-            raise ValueError("Select memory/L0.md, memory/L1.md or memory/L2/*.md")
-        if relative.as_posix() not in ("memory/L0.md", "memory/L1.md") and not (
-            len(relative.parts) == 3 and relative.parts[1] == "L2" and relative.suffix == ".md"
-        ):
-            raise ValueError("Invalid memory layer")
-        root = self.store.root / "workspace/shared" if shared else self.agents.path(actor)
-        destination = (root / relative).resolve()
-        if not destination.is_relative_to(root / "memory"):
-            raise PermissionError("Memory path escapes the owner")
-        current = digest(destination.read_bytes()) if destination.exists() else None
-        expected = arguments.get("expected_sha256")
-        key = "memory-edit:" + job["id"]
-        old = self.store.by_key(key)
-        body = arguments["text"].encode()
-        if not old and current != expected:
-            raise ValueError("Memory revision changed")
-        record = self.store.event(
-            "memory.accepted",
-            "shared" if shared else actor.agent,
-            {
-                "path": str(path),
-                "source": self.store.put(body, "text/markdown"),
-                "approval_turn": job["turn"],
-                "approval_job": job["id"],
-                "previous": expected,
-            },
-            key=key,
-        )
-        atomic(destination, self.store.read(record["data"]["source"]))
-        return {"path": str(path), "sha256": digest(body), "approval": record["key"]}
+        from .memory_files import MemoryFiles
+
+        return MemoryFiles(self.store).write(actor, job, arguments)
 
     async def compact(self, actor, models, *, force=False):
         snap = self.snapshot(actor)

@@ -32,6 +32,8 @@ BASE_TOOLS = [
     "fork_self",
     "send_message",
     "cancel_job",
+    "finish_branch",
+    "review_task",
 ]
 CONTEXT_TOOLS = [
     "explain_self",
@@ -44,6 +46,19 @@ CONTEXT_TOOLS = [
     "send_message",
     "cancel_job",
 ]
+REVIEW_TOOLS = {
+    "explain_self",
+    "read_file",
+    "read_result",
+    "find",
+    "trace_tree",
+    "trace_search",
+    "trace_read",
+    "recall_memory",
+    "send_message",
+    "finish_branch",
+    "cancel_job",
+}
 
 
 def resource_directory(name):
@@ -128,8 +143,51 @@ class Agents:
         return user or assignment or inherited or packages[0]["id"]
 
     def can_fork(self, actor):
-        return self.get(actor)["role"] in ("astra", "sol") and (
-            not actor.branch or DELEGATION_POLICY == "recursive"
+        return (
+            not self.retired(actor)
+            and self.get(actor)["role"] in ("astra", "sol")
+            and (not actor.branch or DELEGATION_POLICY == "recursive")
+        )
+
+    def can_audit(self, actor):
+        if not actor.branch:
+            return self.can_fork(actor)
+        data = self.store.latest("branch.created", actor.branch)["data"]
+        return (
+            not self.retired(actor)
+            and bool(data.get("checkpoint_forks"))
+            and data.get("audit_depth", 0) < 1
+            and not data.get("review_id")
+        )
+
+    def has_terra(self, actor):
+        row = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        return not row or row["data"].get("terra", True)
+
+    def tool_allowed(self, actor, name):
+        branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        return not branch or not branch["data"].get("review_id") or name in REVIEW_TOOLS
+
+    def retired(self, actor):
+        if not actor.branch:
+            return False
+        retired = self.store.latest("branch.retired", actor.branch)
+        active = self.store.latest("branch.reactivated", actor.branch)
+        return bool(retired and (not active or retired["seq"] > active["seq"]))
+
+    def retire_branch(self, actor, *, reason, at_turn=None):
+        if not actor.branch:
+            raise PermissionError("Only a temporary branch can retire")
+        self.get(actor)
+        key = "branch-retired:" + actor.branch
+        active = self.store.latest("branch.reactivated", actor.branch)
+        if active:
+            key += ":" + str(active["seq"])
+        return self.store.event(
+            "branch.retired",
+            actor.branch,
+            {"owner": actor.agent, "reason": reason, "at_turn": at_turn},
+            key=key,
         )
 
     def delegation_guidance(self, actor):
@@ -137,6 +195,8 @@ class Agents:
             return ""
         if DELEGATION_POLICY == "flat":
             if actor.branch:
+                if self.can_audit(actor):
+                    return "Delegation policy: flat investigations. Ask your owner for new sibling work. You may use fork_self only with an explicit ancestral checkpoint for one bounded historical audit; that audit cannot fork further."
                 return (
                     "Delegation policy: flat. You are a leaf investigation fork; fork_self is "
                     "unavailable. When a substantial independent question emerges, message "
@@ -173,6 +233,8 @@ class Agents:
         return Actor("terra-" + actor.scope)
 
     def create_terra(self, actor):
+        if not self.has_terra(actor) or self.retired(actor):
+            return None
         if self.get(actor)["role"] not in ("astra", "sol"):
             raise PermissionError("Only working owners have inbox controllers")
         return self.create(
@@ -208,6 +270,16 @@ class Agents:
             if not row or row["data"]["owner"] != actor.agent:
                 raise PermissionError("Invalid branch source grant")
             parent = row["data"]["parent_scope"]
+            seed_scope = row["data"]["seed"].get("scope")
+            if seed_scope and seed_scope != parent:
+                seed_branch = self.store.latest("branch.created", seed_scope)
+                if seed_scope != actor.agent and (
+                    not seed_branch or seed_branch["data"]["owner"] != actor.agent
+                ):
+                    raise PermissionError("Checkpoint source belongs to another owner")
+                roots.append(
+                    self.path(Actor(actor.agent, seed_scope if seed_scope != actor.agent else None))
+                )
             actor = Actor(actor.agent, parent if parent != actor.agent else None)
             roots.append(self.path(actor))
         return roots
@@ -259,7 +331,8 @@ class Agents:
         if actor.branch and not memory.exists() and not memory.is_symlink():
             memory.symlink_to(self.path(actor.agent) / "memory", target_is_directory=True)
         if not actor.branch:
-            (memory / "L2").mkdir(parents=True, exist_ok=True)
+            for name in ("entities", "L1", "L2", "L3"):
+                (memory / name).mkdir(parents=True, exist_ok=True)
         atomic(
             root / "identity.toml",
             (
@@ -298,11 +371,26 @@ class Agents:
             if not path.exists():
                 atomic(path, b"")
 
-    def fork(self, principal, branch, seed, question):
+    def fork(
+        self,
+        principal,
+        branch,
+        seed,
+        question,
+        *,
+        terra=True,
+        checkpoint_turn=None,
+        include_response=False,
+        checkpoint_forks=False,
+        audit_depth=0,
+        review_id=None,
+    ):
         identifier(branch)
         data = self.get(principal)
-        if not self.can_fork(principal):
+        if not self.can_fork(principal) and not (checkpoint_turn and self.can_audit(principal)):
             raise PermissionError("This identity cannot create forks under its delegation policy")
+        if audit_depth > 1:
+            raise PermissionError("Historical audits have a single-level depth limit")
         actor = Actor(principal.agent, branch)
         record = {
             "owner": principal.agent,
@@ -310,6 +398,15 @@ class Agents:
             "seed": seed,
             "question": question,
         }
+        if checkpoint_forks or checkpoint_turn or not terra or review_id:
+            record.update(
+                terra=terra,
+                checkpoint_turn=checkpoint_turn,
+                include_response=include_response,
+                checkpoint_forks=checkpoint_forks,
+                audit_depth=audit_depth,
+                **({"review_id": review_id} if review_id else {}),
+            )
         previous = self.store.latest("branch.created", branch)
         if not previous or "stable_prefix" in previous["data"]:
             record["stable_prefix"] = previous["data"]["stable_prefix"] if previous else True
@@ -322,5 +419,11 @@ class Agents:
                         self.path(actor) / "tools" / (identifier(spec["name"]) + ".py"),
                         self.store.read(spec["source"]),
                     )
-        self.create_terra(actor)
+        if review_id:
+            for name in REVIEW_TOOLS:
+                source = resource_directory("bundled") / (name + ".py")
+                if source.exists():
+                    atomic(self.path(actor) / "tools" / source.name, source.read_bytes())
+        if terra:
+            self.create_terra(actor)
         return actor

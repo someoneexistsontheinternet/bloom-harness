@@ -104,9 +104,25 @@ class Jobs:
     ):
         identifier(name)
         identity = self.agents.get(actor)
+        if not self.agents.tool_allowed(actor, name):
+            raise PermissionError(
+                "Task reviewers may inspect evidence and report, not execute work"
+            )
+        branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        if branch and branch["data"].get("review_id") and name == "send_message":
+            recipient = arguments.get("recipient")
+            if (
+                not isinstance(recipient, str)
+                or recipient.casefold() != branch["data"]["parent_scope"].casefold()
+            ):
+                raise PermissionError("A task review reports only to its current owner")
         if name == "create_agent" and actor != Actor("astra"):
             raise PermissionError("Only continuous Astra may create persistent agents")
-        if name == "fork_self" and not self.agents.can_fork(actor):
+        if (
+            name == "fork_self"
+            and not self.agents.can_fork(actor)
+            and not (arguments.get("checkpoint_turn") and self.agents.can_audit(actor))
+        ):
             raise PermissionError("This identity cannot create forks under its delegation policy")
         if identity["role"] in ("terra", "luna") and name in (
             "bash",

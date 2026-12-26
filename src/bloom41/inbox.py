@@ -436,6 +436,8 @@ class Inbox:
         )
 
     def prepare(self, actor, *, busy=False):
+        if not self.agents.has_terra(actor) or self.agents.retired(actor):
+            return
         pending = self.messages.pending(actor)
         states, active = self.view(actor, pending)
         if (

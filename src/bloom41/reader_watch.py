@@ -196,6 +196,8 @@ class ReaderReviews:
         self.timeout = 30
 
     async def review(self, actor, job, snapshot, *, context, origin=None):
+        if self.agents.get(actor)["role"] != "terra" and not self.agents.has_terra(actor):
+            return "cancel"  # No hidden controller creation for a short historical review.
         ident = "reader_review_" + digest(snapshot["logical_call"].encode())[:24]
         if self.store.by_key("reader-review:" + ident):
             return "cancel"  # One review per logical read, including its retry.

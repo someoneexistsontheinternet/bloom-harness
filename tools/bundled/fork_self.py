@@ -1,6 +1,18 @@
 INTERACTIVE = True
 
 
-async def run(tool, question: str):
-    """Start a focused independent investigation from your exact current decision input, under your own identity and current delegation policy. Give the question, useful evidence, work retained elsewhere and a useful return condition. Use this as new substantial questions emerge; it may share an explain_self batch with your own independent tools. Creation returns a handle immediately and later findings reach your inbox. This does not create a persistent Sol."""
-    return await tool.request("fork_self", question=question)
+async def run(
+    tool,
+    question: str,
+    checkpoint_turn: str | None = None,
+    include_response: bool = True,
+    terra: bool = True,
+):
+    """Start a focused self-fork under your identity. By default use this decision input plus its recorded response and immediate call acknowledgments. checkpoint_turn selects an earlier completed turn (a full ID or tNUMBER from trace_tree); include_response=False selects its pre-decision input. Historical calls are never replayed. terra=False delivers inputs directly for a short review. A leaf may request one ancestral checkpoint audit, never a new forward investigation. Give the question, useful evidence, work retained elsewhere and a useful return condition. Use this as new substantial questions emerge; it may share an explain_self batch with your own independent tools. Creation returns a handle immediately and later findings reach your inbox. This does not create a persistent Sol."""
+    return await tool.request(
+        "fork_self",
+        question=question,
+        checkpoint_turn=checkpoint_turn,
+        include_response=include_response,
+        terra=terra,
+    )

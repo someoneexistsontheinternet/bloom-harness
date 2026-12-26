@@ -61,6 +61,8 @@ class Loop:
                 "service": self.service_api,
                 "create_agent": self.create_api,
                 "fork_self": self.fork_api,
+                "finish_branch": self.finish_branch_api,
+                "review_task": self.review_task_api,
                 "memory_write": self.memory_api,
                 "explain_self": self.explanation_api,
             }
@@ -79,9 +81,20 @@ class Loop:
         return attention(package)
 
     def scopes(self):
-        return [Actor(a["id"]) for a in self.agents.all()] + [
-            Actor(r["data"]["owner"], r["subject"]) for r in self.store.events("branch.created")
-        ]
+        actors = []
+        for data in self.agents.all():
+            actor = Actor(data["id"])
+            if data["role"] == "terra" and data["id"].startswith("terra-"):
+                monitored = self.agents.monitored(actor)
+                if not self.agents.has_terra(monitored) or self.agents.retired(monitored):
+                    continue
+            actors.append(actor)
+        actors.extend(
+            Actor(r["data"]["owner"], r["subject"])
+            for r in self.store.events("branch.created")
+            if not self.agents.retired(Actor(r["data"]["owner"], r["subject"]))
+        )
+        return actors
 
     def turn(self, ident):
         row = self.store.latest("turn.state", ident)
@@ -370,22 +383,83 @@ class Loop:
         }
 
     async def fork_api(self, actor, job, args):
+        from .checkpoints import Checkpoints
+
         turn = self.turn(job.get("turn"))
         if not turn or turn["scope"] != actor.scope:
             raise PermissionError("Fork requires this actor's exact model decision input")
         if not isinstance(args.get("question"), str) or not args["question"].strip():
             raise ValueError("Give the fork a concrete question")
+        modern = "include_response" in args or bool(args.get("checkpoint_turn"))
+        include = args.get("include_response", bool(args.get("checkpoint_turn")))
+        terra = args.get("terra", True)
+        if type(include) is not bool or type(terra) is not bool:
+            raise ValueError("include_response and terra must be boolean")
+        checkpoint = args.get("checkpoint_turn")
+        if not self.agents.can_fork(actor) and not (checkpoint and self.agents.can_audit(actor)):
+            raise PermissionError("This leaf can only create its permitted historical audit")
         branch_id = "branch_" + digest(job["id"].encode())[:24]
+        prepared = self.store.by_key("fork-prepared:" + job["id"])
+        if prepared:
+            plan = prepared["data"]
+            if (
+                plan["owner"] != actor.agent
+                or plan["parent_scope"] != actor.scope
+                or plan["arguments"] != args
+            ):
+                raise PermissionError("Fork operation changed its identity or arguments")
+        else:
+            selected = (
+                Checkpoints(self.store).turn(
+                    actor, checkpoint or turn["id"], include_response=include
+                )
+                if modern
+                else turn
+            )
+            question = args["question"]
+            if checkpoint:
+                later = Checkpoints(self.store).later_instructions(actor, selected, turn)
+                question = (
+                    "Review from historical checkpoint "
+                    + selected["id"]
+                    + ".\n\n"
+                    + (later + "\n\n" if later else "")
+                    + "Current assignment:\n"
+                    + question
+                )
+            plan = {
+                "owner": actor.agent,
+                "parent_scope": actor.scope,
+                "arguments": args,
+                "seed": {
+                    "request": selected["request"],
+                    "turn": selected["id"],
+                    "tools": selected["tools"],
+                    **({"include_response": include, "scope": selected["scope"]} if modern else {}),
+                },
+                "question": question,
+                "terra": terra,
+                "include_response": include,
+                "checkpoint_turn": selected["id"] if checkpoint else None,
+                "checkpoint_forks": modern,
+                "audit_depth": int(bool(checkpoint)),
+            }
+            self.store.event("fork.prepared", branch_id, plan, key="fork-prepared:" + job["id"])
         branch = self.agents.fork(
             actor,
             branch_id,
-            {"request": turn["request"], "turn": turn["id"], "tools": turn["tools"]},
-            args["question"],
+            plan["seed"],
+            plan["question"],
+            terra=plan["terra"],
+            checkpoint_turn=plan["checkpoint_turn"],
+            include_response=plan["include_response"],
+            checkpoint_forks=plan["checkpoint_forks"],
+            audit_depth=plan["audit_depth"],
         )
         self.messages.deliver(
             actor.scope,
             branch.scope,
-            args["question"],
+            plan["question"],
             message_id="assignment_" + digest(job["id"].encode())[:24],
             reply_to=actor.scope,
             metadata={"origin": turn["origin"], "parent_scope": actor.scope},
@@ -416,6 +490,64 @@ class Loop:
         ):
             raise PermissionError("Memory approval is not the owner's exact declared edit call")
         return self.context.publish_memory(actor, job, args)
+
+    async def finish_branch_api(self, actor, job, args):
+        if not actor.branch:
+            raise PermissionError("Persistent owners do not retire after sending a report")
+        self.store.event(
+            "branch.retirement_requested",
+            actor.branch,
+            {
+                "owner": actor.agent,
+                "turn": job.get("turn"),
+                "reason": str(args.get("reason") or "Assignment complete"),
+            },
+            key="branch-finish:" + job["id"],
+        )
+        return {"status": "retirement_requested", "attention": False}
+
+    async def review_task_api(self, actor, job, args):
+        from .task_reviews import TaskReviews
+
+        turn = self.turn(job.get("turn"))
+        if not turn or turn["scope"] != actor.scope or not self.models.completion(turn["id"]):
+            raise PermissionError("Task review needs its owner's completed declared decision")
+        return TaskReviews(self.store).propose(actor, job, args, turn)
+
+    def retire_ready(self):
+        for row in self.store.events("branch.created"):
+            actor = Actor(row["data"]["owner"], row["subject"])
+            requested = self.store.latest("branch.retirement_requested", actor.scope)
+            active = self.store.latest("branch.reactivated", actor.scope)
+            if (
+                not requested
+                or self.agents.retired(actor)
+                or actor.scope in self.active
+                or active
+                and active["seq"] > requested["seq"]
+            ):
+                continue
+            if any(t["status"] in ("prepared", "responded", "blocked") for t in self.turns(actor)):
+                continue
+            if any(
+                self.jobs.actor(j) == actor and j["status"] not in TERMINAL
+                for j in self.jobs.states()
+            ):
+                continue
+            if any(attention(p) for p in self.messages.pending(actor)):
+                continue
+            if any(o["status"] != "delivered" for o in self.outbox.outcomes(actor)):
+                continue
+            newer = [
+                r["data"]
+                for r in self.store.events("message.prepared", after=requested["seq"])
+                if r["data"]["recipient"] == actor.scope and r["data"]["kind"] == "message"
+            ]
+            if any(self.store.by_key("message-delivered:" + p["id"]) for p in newer):
+                continue
+            self.agents.retire_branch(
+                actor, reason=requested["data"]["reason"], at_turn=requested["data"]["turn"]
+            )
 
     def package(self, ident):
         row = self.store.by_key("message-prepare:" + ident)
@@ -523,6 +655,8 @@ class Loop:
     def request_contexts(self):
         for actor in self.scopes():
             if self.agents.get(actor)["role"] not in ("astra", "sol"):
+                continue
+            if not self.agents.has_terra(actor):
                 continue
             pending = self.messages.pending(actor)
             if not pending or any(
@@ -715,9 +849,14 @@ class Loop:
                         ),
                     },
                 )
-                if job["status"] in ("failed", "uncertain") and self.agents.get(actor)["role"] in (
-                    "astra",
-                    "sol",
+                if (
+                    self.agents.has_terra(actor)
+                    and job["status"] in ("failed", "uncertain")
+                    and self.agents.get(actor)["role"]
+                    in (
+                        "astra",
+                        "sol",
+                    )
                 ):
                     ident = "failure_" + digest(job["id"].encode())[:24]
                     self.messages.deliver(
@@ -769,6 +908,11 @@ class Loop:
                 actor.scope in self.active
                 or self.actor_blocked(actor)
                 or self.preempted(actor, turn)
+                or self.agents.retired(actor)
+                or (self.store.latest("branch.retirement_requested", actor.scope) or {})
+                .get("data", {})
+                .get("turn")
+                == turn["id"]
             ):
                 continue
             note = self.store.by_key("turn-explained:" + turn["id"])
@@ -1370,6 +1514,7 @@ class Loop:
         )
         if (
             self.agents.get(actor)["role"] == "sol"
+            and self.agents.has_terra(actor)
             and actions
             and not text.strip()
             and not stale
@@ -1486,6 +1631,10 @@ class Loop:
                         await task
                         del self.active[scope]
                 await self.notify_jobs()
+                self.retire_ready()
+                from .task_reviews import TaskReviews
+
+                TaskReviews(self.store).reconcile()
                 if time.monotonic() >= self.next_tick:
                     self.request_contexts()
                     self.next_tick = time.monotonic() + self.heartbeat

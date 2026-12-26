@@ -7,8 +7,30 @@ CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 V4.2 adds rebuildable branch/turn/task/entity metadata and FTS over original
 contributions, without indexing repeated model-input histories or opaque images.
 Unavailable archived text is marked explicitly while metadata remains usable.
-Model-facing tools and the memory/review lifecycle are being integrated on this
-single experimental branch; historical runtime inputs remain immutable.
+Historical runtime inputs remain immutable.
+
+`fork_self` can select a completed historical checkpoint and include its exact
+response plus immediate native call acknowledgments. Later asynchronous results
+remain separate evidence. Native instruction/tool prefixes are retained. A
+Terra-free fork receives useful inputs directly; `finish_branch` explicitly ends
+a temporary assignment once jobs and reports settle. Ordinary final messages do
+not end a branch, and a genuinely new message can reactivate it. Leaf workers may
+create one ancestral checkpoint audit, not recursively delegate new work.
+
+Accepted memory supports plain Markdown under `entities/`, `L1/`, `L2/` and `L3/`,
+plus legacy `L0.md`/`L1.md`. Exact patches and whole-file edits retain actual editor,
+previous revision and authoring turn. Immutable accepted objects own recovery;
+private Git mirrors are written on edits, never consulted on ordinary reads.
+
+`review_task` freezes an L1 proposal and starts a short historical reviewer from
+the task definition's checkpoint. It returns an ordinary assessment to the current
+owner; it cannot edit memory, execute commands, fork again or message the user.
+The owner can apply the exact proposal using `edit_file(review_id=...)` after
+consuming the report. Task completion/cancellation/supersession requires this
+review reference. Changed revisions, substituted proposals and later relevant
+instructions reject stale applications. Active working notes remain editable;
+the model chooses meaningful revisions to review. A receipt proves review/delivery
+and version consistency, not that the reviewer's semantic judgment was correct.
 
 Explanation receipts expose their exact turn checkpoint. Pending inbox reviews
 describe the selected batch's task; an Astra answer does not mark a specialist's

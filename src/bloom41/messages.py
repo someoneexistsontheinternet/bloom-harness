@@ -184,6 +184,17 @@ class Messages:
             {"intent": intent["key"], "recipient": package["recipient"]},
             key="message-delivered:" + message_id,
         )
+        branch = self.store.latest("branch.created", package["recipient"])
+        if branch and kind == "message":
+            actor = Actor(branch["data"]["owner"], branch["subject"])
+            retired = self.store.latest("branch.retired", actor.scope)
+            if self.agents.retired(actor) and receipt["seq"] > retired["seq"]:
+                self.store.event(
+                    "branch.reactivated",
+                    actor.scope,
+                    {"owner": actor.agent, "message": message_id},
+                    key="branch-reactivated:" + message_id,
+                )
         self.finish_drafts(package)
         if metadata.get("sender_job"):
             Outbox(self.store).materialize(metadata["sender_job"])

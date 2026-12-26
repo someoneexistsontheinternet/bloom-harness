@@ -162,7 +162,7 @@ class TraceIndex:
                     owner,
                     seq,
                     data.get("origin"),
-                    data["status"],
+                    data.get("status", "unknown"),
                     None,
                     encoded(data.get("final")).decode(),
                     encoded(data.get("request")).decode(),
@@ -260,6 +260,11 @@ class TraceIndex:
             )
         elif kind == "memory.accepted":
             path = data["path"]
+            if data.get("task"):
+                task = {**data["task"], "owner": scope, "revision": "v" + str(seq)}
+                self.project(
+                    {**row, "kind": "task.indexed", "subject": task["task_id"], "data": task}
+                )
             if path.startswith("memory/entities/") and path.endswith(".md"):
                 slug = path[len("memory/entities/") : -3]
                 body, _ = self.body(data["source"])
