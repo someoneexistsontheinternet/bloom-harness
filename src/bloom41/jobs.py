@@ -349,7 +349,7 @@ class Jobs:
         handler = self.handlers.get(action)
         if handler is None:
             raise PermissionError("API capability is not available: " + action)
-        if action not in ("model", "service"):
+        if action not in ("model", "service", "recall_memory"):
             return await handler(self.actor(job), job, arguments)
         # Nested tools run inside their root executor. A remote wait releases
         # that executor's local launch budget, without adding a model slot gate.

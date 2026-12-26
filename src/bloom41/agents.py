@@ -34,6 +34,10 @@ BASE_TOOLS = [
     "cancel_job",
     "finish_branch",
     "review_task",
+    "trace_tree",
+    "trace_search",
+    "trace_read",
+    "recall_memory",
 ]
 CONTEXT_TOOLS = [
     "explain_self",

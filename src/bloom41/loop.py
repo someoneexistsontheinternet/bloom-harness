@@ -63,6 +63,8 @@ class Loop:
                 "fork_self": self.fork_api,
                 "finish_branch": self.finish_branch_api,
                 "review_task": self.review_task_api,
+                "trace": self.trace_api,
+                "recall_memory": self.recall_api,
                 "memory_write": self.memory_api,
                 "explain_self": self.explanation_api,
             }
@@ -513,6 +515,102 @@ class Loop:
         if not turn or turn["scope"] != actor.scope or not self.models.completion(turn["id"]):
             raise PermissionError("Task review needs its owner's completed declared decision")
         return TaskReviews(self.store).propose(actor, job, args, turn)
+
+    def trace_owner(self, actor, owner=None):
+        owner = owner or actor.agent
+        if owner == "shared":
+            return owner, False
+        if owner != actor.agent:
+            if actor.agent != "astra" or self.agents.get(Actor(owner))["role"] != "sol":
+                raise PermissionError("Trace access is confined to this owner tree")
+        return owner, owner != actor.agent
+
+    async def recall_api(self, actor, job, args):
+        from .recall import MemoryRecall
+        from .models import visible
+        from .tokens import count
+
+        turn = self.turn(job.get("turn")) or {}
+
+        def available():
+            recent = next(
+                (
+                    r
+                    for r in reversed(self.store.events("model.started", actor.scope))
+                    if r["data"].get("purpose") == "agent"
+                ),
+                None,
+            )
+            source = recent["data"]["request"] if recent else turn.get("request")
+            occupied = count(encoded(visible(self.store.json(source))).decode()) if source else 0
+            return max(0, self.agents.get(actor)["profile"]["window"] - occupied - 65536)
+
+        return await MemoryRecall(self.store).scan(
+            actor,
+            args["query"],
+            self.models,
+            include_owners=args.get("include_owners"),
+            job_id=job["id"],
+            origin=turn.get("origin"),
+            available_tokens=available,
+        )
+
+    async def trace_api(self, actor, job, args):
+        owner, shared = self.trace_owner(actor, args.get("owner"))
+        operation = args["operation"]
+        if operation == "tree":
+            tree = self.store.branch_tree(owner, args.get("root_turn"))
+            limit = max(1, min(int(args.get("limit", 50)), 200))
+            turns, branches = tree["turns"][-limit:], tree["branches"][-limit:]
+            lines = [
+                f"# {owner} trace tree",
+                f"Showing {len(turns)} of {len(tree['turns'])} turns; {len(branches)} of {len(tree['branches'])} branches.",
+            ]
+            lines += [
+                f"- {t['checkpoint']} · {t['scope']} · {t['status']} · task {t['origin']}"
+                for t in turns
+            ]
+            lines += [
+                f"- {b['branch_id']} ← {b['parent_scope']} at {b['forked_from_turn']}; {b['status']}: {b['question']}"
+                for b in branches
+            ]
+        elif operation == "search":
+            found = self.store.search_traces(
+                owner, args["query"], args.get("limit", 15), shared=shared
+            )
+            lines = [
+                f"# Trace matches for {args['query']}",
+                *[f"## {r['ref_id']} · {r['scope']} · {r['kind']}\n{r['excerpt']}" for r in found],
+            ]
+            if not found:
+                lines.append(
+                    "No indexed matches. Offline archived originals may have incomplete text coverage."
+                )
+        elif operation == "read":
+            value = self.store.read_trace(
+                owner, args["target"], args.get("form", "summary"), shared=shared
+            )
+            if args.get("form") == "raw":
+                source = self.store.put_payload(value)
+                path = self.store.expose(source, self.agents.path(actor))
+                return {
+                    "format": "markdown",
+                    "text": f"Exact native trace {args['target']} saved at {path}. Use read_file with explicit ranges. Source: {self.store.reference(source)}; {source['bytes']} bytes.",
+                }
+            lines = [f"# Trace {args['target']}"]
+            lines += [
+                f"{key}: {value[key]}"
+                for key in ("scope", "origin", "status", "checkpoint", "kind")
+                if value.get(key)
+            ]
+            lines += [
+                f"\n{key}:\n{value[key]}"
+                for key in ("explanation", "final", "text", "reason")
+                if value.get(key)
+            ]
+        else:
+            raise ValueError("Choose tree, search, or read")
+        return {"format": "markdown", "text": "\n".join(lines)}
 
     def retire_ready(self):
         for row in self.store.events("branch.created"):

@@ -32,6 +32,24 @@ instructions reject stale applications. Active working notes remain editable;
 the model chooses meaningful revisions to review. A receipt proves review/delivery
 and version consistency, not that the reviewer's semantic judgment was correct.
 
+Model-facing memory is Markdown: identity/current notes plus readable task,
+entity and lesson indexes. New accepted content appends only when it differs
+from what is actually retained. Historical audits keep their original memory
+view and receive new facts explicitly. Recent/reboot projections retain verbatim
+instructions and exchanges, active definitions and trace handles; they do not
+copy recent dialogue alongside already-retained native history.
+
+`trace_tree`, `trace_search` and `trace_read` inspect saved work without inference.
+Own raw traces remain retrievable as exact artifacts. Astra can inspect Sol
+operational projections; private profiles/native requests are not cross-owner
+trace results. `recall_memory` combines local full-text hits with parallel,
+stateless Luna catalog selection. Completed selections reuse exact scoped corpus
+versions rather than a changing journal counter. Each selector has a45-second
+wall deadline and no recall-specific output-token cap; failures retain their
+purchase receipts and return partial coverage without automatic retries. Full
+selected content is returned unless the actual remaining context budget requires
+explicitly listed omissions. Retrieved output is not recursively reindexed.
+
 Explanation receipts expose their exact turn checkpoint. Pending inbox reviews
 describe the selected batch's task; an Astra answer does not mark a specialist's
 assignment answered. Every declared send attempt retains its own failure receipt,

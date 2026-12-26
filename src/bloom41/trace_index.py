@@ -260,6 +260,16 @@ class TraceIndex:
             )
         elif kind == "memory.accepted":
             path = data["path"]
+            self.document(
+                "n" + str(seq),
+                scope,
+                scope,
+                "memory",
+                data.get("task", {}).get("task_id"),
+                data["source"],
+                shared=path.startswith("memory/L1/"),
+                extra="Recorded memory revision v" + str(seq) + " at " + path + ":\n",
+            )
             if data.get("task"):
                 task = {**data["task"], "owner": scope, "revision": "v" + str(seq)}
                 self.project(
@@ -285,6 +295,17 @@ class TraceIndex:
                     ),
                 )
         elif kind == "job.state" and data["status"] == "completed" and data.get("result"):
+            if data.get("name") in {
+                "trace_tree",
+                "trace_search",
+                "trace_read",
+                "recall_memory",
+                "read_result",
+            }:
+                self.db.execute(
+                    "INSERT OR REPLACE INTO schema_meta VALUES('projected_seq',?)", (str(seq),)
+                )
+                return  # Retrieval re-exposes existing contributions; do not index it recursively.
             # Original job output once; native requests/history are never expanded into FTS.
             actor_scope = data.get("branch") or data["agent"]
             created = self.store.by_key("job:" + data["id"])
@@ -375,7 +396,7 @@ class TraceIndex:
                 if ref:
                     result[field.removesuffix("_ref")] = self.body(ref)[0]
             return result
-        if not isinstance(target, str) or not re.fullmatch(r"[tmj]\d+", target):
+        if not isinstance(target, str) or not re.fullmatch(r"[tmjn]\d+", target):
             raise ValueError("Use a checkpoint or trace handle returned by tree/search")
         document = self.db.execute(
             "SELECT * FROM trace_fts WHERE rowid=? AND ref_id=? AND owner=?",

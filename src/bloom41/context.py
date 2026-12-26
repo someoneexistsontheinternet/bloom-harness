@@ -29,44 +29,13 @@ class Context:
         self.outbox = Outbox(store)
 
     def memory(self, actor):
-        """Accepted file revisions plus an L2 retrieval index, refreshed only at boundaries."""
-        groups = {}
-        for scope, folder in (
-            (actor.agent, self.agents.path(Actor(actor.agent)) / "memory"),
-            ("shared", self.store.root / "workspace/shared/memory"),
-        ):
-            # Reapply accepted originals after a crash between receipt and file materialization.
-            accepted = {}
-            for row in self.store.events("memory.accepted", scope):
-                accepted[row["data"]["path"]] = row
-            for row in accepted.values():
-                relative = Path(row["data"]["path"])
-                relative = (
-                    Path(*relative.parts[2:]) if scope == "shared" else Path(*relative.parts[1:])
-                )
-                destination = folder / relative
-                raw = self.store.read(row["data"]["source"])
-                if not destination.exists() or destination.read_bytes() != raw:
-                    atomic(destination, raw)
-            records = {}
-            for name in ("L0.md", "L1.md"):
-                path = folder / name
-                records[name] = path.read_text() if path.exists() else ""
-            records["L2_index"] = [
-                {
-                    "path": ("shared/memory/" if scope == "shared" else "memory/")
-                    + str(p.relative_to(folder)),
-                    "sha256": digest(p.read_bytes()),
-                    "bytes": p.stat().st_size,
-                }
-                for p in sorted((folder / "L2").glob("*.md"))
-            ]
-            groups["shared" if scope == "shared" else "private"] = records
-        return groups
+        from .memory_views import MemoryViews
+
+        return MemoryViews(self.store).groups(actor)
 
     def identity_prefix(self, actor):
         identity = self.agents.get(actor)
-        return {
+        heading = {
             "role": "developer",
             "content": "Identity: "
             + actor.agent
@@ -79,42 +48,27 @@ class Context:
             )
             + "\n"
             + self.agents.delegation_guidance(actor)
-            + "\nAccepted memory (L2 files remain retrievable):\n"
-            + json.dumps(self.memory(actor), ensure_ascii=False),
+            + "\n",
         }
+
+        from .memory_views import MemoryViews
+
+        return MemoryViews(self.store).identity(actor, heading["content"], self.memory(actor))
 
     @staticmethod
     def memory_parts(groups):
-        return {
-            scope + "/" + name: value if isinstance(value, str) else encoded(value).decode()
-            for scope, records in groups.items()
-            for name, value in records.items()
-        }
+        from .memory_views import MemoryViews
+
+        return MemoryViews.parts(groups)
 
     def memory_updates(self, actor, items):
         """Append changed files against the memory actually retained in this view."""
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
         if branch and branch["data"].get("checkpoint_turn"):
             return []  # Historical audits receive current facts explicitly, not a rewritten past.
-        current = self.memory_parts(self.memory(actor))
-        retained = {}
-        marker = "\nAccepted memory (L2 files remain retrievable):\n"
-        heading = "Accepted memory update: "
-        for item in items:
-            content = item.get("content")
-            if item.get("role") != "developer" or not isinstance(content, str):
-                continue
-            if content.startswith("Identity: ") and marker in content:
-                retained.update(self.memory_parts(json.loads(content.split(marker, 1)[1])))
-            elif content.startswith(heading):
-                name, separator, body = content[len(heading) :].partition("\n")
-                if separator and name in current:
-                    retained[name] = body
-        return [
-            {"role": "developer", "content": heading + name + "\n" + body}
-            for name, body in current.items()
-            if body != retained.get(name, "[]" if name.endswith("/L2_index") else "")
-        ]
+        from .memory_views import MemoryViews
+
+        return MemoryViews(self.store).updates(actor, items)
 
     def snapshot(self, actor):
         old = self.store.latest("context.snapshot", actor.scope)
@@ -175,7 +129,14 @@ class Context:
                 }
                 instructions = request["instructions"]
         else:
-            prefix = [self.identity_prefix(actor)]
+            # Existing native history follows this prefix; do not copy its Q&As
+            # into a recent-window view as well. Reboots deliberately replace it.
+            recent = (
+                []
+                if self.store.events("history.appended", actor.scope)
+                else self.recent_window(actor)
+            )
+            prefix = [self.identity_prefix(actor), *recent]
             instructions = (root / "instructions.md").read_text()
         return self.store.event(
             "context.snapshot",
@@ -196,6 +157,20 @@ class Context:
             },
             key="initial-context:" + actor.scope,
         )
+
+    def recent_window(self, actor, *, tasks=5, spine_turns=12):
+        from .memory_views import MemoryViews
+
+        return MemoryViews(self.store).recent_window(actor, tasks=tasks, spine_turns=spine_turns)
+
+    def reboot_prefix(self, actor, *, superposed_tasks=()):
+        from .memory_views import MemoryViews
+
+        views = MemoryViews(self.store)
+        prefix = [self.identity_prefix(actor), *views.full_profiles(actor)]
+        prefix += views.recent_window(actor, superposed_tasks=superposed_tasks)
+        prefix += self.outbox.updates(actor, prefix, after=0)
+        return prefix
 
     def request_view(self, request):
         row = self.store.by_key("context-view:" + request["sha256"])
@@ -714,6 +689,20 @@ class Context:
                     if media == "application/json":
                         try:
                             value = json.loads(raw)
+                            if (
+                                package["sender"]
+                                in (
+                                    "tool:trace_tree",
+                                    "tool:trace_search",
+                                    "tool:trace_read",
+                                    "tool:recall_memory",
+                                )
+                                and isinstance(value, dict)
+                                and value.get("format") == "markdown"
+                                and isinstance(value.get("text"), str)
+                            ):
+                                parts.extend([label, {"type": "input_text", "text": value["text"]}])
+                                continue
                             reading = SearchResult.maybe(raw)
                             if modern:
                                 rendered = (

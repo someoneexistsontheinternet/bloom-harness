@@ -141,6 +141,13 @@ class MemoryFiles:
                 original = target.read_bytes() if target.exists() else None
                 current = digest(original) if original is not None else None
                 expected = arguments.get("expected_sha256")
+                if expected is None and arguments.get("review_id"):
+                    from .task_reviews import TaskReviews
+
+                    review = TaskReviews(self.store).resolve(arguments["review_id"])
+                    if not review or review["data"]["owner"] != actor.agent:
+                        raise PermissionError("Review is outside this memory owner")
+                    expected = review["data"]["base_source"]["sha256"]
                 changes = arguments.get("replacements")
                 if (changes is None or expected is not None) and current != expected:
                     raise ValueError("Memory revision changed")
@@ -218,11 +225,13 @@ class MemoryFiles:
 
     def recover(self, owner):
         actor = Actor("astra" if owner == "shared" else owner)
-        for path, row in self.accepted(owner).items():
-            _, _, _, target = self.location(actor, path)
-            raw = self.store.read(row["data"]["source"])
-            if not target.exists() or target.read_bytes() != raw:
-                atomic(target, raw)
+        with self.locked(owner):
+            self.store.sync()
+            for path, row in self.accepted(owner).items():
+                _, _, _, target = self.location(actor, path)
+                raw = self.store.read(row["data"]["source"])
+                if not target.exists() or target.read_bytes() != raw:
+                    atomic(target, raw)
 
     def mirror(self, owner, directory):
         accepted = self.accepted(owner)
@@ -302,8 +311,8 @@ class MemoryFiles:
                 self.location(actor, logical)
             except (ValueError, PermissionError):
                 continue
-            text = path.read_text()
             row = accepted.get(logical)
+            text = self.store.read(row["data"]["source"]).decode() if row else path.read_text()
             source = row["data"]["source"] if row else self.store.put(text, "text/markdown")
             records.append(
                 {
