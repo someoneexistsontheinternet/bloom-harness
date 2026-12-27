@@ -336,3 +336,24 @@ def test_v42_rejects_a_declared_pause_overlapping_recorded_inference(tmp_path, m
                 ]
             },
         )
+
+
+@pytest.mark.parametrize("complete", [False, True])
+def test_v42_leading_setup_requires_a_complete_session_manifest(tmp_path, monkeypatch, complete):
+    monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+    from build_profiler_site import build
+
+    workspace, run, _ = v42_fixture(tmp_path, monkeypatch)
+    data, _ = build(
+        profiler.Trace(workspace, run).build(),
+        tmp_path / "site",
+        template="v42",
+        metadata={
+            "sessions_complete": complete,
+            "sessions": [
+                {"started": "2026-11-26T00:00:01+00:00", "ended": "2026-11-26T00:00:10+00:00"}
+            ],
+        },
+    )
+    assert data["v42"]["summary"]["pause_seconds"] == (1 if complete else 0)
+    assert len(data["pauses"]) == int(complete)

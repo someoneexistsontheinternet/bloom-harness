@@ -222,6 +222,36 @@ def test_missing_process_receipts_do_not_invent_operator_downtime(tmp_path, monk
     assert not trace.metrics(trace.cases[0])["wall_states"].get("Operator pause")
 
 
+def test_progress_message_does_not_replace_a_delivered_marked_answer(tmp_path, monkeypatch):
+    workspace, run, _ = fixture_trace(tmp_path, monkeypatch)
+    store = Store(workspace)
+    monkeypatch.setattr("bloom41.store.now", lambda: "2026-11-26T00:00:07+00:00")
+    store.event(
+        "message.prepared",
+        "final",
+        {
+            "id": "final",
+            "sender": "astra",
+            "recipient": "user",
+            "kind": "message",
+            "metadata": {"origin": "fixture-question", "answer": True},
+            "body": store.put("Substantive answer", "text/plain"),
+        },
+        key="message-prepare:final",
+    )
+    # An undelivered answer cannot hide a delivered progress message in old traces.
+    assert (
+        profiler.Trace(workspace, run).build().cases[0]["answer_event"]
+        == store.by_key("message-delivered:answer")["seq"]
+    )
+    delivered = store.event("message.delivered", "final", {}, key="message-delivered:final")
+    store.close()
+    trace = profiler.Trace(workspace, run).build()
+    assert len(trace.cases) == 1
+    assert trace.cases[0]["answer_event"] == delivered["seq"]
+    assert "message:answer" in trace.span_by_id  # Progress remains in the trace.
+
+
 @pytest.mark.parametrize("resolved", [False, True])
 def test_explicit_operator_recovery_is_separate_and_requires_a_resolution(
     tmp_path, monkeypatch, resolved

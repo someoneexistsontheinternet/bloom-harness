@@ -430,7 +430,12 @@ def augment(trace, data, write_detail, metadata=None):
         raise ValueError("Session end precedes its start")
     sessions = union(sessions)
     pauses = []
-    for (_, a), (b, _) in zip(sessions, sessions[1:]):
+    gaps = [(a, b) for (_, a), (b, _) in zip(sessions, sessions[1:])]
+    # Opt in only when the session manifest covers the entire recording. A partial
+    # manifest must not turn unlisted earlier execution into apparent setup time.
+    if metadata.get("sessions_complete") and sessions and trace.first < sessions[0][0]:
+        gaps.insert(0, (trace.first, sessions[0][0]))
+    for a, b in gaps:
         if b <= a:
             continue
         if any(

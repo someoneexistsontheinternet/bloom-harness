@@ -640,11 +640,23 @@ class Trace:
             if e["source"] in self.span_by_id and e["target"] in self.span_by_id
         ]
         self.cases = []
+        marked_origins = {
+            p["metadata"].get("origin")
+            for message in messages.values()
+            if (p := message["data"])["sender"] == "astra"
+            and p["recipient"] == "user"
+            and p["metadata"].get("answer")
+            and "message-delivered:" + p["id"] in self.keys
+        }
         for answer in messages.values():
             p = answer["data"]
             if p["recipient"] != "user" or p["sender"] != "astra":
                 continue
             question = p["metadata"]["origin"]
+            if question in marked_origins and not p["metadata"].get("answer"):
+                continue
+            if "message-delivered:" + p["id"] not in self.keys:
+                continue
             start = self.keys["message-delivered:" + question]
             end = self.keys["message-delivered:" + p["id"]]
             self.cases.append(

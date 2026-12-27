@@ -69,6 +69,65 @@ represented 8.35 MB of logical payloads in 1.06 MB of stored blocks/manifests
 (2.02 MB allocated). Rebuilding 894 journal events took 0.234 seconds; median local
 FTS query latency over 30 reads was 0.43 ms. These are small-workspace measurements.
 
-Long-lived semantic continuity, large historical recall quality, repeated 350k
-handovers and full FRMI/AVGO answer quality remain separate validation targets.
+Long-lived semantic continuity, large historical recall quality and repeated 350k
+handovers remain separate validation targets. A fresh FRMI trial follows below;
+AVGO has not been rerun on v4.2.
 Shadow handover stays opt-in. No browser was launched by this fixture.
+
+## Full FRMI research trial, December 27
+
+The user requested the original full FRMI question on v4.2. Run
+`local-20261227_203542_517814` used frozen `61b498c`, a fresh workspace, the unchanged
+Astra/max, Sol 6.1/xhigh, Terra/medium and Luna/medium profiles, six native Safari
+capture slots, 1M windows and a 400-call allowance. It received no prior answers,
+captures or benchmark-specific hints. Shadow handover was enabled at 350k, without
+forcing a smaller threshold. There was no arbitrary answer deadline or retry.
+
+- A preliminary user update arrived at **5m17s**, the marked answer at **12m13s**,
+  and natural shutdown at **14m38s**. These times start at the CLI launch. The
+  question waited **4m21s during operator preparation** before launch; the profiler
+  retains and shades that interval separately.
+- **191/191 model purchases and 225/225 tool jobs completed**; no failed, uncertain
+  or unsettled purchases, blocked turns or incorrect task origins. All **19**
+  declared delivery intentions were delivered. CLI exit was zero.
+- Two Sol investigation forks preserved the exact parent instruction, tool and
+  input prefix. Their reports were consumed and both retired. Astra did its own
+  comparative-price work and incorporated Sol's contractual and financing work.
+- The answer retained the customer-built-facilities/lower-capital mechanism,
+  contract-status qualifications and year-end site-lease condition. It mentioned
+  the November 11 broader technology rebound, but omitted the specific CoreWeave
+  comparison. Astra had calculated and sent CoreWeave's **24.71%** same-day move
+  to Sol at receipt **5085**; that comparison remained in the final request,
+  **9025**. This is loss of explanatory detail at synthesis, not missing delivery.
+  The run did not establish an earnings-news explanation for the sector rebound.
+- Three Markdown L1 writes occurred. Neither owner closed its task entry; no
+  historical task review or recall was requested. Peak context was **172,186**,
+  below the handover threshold. This is full research integration evidence, not
+  additional validation of task closure, recall or a 350k handover.
+- All **57** page leases released and all six owned capture windows closed; the
+  three preexisting windows remained. Source capture was imperfect: of 49 records,
+  38 were successful, seven failed, two were unsupported PDFs, one was empty and
+  one partial. Navigation/document-change guards and one helper variable error
+  remain visible. Successful tool completion does not imply every page succeeded.
+
+The prior bug-fix-only FRMI trial answered in **9m13s**, with 214 purchases. This
+trial used fewer purchases but took three minutes longer to answer. Different
+investigation paths and evidence coverage prevent a causal performance claim.
+The longest tool queue before the answer was **0.92s**; the longest model request
+in the entire run was **52.0s**. Luna's median was **12.6s**, maximum **21.7s**.
+There was no multi-minute blocked purchase in this recording.
+
+Provider usage was **5,799,329 input**, **2,356,224 cached input (40.6%)** and
+**69,436 output tokens**. Astra's cache share was 62.6%; Sol's was 42.4%. Both
+first fork requests received zero cache credit despite exact inherited prefixes.
+Cache-compatible construction is verified; reliable first-fork cache reuse is
+still not demonstrated. Packed payloads represented **279.17 MB** of logical data
+in **18.39 MB** of blocks/manifests, without raw duplicate copies.
+
+The v4.2 viewer exports all 10,180 original receipts and distinguishes the progress
+message from the explicitly marked answer. Full-session metadata can explicitly
+shade prelaunch setup; partial manifests do not invent missing execution time.
+Eighteen focused profiler tests, compilation, lint and native Safari inspection
+passed. The frozen runtime and its index were unchanged by export. Private
+artifacts include the exact answer TXT, delivery audit, source failures, cache
+receipts, timings and full protected profiler; none are checked into Git.
