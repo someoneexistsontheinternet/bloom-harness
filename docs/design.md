@@ -1,5 +1,23 @@
 # The v4.1 implementation contract
 
+V4.2 cache routing records a workspace namespace and per-purchase owner-family
+session, actor thread and cache key. Same-owner forks share affinity without
+sharing authorization or collapsing their conversation identities. The Codex
+adapter uses `session-id` and `thread-id`; the public OpenAI adapter uses only the
+request cache key. Context-local routing prevents concurrent calls from replacing
+one another's headers. Connection pools are scoped to authentication identity,
+have no active-connection cap, and close after model/tool work drains. Opaque
+provider turn-routing tokens are not reused across unrelated turns.
+
+`context.interface` pins the native executable-batch instructions, action catalog
+and tool schema. Existing workspaces adopt their most recent recorded batch
+interface; original receipts remain unchanged. Subsequent owner/branch capability
+changes and accepted role contracts appear as appended developer messages and are
+deduplicated against the actual retained history. Editing the native envelope
+itself cannot silently alter that interface. Stateless reader repair also appends
+its correction instead of changing the original instructions. Explicit context
+replacement policies remain distinct from ordinary instruction updates.
+
 Memory changes append to normal input boundaries. An answer continuation retains
 the identity prefix of its frozen context snapshot, rather than sampling current
 memory into a temporary base that disappears on the next user instruction.

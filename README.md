@@ -4,6 +4,30 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
+Model calls use durable workspace/owner cache affinity. A persistent owner and
+its forks share the cache session while retaining separate actor thread IDs;
+these IDs do not grant tool or filesystem access. The Codex adapter sends both
+session/thread headers and a stable cache key, and reuses an HTTP connection pool
+scoped to the authenticated account. Shutdown closes the pool after pending work
+settles. Existing purchase receipts retain their original routing and are never
+repurchased to adopt this policy.
+
+The executable-batch interface pins its initial native instructions and tool
+envelope. Owner tool-catalog edits and explicitly synced role-contract updates
+append developer messages to the retained history, as branch capabilities and
+memory changes already do. New user directions remain ordinary appended messages.
+Runtime tool permissions remain authoritative. Changing the native `explain_self`
+schema itself requires restoring the pinned envelope or starting a new workspace;
+it cannot silently rewrite the existing native prefix. Deliberate compaction and
+post-answer working views retain their existing context-replacement policies.
+
+`scripts/benchmark_cache.py` is an explicitly paid, twelve-request cache probe:
+two counterbalanced pairs per arm, each with a parent, response-inclusive fork
+and appended-instruction continuation. Both arms pool HTTP connections; only the
+affinity headers/key differ. It executes no tools or browser operations and
+retains every purchase outcome. Prefix equality alone does not establish a cache
+hit; inspect the provider's actual usage in its output report.
+
 V4.2 adds rebuildable branch/turn/task/entity metadata and FTS over original
 contributions, without indexing repeated model-input histories or opaque images.
 Unavailable archived text is marked explicitly while metadata remains usable.

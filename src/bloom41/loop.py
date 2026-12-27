@@ -221,7 +221,10 @@ class Loop:
                 and not self.store.by_key("model-started:" + plan["data"]["call"])
             ):
                 prior = self.store.by_key("model-started:" + call_id)
-                if prior and self.store.json(prior["data"]["request"]) != prepared:
+                expected = prepared
+                if prior and (route := prior["data"].get("routing")):
+                    expected = {**prepared, "prompt_cache_key": route["cache_key"]}
+                if prior and self.store.json(prior["data"]["request"]) != expected:
                     raise ValueError("Reader ordinal reused with different input")
                 plan = self.store.event(
                     "reader.planned",
@@ -1884,7 +1887,10 @@ class Loop:
                 task.cancel()
             await asyncio.gather(*self.shadow_tasks.values(), return_exceptions=True)
             self.shadow_tasks.clear()
-            await self.jobs.close()
+            try:
+                await self.jobs.close()
+            finally:
+                await self.models.aclose()
         return self.status()
 
     def status(self):

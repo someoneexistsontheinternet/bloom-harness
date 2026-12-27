@@ -67,7 +67,18 @@ def test_sync_adds_updates_and_preserves_customizations_with_exact_contract_boun
             == 1
         )
         updated, _ = loop.context.request(actor, [])
-        assert updated["instructions"] != request["instructions"]
+        assert updated["instructions"] == request["instructions"]
+        assert updated["tools"] == request["tools"]
+        assert updated["input"][: len(request["input"])] == request["input"]
+        notices = updated["input"][len(request["input"]) :]
+        assert any(
+            (resource_directory("profiles") / "astra.md").read_text() in item.get("content", "")
+            for item in notices
+        )
+        assert any("Current action capabilities" in item.get("content", "") for item in notices)
+        loop.context.append(actor, notices, key="accepted-updates")
+        again, _ = loop.context.request(actor, [])
+        assert again["input"] == updated["input"]  # Reading again does not duplicate notices.
         assert request["instructions"].startswith("An earlier bundled role contract.")
         assert sync_tools(loop.store, "astra", update_instructions=True)["files"] == []
         assert not pending(loop.store)

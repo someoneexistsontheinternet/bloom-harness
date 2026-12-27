@@ -148,3 +148,53 @@ def test_existing_view_metadata_is_not_rewritten_for_an_identical_native_request
     finally:
         first.store.close()
         second.store.close()
+
+
+def test_owner_tool_changes_append_and_survive_restart_without_changing_native_prefix(tmp_path):
+    loop = Loop(tmp_path, Scripted())
+    actor = Actor("astra")
+    first, _ = loop.context.request(actor, [])
+    path = loop.agents.path(actor) / "tools/variant.py"
+    path.write_text(
+        'async def run(tool, value: str):\n    """Inspect a variant."""\n    return value\n'
+    )
+    second, definitions = loop.context.request(actor, [])
+    assert second["instructions"] == first["instructions"]
+    assert second["tools"] == first["tools"]
+    assert second["input"][: len(first["input"])] == first["input"]
+    assert "Inspect a variant" in second["input"][-1]["content"]
+    assert "variant" in {d["name"] for d in definitions}
+    loop.context.append(actor, second["input"][len(first["input"]) :], key="used-notice")
+    parent, child, _ = fork(loop, actor)
+    child_request, _ = loop.context.request(child, [])
+    assert child_request["instructions"] == first["instructions"]
+    assert child_request["tools"] == first["tools"]
+    assert child_request["input"][: len(parent["input"])] == parent["input"]
+    loop.store.close()
+
+    loop = Loop(tmp_path, Scripted())
+    try:
+        repeated, _ = loop.context.request(actor, [])
+        assert repeated == second
+        path.unlink()
+        reverted, definitions = loop.context.request(actor, [])
+        assert reverted["instructions"] == first["instructions"]
+        assert reverted["input"][: len(second["input"])] == second["input"]
+        assert "variant" not in {d["name"] for d in definitions}
+        assert "variant" not in reverted["input"][-1]["content"]
+    finally:
+        loop.store.close()
+
+
+def test_native_schema_edits_fail_before_purchasing_instead_of_silently_rewriting_prefix(tmp_path):
+    loop = Loop(tmp_path, Scripted())
+    actor = Actor("astra")
+    try:
+        loop.context.request(actor, [])
+        path = loop.agents.path(actor) / "tools/explain_self.py"
+        path.write_text(path.read_text().replace('"""', '"""Changed native contract. ', 1))
+        with pytest.raises(ValueError, match="Native explain_self schema changed"):
+            loop.context.request(actor, [])
+        assert not loop.store.events("model.started")
+    finally:
+        loop.store.close()

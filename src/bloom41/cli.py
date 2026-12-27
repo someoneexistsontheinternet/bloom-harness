@@ -165,7 +165,10 @@ async def execute(args):
         try:
             await browser.close()
         finally:
-            loop.store.close()
+            try:
+                await loop.models.aclose()
+            finally:
+                loop.store.close()
 
 
 def main():

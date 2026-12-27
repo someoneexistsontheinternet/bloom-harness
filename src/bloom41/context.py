@@ -782,20 +782,85 @@ class Context:
             for d in definitions
         ]
 
-    def branch_actions(self, snapshot, definitions, items):
+    def interface(self, actor, snapshot, definitions):
+        """Pin the native envelope once; later contracts/actions are input messages."""
+        key = "context-interface:" + actor.scope
+        if old := self.store.by_key(key):
+            return old["data"]
+        previous = snapshot.get("inherited_request")
+        if not previous:
+            # Adopt the last already-authored interface in existing workspaces.
+            for row in reversed(self.store.events("context.view", actor.scope)):
+                candidate = self.store.json(row["data"]["request"])
+                native = [{"name": s.get("name"), "schema": s} for s in candidate.get("tools", [])]
+                if batch_tool(native):
+                    previous = row["data"]["request"]
+                    break
+        catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
+        base = snapshot.get("base_instructions", snapshot["instructions"])
+        if previous:
+            request = self.store.json(previous)
+            view = self.request_view(previous)
+            base = view.get("base_instructions", base)
+            catalog_ref = view.get("instruction_catalog") or snapshot.get("instruction_catalog")
+            catalog = self.store.json(catalog_ref) if catalog_ref else catalog
+            instructions, tools = request["instructions"], request["tools"]
+        else:
+            instructions = base + (
+                "\n\nAction catalog for explain_self.tools_calling: use {name, arguments} entries, "
+                "not standalone native calls. Independent entries launch together. "
+                "Put outgoing messages in the final field of the same response, alongside any actions.\n"
+                + encoded(catalog).decode()
+            )
+            tools = [batch_tool(definitions)["schema"]]
+        return self.store.event(
+            "context.interface",
+            actor.scope,
+            {
+                "instructions": instructions,
+                "tools": tools,
+                "base_instructions": base,
+                "instruction_catalog": self.store.put(catalog),
+                "version": 1,
+            },
+            key=key,
+        )["data"]
+
+    def instruction_updates(self, snapshot, interface, items):
+        heading = "Updated role instructions (supersede earlier role guidance):\n"
+        current = snapshot.get("base_instructions", snapshot["instructions"])
+        previous = next(
+            (
+                i["content"][len(heading) :]
+                for i in reversed(items)
+                if i.get("role") == "developer"
+                and isinstance(i.get("content"), str)
+                and i["content"].startswith(heading)
+            ),
+            interface["base_instructions"],
+        )
+        return [] if current == previous else [{"role": "developer", "content": heading + current}]
+
+    def branch_actions(self, snapshot, definitions, items, *, owner=False):
         """Append current branch permissions/edits without changing inherited instructions."""
         if not snapshot.get("inherited_request"):
             return []
         parent = {s["name"]: s for s in self.store.json(snapshot["instruction_catalog"])}
         current = {d["name"]: d["schema"] for d in definitions if d["name"] != "explain_self"}
         changes = [s for name, s in current.items() if parent.get(name) != s]
-        heading = "Current branch action capabilities:\n"
+        heading = (
+            "Current action capabilities:\n" if owner else "Current branch action capabilities:\n"
+        )
         text = (
             heading
             + "Only these actions are available here: "
             + ", ".join(current)
-            + ". This replaces earlier branch capability notices. Use inherited action "
-            "definitions except for replacements below; explain_self remains the envelope."
+            + (
+                ". This replaces earlier capability notices. Use original action "
+                if owner
+                else ". This replaces earlier branch capability notices. Use inherited action "
+            )
+            + "definitions except for replacements below; explain_self remains the envelope."
         )
         if changes:
             text += "\nReplacement/new action definitions:\n" + encoded(changes).decode()
@@ -809,7 +874,9 @@ class Context:
             ),
             None,
         )
-        return [] if previous == text else [{"role": "developer", "content": text}]
+        if previous == text or (owner and previous is None and parent == current):
+            return []
+        return [{"role": "developer", "content": text}]
 
     def request(self, actor, packages, *, extra=(), episode=None, answer=None, with_source=False):
         snap = self.snapshot(actor)
@@ -830,7 +897,26 @@ class Context:
         previous_readings, previous_activity = readings.copy(), activity.copy()
         input_start = len(items)
         items += self.memory_updates(actor, items)
-        items += self.branch_actions(snap["data"], definitions, items)
+        batch = batch_tool(definitions) if not timing else None
+        pinned = (
+            self.interface(actor, snap["data"], definitions)
+            if (batch and (not actor.branch or snap["data"].get("inherited_request")))
+            else None
+        )
+        if pinned:
+            if [batch["schema"]] != pinned["tools"]:
+                raise ValueError(
+                    "Native explain_self schema changed; restore this workspace's envelope or use a new workspace"
+                )
+            items += self.instruction_updates(snap["data"], pinned, items)
+            items += self.branch_actions(
+                {**pinned, "inherited_request": True},
+                definitions,
+                items,
+                owner=not actor.branch,
+            )
+        else:
+            items += self.branch_actions(snap["data"], definitions, items)
         boundary = (
             self.store.by_key("answer-working:" + actor.scope + ":" + answer["subject"])
             if answer
@@ -859,7 +945,9 @@ class Context:
             else snap["data"]["instructions"]
         )
         catalog = [d["schema"] for d in definitions if d["name"] != "explain_self"]
-        if batch and not snap["data"].get("inherited_request"):
+        if pinned:
+            instructions = pinned["instructions"]
+        elif batch and not snap["data"].get("inherited_request"):
             instructions += (
                 "\n\nAction catalog for explain_self.tools_calling: use {name, arguments} entries, "
                 "not standalone native calls. Independent entries launch together. "
@@ -870,7 +958,11 @@ class Context:
             "model": profile["model"],
             "instructions": instructions,
             "input": items,
-            "tools": [batch["schema"]] if batch else [d["schema"] for d in advertised],
+            "tools": pinned["tools"]
+            if pinned
+            else [batch["schema"]]
+            if batch
+            else [d["schema"] for d in advertised],
             "store": False,
             "stream": True,
             "reasoning": {"effort": profile["effort"], "summary": "auto"},
@@ -892,7 +984,8 @@ class Context:
                     "base_instructions": snap["data"].get(
                         "base_instructions", snap["data"]["instructions"]
                     ),
-                    "instruction_catalog": snap["data"].get("instruction_catalog")
+                    "instruction_catalog": (pinned or {}).get("instruction_catalog")
+                    or snap["data"].get("instruction_catalog")
                     or self.store.put(catalog),
                     "readings": sorted(readings),
                     "new_readings": sorted(readings - previous_readings),

@@ -1,6 +1,8 @@
 """Independent model purchases, bounded explicit retries and durable receipts."""
 
 import asyncio
+from contextlib import contextmanager, nullcontext
+from contextvars import ContextVar
 import base64
 import json
 import os
@@ -108,6 +110,7 @@ class Responses:
         deadline=900,
         transport=None,
         output_tokens=32768,
+        cache_affinity=True,
     ):
         if kind not in ("codex", "openai"):
             raise ValueError("Choose codex or openai")
@@ -125,6 +128,45 @@ class Responses:
         self.transport = transport
         self.output_tokens = output_tokens
         self.secrets = []
+        self.cache_affinity = cache_affinity
+        self._routing = ContextVar("bloom_response_routing", default=None)
+        self._clients = {}
+
+    @contextmanager
+    def routed(self, routing):
+        token = self._routing.set(routing)
+        try:
+            yield
+        finally:
+            self._routing.reset(token)
+
+    def client(self, headers):
+        # A login/account change must not reuse another principal's cookies or pool.
+        key = digest(
+            encoded(
+                [
+                    self.base,
+                    headers.get("Authorization"),
+                    headers.get("ChatGPT-Account-Id"),
+                ]
+            )
+        )
+        client = self._clients.get(key)
+        if client is None or client.is_closed:
+            client = self._clients[key] = httpx.AsyncClient(
+                timeout=self.timeout,
+                transport=self.transport,
+                limits=httpx.Limits(
+                    max_connections=None,
+                    max_keepalive_connections=20,
+                    keepalive_expiry=60,
+                ),
+            )
+        return client
+
+    async def aclose(self):
+        clients, self._clients = self._clients, {}
+        await asyncio.gather(*(client.aclose() for client in clients.values()))
 
     def clean(self, value):
         if isinstance(value, str):
@@ -176,12 +218,17 @@ class Responses:
 
     async def generate(self, request, *, observe=None):
         headers = self.headers()
+        routing = self._routing.get()
+        if self.kind == "codex" and routing:
+            headers = {
+                **headers,
+                "session-id": routing["session_id"],
+                "thread-id": routing["thread_id"],
+            }
         trace = []
         try:
-            async with (
-                asyncio.timeout(self.deadline),
-                httpx.AsyncClient(timeout=self.timeout, transport=self.transport) as client,
-            ):
+            async with asyncio.timeout(self.deadline):
+                client = self.client(headers)
                 async with client.stream(
                     "POST",
                     self.base + "/responses",
@@ -259,6 +306,10 @@ class Models:
         if simulated and not store.events("workspace.simulated"):
             store.event("workspace.simulated", "workspace", {"simulated": True}, key="simulation")
 
+    async def aclose(self):
+        if close := getattr(self.provider, "aclose", None):
+            await close()
+
     def grant(self, calls):
         if calls is not None and (type(calls) is not int or calls < 1):
             raise ValueError("Grant a positive call allowance or explicitly unlimited")
@@ -304,6 +355,13 @@ class Models:
         async with self.inflight.setdefault(call_id, asyncio.Lock()):
             body = self.prepare(request, purpose=purpose, profile=profile)
             started = self.store.by_key("model-started:" + call_id)
+            route = started["data"].get("routing") if started else None
+            if not started and getattr(self.provider, "cache_affinity", False):
+                from .model_sessions import routing
+
+                route = routing(self.store, actor, body)
+            if route:
+                body = {**body, "prompt_cache_key": route["cache_key"]}
             if started and (
                 started["subject"] != actor.scope
                 or self.store.json(started["data"]["request"]) != body
@@ -333,6 +391,7 @@ class Models:
                         origin=origin,
                         logical_call=call_id,
                         reader=options,
+                        routing=route,
                     )
                 except ModelFailure as exc:
                     repair = guarded and exc.code in READER_REPAIRS
@@ -365,13 +424,18 @@ class Models:
                     if repair:
                         body = {
                             **body,
-                            "instructions": body.get("instructions", "")
-                            + "\nA previous reader attempt was stopped ("
-                            + exc.code
-                            + "). "
-                            "Return one concise, complete result for the same question and source ranges. "
-                            "Avoid repeated text; preserve material qualifications and the requested format. "
-                            "Do not broaden the investigation.",
+                            "input": body.get("input", [])
+                            + [
+                                {
+                                    "role": "developer",
+                                    "content": "A previous reader attempt was stopped ("
+                                    + exc.code
+                                    + "). "
+                                    "Return one concise, complete result for the same question and source ranges. "
+                                    "Avoid repeated text; preserve material qualifications and the requested format. "
+                                    "Do not broaden the investigation.",
+                                }
+                            ],
                         }
                     previous, attempt_id = (
                         attempt_id,
@@ -406,7 +470,19 @@ class Models:
                             code="reader_cancelled",
                         )
 
-    async def _call(self, actor, body, *, call_id, purpose, profile, origin, logical_call, reader):
+    async def _call(
+        self,
+        actor,
+        body,
+        *,
+        call_id,
+        purpose,
+        profile,
+        origin,
+        logical_call,
+        reader,
+        routing=None,
+    ):
         started = self.store.by_key("model-started:" + call_id)
         if started and (
             started["subject"] != actor.scope or self.store.json(started["data"]["request"]) != body
@@ -440,20 +516,24 @@ class Models:
                 "origin": origin,
                 "input_estimate": estimate,
                 "request": self.store.put_payload(body),
+                **({"routing": routing} if routing else {}),
                 **({"reader_limits": vars(self.reader_limits)} if reader is not None else {}),
             },
             key="model-started:" + call_id,
         )
         try:
-            if reader is not None:
-                from .reader_watch import ReaderWatch
+            with (
+                self.provider.routed(routing) if hasattr(self.provider, "routed") else nullcontext()
+            ):
+                if reader is not None:
+                    from .reader_watch import ReaderWatch
 
-                watch = ReaderWatch(
-                    self.store, actor, call_id, logical_call, self.reader_limits, **reader
-                )
-                response, trace = await watch.run(self.provider, body)
-            else:
-                response, trace = await self.provider.generate(body)
+                    watch = ReaderWatch(
+                        self.store, actor, call_id, logical_call, self.reader_limits, **reader
+                    )
+                    response, trace = await watch.run(self.provider, body)
+                else:
+                    response, trace = await self.provider.generate(body)
             if response.get("status", "completed") != "completed":
                 raise ModelFailure("Incomplete response", trace=trace, uncertain=False)
             self.store.event(

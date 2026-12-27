@@ -105,10 +105,10 @@ async def test_repetition_stops_stream_then_one_changed_retry_preserves_images_a
             Actor("astra"), original, call_id="read", purpose="tool_reader", profile="luna"
         )
         assert final_text(result) == "A useful reading"
-        assert (
-            len(requests) == 2 and requests[0]["input"] == requests[1]["input"] == original["input"]
-        )
-        assert requests[0]["instructions"] != requests[1]["instructions"]
+        assert len(requests) == 2
+        assert requests[0]["input"] == requests[1]["input"][:-1] == original["input"]
+        assert requests[0]["instructions"] == requests[1]["instructions"]
+        assert "reader_repetition" in requests[1]["input"][-1]["content"]
         assert (requests[0].get("max_output_tokens") == 8192) == (kind == "openai")
         failed = store.by_key("model-failed:read")["data"]
         assert failed["code"] == "reader_repetition" and failed["uncertain"]
