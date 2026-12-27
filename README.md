@@ -17,7 +17,11 @@ or its own first input. The short Terra-free consultant receives current evidenc
 and later directions, can inspect saved sources, and returns an assessment to the
 worker. It cannot edit the board or launch another research tree. `submit_task`
 requires the worker to have consumed that assessment and to supply its report in
-the same response's final field. It forwards the original assessment unchanged,
+the final field. The assessment carries its consultation ID; omitting the ID uses
+the latest consumed assessment for the current card revision. A tool-only submission
+freezes its attachments and requests the next final response, using the existing
+message-draft path without another submission call. Revisions and explicit rerouting
+cannot silently turn that pending preparation into acceptance. It forwards the original assessment unchanged,
 selected evidence and proposed follow-ups. Preliminary messages remain independent.
 The present lead has final authority; accepting a scoped investigation does not
 assert that its proposed explanation is true.

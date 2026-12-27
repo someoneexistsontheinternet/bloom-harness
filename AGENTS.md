@@ -139,6 +139,11 @@ latest user corrections over inherited v3/v4 assumptions.
   and their revisions have owner-approved Markdown/Git views under memory/L1/board/;
   the journal remains authoritative. No full-wave join, implicit research-worker
   cap, native-prefix rewrite or report-delivery gate on preliminary messages.
+  Consultation IDs accompany assessments; an omitted ID selects the latest consumed
+  assessment for that card revision. Tool-only submissions retain frozen evidence
+  and use the ordinary missing-final-message/draft recovery path. Validate the
+  revision again before delivery; explicit preliminary sends and new user requests
+  cannot silently consume a pending board submission.
   An accepted card means the scoped investigation is adequate, not that its theory
   is true. Historical consultants are read-only, Terra-free, and cannot recursively
   launch research. Current lead authority and stale-revision checks remain explicit.

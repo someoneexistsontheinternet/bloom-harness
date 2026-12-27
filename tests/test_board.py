@@ -338,23 +338,95 @@ async def test_missing_submission_body_is_explicit_and_can_be_repaired(tmp_path)
             reviewer,
             [final("This is a useful partial result; the alternative remains open.")],
         )
-        args = {"task_id": card["id"], "consultation_id": review["consultation_id"]}
-        _, results = await drive(
-            loop, worker, [call("submit_task", args, "missing")], allow_failure=True
+        # The consultation receipt is quiet. Its report must be sufficient to act.
+        report_package = next(p for p in loop.ready(worker) if p["metadata"].get("consultation"))
+        rendered = json.dumps(loop.context.content(report_package))
+        assert review["consultation_id"] in rendered and card["id"] in rendered
+        args = {"task_id": card["id"]}
+        _, results = await drive(loop, worker, [call("submit_task", args, "missing")])
+        prepared, value = next((j, v) for j, v in results if j["name"] == "submit_task")
+        assert prepared["status"] == "completed" and value["status"] == "needs_final_message"
+        from bloom41.inbox import bypass
+
+        assert any(
+            bypass(p) and p["metadata"].get("required_action") == "final_message"
+            for p in loop.ready(worker)
         )
-        failed = next(j for j, _ in results if j["name"] == "submit_task")
-        assert failed["status"] == "failed" and "final field" in failed["error"]
         assert not loop.store.events("board.submitted")
         await drive(
             loop,
             worker,
-            [
-                call("submit_task", args, "repair"),
-                final("Partial result with an explicit remaining question."),
-            ],
+            [final("Partial result with an explicit remaining question.")],
         )
         assert len(loop.store.events("board.submitted")) == 1
-        assert loop.board.cards(owner.agent)[0]["status"] == "submitted"
+        card = loop.board.cards(owner.agent)[0]
+        assert card["status"] == "submitted"
+        packet = loop.store.by_key("message-prepare:" + card["submission"]["message"])["data"]
+        assert packet["metadata"]["board_submission"] == card["id"]
+        assert any(
+            loop.store.read(a["source"]).decode()
+            == "This is a useful partial result; the alternative remains open."
+            for a in packet["attachments"]
+        )
+        assert loop.store.by_key("draft-used:" + prepared["id"])
+        loop.store.sync(rebuild=True)
+        loop.board.reconcile()
+        assert len(loop.store.events("board.submitted")) == 1
+    finally:
+        await loop.jobs.close()
+        loop.store.close()
+
+
+@pytest.mark.parametrize("mode", ["revised", "explicit_preliminary", "new_user"])
+async def test_pending_submission_does_not_bypass_revision_or_routing(tmp_path, mode):
+    loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+    await loop.jobs.start()
+    try:
+        owner, card, _ = await setup(loop)
+        worker = Actor(owner.agent, card["worker"])
+        _, _, reviewer = await consultation(loop, worker, card)
+        await drive(loop, reviewer, [final("The scoped claim is supported; B remains open.")])
+        _, results = await drive(
+            loop, worker, [call("submit_task", {"task_id": card["id"]}, "prepare")]
+        )
+        prepared = next(j for j, _ in results if j["name"] == "submit_task")
+        output = [final("A separate current message.")]
+        if mode == "revised":
+            await drive(
+                loop,
+                owner,
+                [
+                    call(
+                        "update_task",
+                        {
+                            "task_id": card["id"],
+                            "operation": "revise",
+                            "question": "Also test B",
+                            "reason": "New evidence changed the question",
+                        },
+                        "revise",
+                    )
+                ],
+            )
+        elif mode == "explicit_preliminary":
+            output.insert(0, call("send_message", {"recipient": owner.scope}, "preliminary"))
+        else:
+            loop.messages.deliver("user", worker.scope, "A new question", message_id="new-user")
+        _, results = await drive(loop, worker, output, allow_failure=mode == "revised")
+        assert not loop.store.events("board.submitted")
+        assert not loop.store.by_key("draft-used:" + prepared["id"])
+        if mode == "revised":
+            assert any("task revision" in j.get("error", "") for j, _ in results)
+        else:
+            packets = [
+                r["data"]
+                for r in loop.store.events("message.prepared")
+                if loop.store.read(r["data"]["body"]).decode() == "A separate current message."
+            ]
+            assert len(packets) == 1 and not packets[0]["metadata"].get("board_submission")
+            assert not any(
+                a["name"] == "historical-assessment.md" for a in packets[0]["attachments"]
+            )
     finally:
         await loop.jobs.close()
         loop.store.close()

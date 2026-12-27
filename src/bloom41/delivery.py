@@ -379,7 +379,18 @@ class Delivery:
             and self.turn(actor, self.jobs.get(r["data"]["job"])).get("origin")
             == turn.get("origin")
             and (route.get("reason") != "pending-send" or r["data"]["job"] in route["repair_jobs"])
+            and (
+                not self.store.by_key("board-submission-pending:" + r["data"]["job"])
+                or (
+                    route.get("reason") == "pending-send"
+                    and r["data"]["job"] in route["repair_jobs"]
+                )
+            )
         ]
+        from .board import TaskBoard
+
+        board = TaskBoard(self.store, self)
+        submission = board.prepare_forwarded_submission(actor, job, turn, drafts)
         attachments = list(
             dict.fromkeys([*attachments, *(i for r in drafts for i in r["data"]["attachments"])])
         )
@@ -403,8 +414,14 @@ class Delivery:
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
         if job.get("name") == "submit_task":
             metadata.update(board_submission=job["arguments"]["task_id"], urgent=True)
+        elif submission:
+            metadata.update(board_submission=submission["task"], urgent=True)
         elif branch and branch["data"].get("consultation_id"):
-            metadata.update(consultation=branch["data"]["consultation_id"], urgent=True)
+            metadata.update(
+                consultation=branch["data"]["consultation_id"],
+                board_task=branch["data"].get("task_id"),
+                urgent=True,
+            )
         if recipient != "user":
             trace = reports.build(self.store, actor, turn, recipient, job["id"])
             branch = self.store.latest("branch.created", recipient)
@@ -486,4 +503,6 @@ class Delivery:
                 **metadata,
             },
         )
+        if submission:
+            board.finish_submission(submission)
         return result

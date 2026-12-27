@@ -15,7 +15,7 @@ DEFAULTS = {
     "create_task": {"expectations": "", "priority": 0, "parents": None, "launch": True},
     "task_board": {"task_id": None, "owner": None},
     "consult_task": {"evidence": None, "checkpoint": "assignment"},
-    "submit_task": {"followups": None, "evidence": None},
+    "submit_task": {"consultation_id": None, "followups": None, "evidence": None},
     "update_task": {"reason": "", "question": None, "expectations": None, "priority": None},
 }
 
@@ -360,7 +360,19 @@ class TaskBoard:
             raise ValueError(
                 "The lead closed this task; send ordinary clarification or ask it to revise"
             )
-        plan = self.consult_row(args["consultation_id"])["data"]
+        consultation = args.get("consultation_id")
+        if not consultation:
+            choices = [
+                r
+                for r in self.store.events("board.consult_requested", actor.scope)
+                if r["data"]["task"] == card["id"]
+                and r["data"]["version"] == card["version"]
+                and self.reports(r["data"], consumed=True)
+            ]
+            if not choices:
+                raise ValueError("Consume a historical assessment for this task revision first")
+            consultation = "consult" + str(choices[-1]["seq"])
+        plan = self.consult_row(consultation)["data"]
         if (plan["task"], plan["version"], plan["requester"]) != (
             card["id"],
             card["version"],
@@ -371,10 +383,8 @@ class TaskBoard:
         if not reports:
             raise ValueError("Consume the historical assessment before submitting; do not poll")
         text = self.store.read(turn["final"]).decode()
-        if not self.body(text).strip():
-            raise ValueError(
-                "submit_task needs your report in this turn's final field; nothing was sent"
-            )
+        if text.strip() and not self.body(text).strip():
+            raise ValueError("An addressing header alone is not a report")
         followups = args.get("followups") or []
         if any(
             not isinstance(p, dict)
@@ -398,7 +408,7 @@ class TaskBoard:
             job,
             "historical-assessment.md",
             report["data"]["body"],
-            provenance={"message": report["subject"], "consultation": args["consultation_id"]},
+            provenance={"message": report["subject"], "consultation": consultation},
             links=links,
         )
         attachments.append(record["id"])
@@ -423,7 +433,7 @@ class TaskBoard:
             "task": card["id"],
             "version": card["version"],
             "worker": actor.scope,
-            "consultation": args["consultation_id"],
+            "consultation": consultation,
             "assessment": report["subject"],
             "message": "message_" + digest(encoded([turn["id"], card["owner"]]))[:24],
             "followups": followups,
@@ -433,6 +443,24 @@ class TaskBoard:
             "status": "submitted",
             "attention": False,
         }
+        if not text.strip():
+            self.store.event(
+                "board.submission_pending",
+                actor.scope,
+                data,
+                key="board-submission-pending:" + job["id"],
+            )
+            result = await self.delivery.publish_message(
+                actor, job, {"recipient": card["owner"], "attachments": attachments}
+            )
+            return {
+                **result,
+                "task_id": card["id"],
+                "consultation_id": consultation,
+                "instruction": "The reviewed evidence and original assessment are prepared. "
+                "Put your report directly in your next final response, without another submit_task "
+                "or send_message call. Nothing has been sent yet.",
+            }
         self.store.event(
             "board.submission_prepared",
             card["id"],
@@ -443,6 +471,41 @@ class TaskBoard:
             actor, job, {"recipient": card["owner"], "attachments": attachments}
         )
         return self.finish_submission(data)
+
+    def prepare_forwarded_submission(self, actor, job, turn, drafts):
+        """Bind a received pending submission to new authored prose before delivery."""
+        pending = [
+            r
+            for draft in drafts
+            if (r := self.store.by_key("board-submission-pending:" + draft["data"]["job"]))
+        ]
+        if not pending:
+            return None
+        if len(pending) != 1:
+            raise ValueError("Multiple pending board submissions need an explicit submit_task")
+        original = pending[0]["data"]
+        card = self.card(original["task"], actor)
+        if (
+            card["worker"] != actor.scope
+            or card["version"] != original["version"]
+            or card["status"] in ("done", "cancelled", "submitted")
+        ):
+            raise ValueError("Pending submission no longer matches the active task revision")
+        data = {
+            **original,
+            "job": job["id"],
+            "turn": turn["id"],
+            "body": turn["final"],
+            "message": "message_" + digest(encoded([turn["id"], card["owner"]]))[:24],
+            "prepared_by": original["job"],
+        }
+        self.store.event(
+            "board.submission_prepared",
+            card["id"],
+            data,
+            key="board-submission-prepared:" + job["id"],
+        )
+        return data
 
     def finish_submission(self, data):
         card = self.store.latest("board.task", data["task"])["data"]

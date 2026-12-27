@@ -535,6 +535,15 @@ class Context:
                         if package.get(k) is not None
                     }
                 ).decode()
+                + (
+                    "\nHistorical consultation: "
+                    + package["metadata"]["consultation"]
+                    + " for "
+                    + str(package["metadata"].get("board_task", "the assigned task"))
+                    + ". This is the assessment; no separate receipt is needed."
+                    if package.get("metadata", {}).get("consultation")
+                    else ""
+                )
                 + "\nMessage:\n"
                 + self.store.read(package["body"]).decode(),
             }

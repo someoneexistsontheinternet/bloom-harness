@@ -952,7 +952,7 @@ class Loop:
                 else {"status": job["status"], "error": job.get("error")}
             )
             needs_final = (
-                job["name"] == "send_message"
+                job["name"] in ("send_message", "submit_task")
                 and isinstance(value, dict)
                 and value.get("status") == "needs_final_message"
             )
@@ -972,7 +972,7 @@ class Loop:
                     "tool:" + job["name"],
                     actor.scope,
                     (
-                        f"Tool send_message to {value['recipient']} needs your final message; nothing was sent. "
+                        f"Tool {job['name']} to {value['recipient']} needs your final message; nothing was sent. "
                         + value.get(
                             "instruction", "Put the addressed message in your final response."
                         )
@@ -1346,7 +1346,7 @@ class Loop:
         notices = [
             p
             for p in packages
-            if p["sender"] == "tool:send_message"
+            if p["sender"] in ("tool:send_message", "tool:submit_task")
             and p["metadata"].get("required_action") == "final_message"
         ]
         if not notices:
@@ -1368,7 +1368,7 @@ class Loop:
             source = self.turn(job["turn"]) if job and job.get("turn") else None
             if (
                 not job
-                or job["name"] != "send_message"
+                or job["name"] not in ("send_message", "submit_task")
                 or self.jobs.actor(job) != actor
                 or not source
                 or source["scope"] != actor.scope
@@ -1383,7 +1383,7 @@ class Loop:
             if self.store.by_key("draft-used:" + ident):
                 continue
             sources.add(source["id"])
-            recipients.add(self.messages.canonical(job["arguments"]["recipient"]))
+            recipients.add(self.messages.canonical(self.store.json(job["result"])["recipient"]))
             pending.append(ident)
         if invalid or len(sources) != 1:
             if target:

@@ -182,8 +182,10 @@ change. State your current interpretation and the actual checks/evidence. The
 assignment checkpoint revisits the lead who defined the card; the start checkpoint
 revisits your initial worker context. Give that earlier perspective room to question
 the framing and propose useful alternatives. Consume its original assessment,
-respond to its concerns, and use submit_task with your report in the SAME final
-field. Include material disagreements, useful discoveries outside your scope and
+respond to its concerns, and use submit_task with your report in the final
+field. The assessment itself is enough to proceed; no separate receipt is needed.
+If preparation requests a final message, provide the report directly without
+repeating the tool call. Include material disagreements, useful discoveries outside your scope and
 your advice on what the lead should investigate next; followups records those
 proposals. The original historical assessment accompanies your submission unchanged.
 You may finish_branch with the submission after your work settles. Ordinary

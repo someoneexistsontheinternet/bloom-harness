@@ -66,7 +66,7 @@ def bypass(package):
         or package["metadata"].get("supersedes")
         or (
             package["kind"] == "tool_result"
-            and package["sender"] == "tool:send_message"
+            and package["sender"] in ("tool:send_message", "tool:submit_task")
             and package["metadata"].get("required_action") == "final_message"
         )
         or (
