@@ -131,3 +131,52 @@ Eighteen focused profiler tests, compilation, lint and native Safari inspection
 passed. The frozen runtime and its index were unchanged by export. Private
 artifacts include the exact answer TXT, delivery audit, source failures, cache
 receipts, timings and full protected profiler; none are checked into Git.
+
+## Cache affinity and append-only updates, December 27
+
+Frozen implementation `e64d1f0` was tested in
+`local-20261227_214409_441102`. The user explicitly deferred synthesis changes
+and requested stable cache affinity with new instructions appended to history.
+
+The adapter now records durable owner-family affinity and distinct actor thread
+identities, sends the Codex session/thread headers and cache key, and pools HTTP
+connections by authenticated principal. Normal owner catalog changes and accepted
+role updates append input messages while native instructions and tools stay pinned.
+Reader repair appends its correction too. Legacy purchase replay keeps its original
+routing/body; recorded inputs, outputs and uncertain purchases are not rewritten.
+
+**548 offline tests passed**, along with lint, formatting and explicit changed-file
+compilation. Focused cases cover concurrent routing isolation, owner/fork sharing,
+different-owner separation, restart, old receipt reuse, reader ordinal recovery,
+pool closure/account separation, owner tool changes/reversion, contract sync and
+unchanged fork authority. The paid-probe driver itself also passed with a mock
+transport before live execution.
+
+The live probe made exactly **12 real Sol 6.1/xhigh calls**, all completed, in
+about **34 seconds**. It used **94,096 input tokens and 60 output tokens**. Each
+arm had two parent → response-inclusive fork → appended-instruction sequences;
+the arm order reversed in the second repetition. Both arms pooled connections.
+The control omitted affinity headers/key; the fixed arm supplied them. Native
+tool use was disabled consistently for this synthetic continuity check, and no
+tools, browser operations or user messages executed.
+
+| Stage | Unkeyed control: cached input | Stable affinity: cached input |
+|---|---:|---:|
+| First fork, repetition 1 | 5,504 / 7,975 (69.0%) | 7,456 / 7,980 (93.4%) |
+| First fork, repetition 2 | 0 / 7,975 (0%) | 7,456 / 7,980 (93.4%) |
+| Appended instruction, both repetitions | 5,504 / 8,014 (68.7%) | 7,905 / 8,019 (98.6%) |
+
+Every parent/fork and fork/update input prefix and non-input prompt setting matched
+exactly in the original physical purchase receipts. All six fixed responses echoed
+their expected cache key; each owner's key was shared with its fork, while thread
+IDs stayed distinct. Some fixed responses omit item-level token attribution, so
+missing attribution is not reported as zero history reuse. The total cache credit
+extends beyond the instruction/tool-only credit seen in the control.
+
+This small, counterbalanced test supports the affinity fix. It does not establish
+full-research latency, large-context hit rates or a guaranteed hit for every future
+request. It compares the affinity bundle with pooled unkeyed requests; it does not
+isolate the individual header, body-key or pooling contribution. Shared initial
+role instructions were already warm in some parent calls, so the meaningful
+comparison is fork/update reuse, not cold-start timing. No further FRMI run or
+synthesis-prompt change was made.
