@@ -130,3 +130,35 @@ prefixes allow provider caching; cache availability/retention are provider facts
 A short live test answers whether these mechanisms work together under real model
 behavior. It does not establish months-long continuity, semantic recall quality
 over a year of work, or improved FRMI answer quality. Those remain separate trials.
+
+### Active-board live validation (2026-12-28)
+
+The fresh FRMI trial on `6e5ff86` completed three investigation cards, three
+worker-initiated historical consultations, three reviewed submissions and three
+lead accept decisions. Each submission first prepared attachments without prose,
+then delivered the next final response through the existing draft path. All three
+original assessments were attached unchanged and present in the deciding lead's
+actual input. Eight forks retained exact native instruction/tool/history prefixes;
+Astra/Sol input received 91.4% cache credit. A separate historical review of Sol's
+overall L1 task was consumed before its completion revision was applied.
+
+The first answer arrived after 12m32s; background work ended after 14m49s. All
+290 physical purchases have terminal receipts: 288 completed and two cancelled
+readers retain remote uncertainty. The CLI exited 2 because four Safari windows
+were quarantined after navigation failures. Separate verified operator cleanup
+restored the original three windows; the original failure receipts were preserved.
+All authored delivery intents settled. This is validation of the board handoff
+mechanism, not a clean browser result.
+
+Two follow-up proposals were retained, but no parent-linked follow-up card was
+launched. The answer retained the lower-capital explanation while leaving the
+November 11 move unresolved. This trial therefore does not demonstrate sustained
+multi-wave hypothesis exploration or improved coverage. Card revisions, the
+worker-start anchor and stale-draft rejection have offline coverage, not live
+coverage from this trial. The full offline suite passed 575 tests.
+
+The earlier `e7497f1` trial remains recorded as a failure: four consultations
+produced zero completed board submissions. Quiet consultation IDs were not visible
+with assessments, and tool-only submissions repeatedly lacked final-field prose.
+The subsequent repair made those IDs visible/optional and retained prepared
+submissions across the next final response; no earlier purchases were replayed.
