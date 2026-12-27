@@ -48,20 +48,34 @@ def template(node):
     return "<" + variable(node) + ">"
 
 
-def expression(path, marker):
+def expression(path, marker, *, function=None):
     tree = ast.parse((ROOT / path).read_text())
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    scope = (
+        next(
+            n
+            for n in ast.walk(tree)
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.name == function
+        )
+        if function
+        else tree
+    )
     matches = [
         n
-        for n in ast.walk(tree)
+        for n in ast.walk(scope)
         if isinstance(n, ast.Constant) and isinstance(n.value, str) and marker in n.value
     ]
-    if len(matches) != 1:
-        raise ValueError(f"Expected one steering marker {marker!r} in {path}: {len(matches)}")
-    node = matches[0]
-    while isinstance(parents.get(node), (ast.BinOp, ast.JoinedStr)):
-        node = parents[node]
-    return node.lineno, template(node)
+    found = {}
+    for node in matches:
+        while isinstance(parents.get(node), (ast.BinOp, ast.JoinedStr)):
+            node = parents[node]
+        found.setdefault(template(node), node.lineno)
+    if len(found) != 1:
+        raise ValueError(
+            f"Expected one distinct steering template {marker!r} in {path}: {len(found)}"
+        )
+    text, line = next(iter(found.items()))
+    return line, text
 
 
 def export():
@@ -131,6 +145,21 @@ def export():
 
     patterns = [
         (
+            "INVESTIGATION CARD ASSIGNMENT",
+            "src/bloom41/board.py",
+            "Investigate this card while the lead",
+        ),
+        (
+            "WORKER HISTORICAL CONSULTATION",
+            "src/bloom41/board.py",
+            "Consult an earlier perspective on this investigation",
+        ),
+        (
+            "PENDING REVIEWED SUBMISSION",
+            "src/bloom41/board.py",
+            "The reviewed evidence and original assessment are prepared.",
+        ),
+        (
             "MISSING REVIEW REPORT REPAIR",
             "src/bloom41/task_reviews.py",
             "Your retirement was requested, but no substantive assessment was delivered",
@@ -186,7 +215,9 @@ def export():
         ),
     ]
     for title, path, marker in patterns:
-        line, text = expression(path, marker)
+        line, text = expression(
+            path, marker, function="interface" if title == "ACTION BATCH REMINDER" else None
+        )
         add(title, f"{path}:{line}", text)
 
     add("MEMORY RECALL SELECTION", "src/bloom41/recall.py:INSTRUCTIONS", RECALL_INSTRUCTIONS)
