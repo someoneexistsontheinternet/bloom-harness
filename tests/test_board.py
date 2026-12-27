@@ -91,7 +91,9 @@ async def consultation(loop, worker, card, checkpoint="assignment"):
 
 
 @pytest.mark.parametrize("checkpoint", ["assignment", "start"])
-async def test_worker_consultation_preserves_prefix_and_original_disagreement(tmp_path, checkpoint):
+async def test_worker_consultation_preserves_prefix_and_original_disagreement(
+    tmp_path, checkpoint, monkeypatch
+):
     loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
     await loop.jobs.start()
     try:
@@ -188,6 +190,23 @@ async def test_worker_consultation_preserves_prefix_and_original_disagreement(tm
         old_input = loop.store.json(authored["request"])["input"]
         assert lead_input[: len(old_input)] == old_input
         assert loop.agents.retired(worker)  # acceptance is not an acknowledgement wake
+        if checkpoint == "assignment":
+            from pathlib import Path
+
+            monkeypatch.syspath_prepend(str(Path(__file__).resolve().parents[1] / "scripts"))
+            from build_profiler_site import build
+            from profile_run import Trace
+
+            site = tmp_path.with_name(tmp_path.name + "-site")
+            data, _ = build(Trace(loop.store.root, tmp_path / "logs").build(), site, template="v42")
+            assert data["v42"]["summary"]["board_cards"] == 2
+            assert data["v42"]["summary"]["consultations"] == 1
+            assert data["v42"]["board"][0]["status"] == "done"
+            displayed = data["v42"]["reviews"][0]
+            assert displayed["state"] == "Included in submission"
+            assert all(displayed["prefix"].values())
+            detail = json.loads((site / displayed["detail"]).read_text())
+            assert detail["reports"][0]["text"] == assessment
     finally:
         await loop.jobs.close()
         loop.store.close()

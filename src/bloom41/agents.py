@@ -175,6 +175,13 @@ class Agents:
         return not row or row["data"].get("terra", True)
 
     def tool_allowed(self, actor, name):
+        if name in {"create_task", "task_board", "consult_task", "submit_task", "update_task"}:
+            if self.get(actor)["role"] not in ("astra", "sol"):
+                return False
+            if actor.branch and name in ("create_task", "update_task"):
+                return False
+            if not actor.branch and name == "submit_task":
+                return False
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
         return (
             not branch

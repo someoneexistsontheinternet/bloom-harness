@@ -6,10 +6,11 @@ function mountV42(data, controller) {
   const root=node("section","pf-v42 pf-panel");root.id="pf-v42";root.setAttribute("aria-label","Memory and historical review overview");
   const top=node("div","pf-v42-head");top.append(node("h2","",data.title),node("span","pf-tag","Entire recording"));root.append(top);
   const s=data.summary, metrics=node("div","pf-v42-metrics");
-  const last=data.handovers.at(-1), percent=s.input?100*s.cached/s.input:0;
+  const ownerInput=s.owner_input??s.input,ownerCached=s.owner_cached??s.cached;
+  const last=data.handovers.at(-1), percent=ownerInput?100*ownerCached/ownerInput:0;
   for(const [value,label,detail] of [
     [(s.completed+s.failed)+" / "+s.models,"Model requests settled",s.failed+" failed · "+s.unsettled+" unsettled"],
-    [s.usage_reported?percent.toFixed(1)+"%":"—","Provider cache credit",s.usage_reported?compact(s.cached)+" / "+compact(s.input)+" input tokens"+(s.usage_reported<s.models?" · "+s.usage_reported+"/"+s.models+" usage reports":""):"Usage not reported"],
+    [s.usage_reported?percent.toFixed(1)+"%":"—",s.owner_input===undefined?"Provider cache credit":"Astra / Sol cache credit",s.usage_reported?compact(ownerCached)+" / "+compact(ownerInput)+" input tokens"+(s.owner_input===undefined?"":" · helpers listed under Calls"):"Usage not reported"],
     [last?compact(last.before)+" → "+compact(last.after):String(data.reviews.length),last?"Working context after handover":"Historical reviews",last?"Actual adopted view; request instructions excluded":"Reports and application are tracked separately"],
     [s.active_seconds===null?elapsed(s.elapsed_seconds):elapsed(s.active_seconds),s.active_seconds===null?"Recorded elapsed time":"Active run sessions",s.active_seconds===null?"Overlapping operations are not CPU time":elapsed(s.pause_seconds)+" runner pause · "+elapsed(s.elapsed_seconds)+" total"],
   ]) { const metric=node("div","pf-v42-metric");metric.append(node("strong","",value),node("span","",label),node("small","",detail));metrics.append(metric); }
@@ -39,6 +40,14 @@ function mountV42(data, controller) {
           if(!payload.reports?.length) content.append(node("p","pf-muted","No delivered assessment recorded."));
           textBlock(content,"Original definition",payload.original_definition);
           textBlock(content,"Exact proposal",payload.proposed_definition);
+        } else if(kind==="board") {
+          textBlock(content,"Question and purpose",payload.question,true);
+          textBlock(content,"Expectations and useful tests",payload.expectations,true);
+          textBlock(content,"Latest lead decision",payload.decision,true);
+          for(const report of payload.submissions||[]) {
+            textBlock(content,"Worker report #"+report.event,report.text,true);
+            if(report.followups?.length) textBlock(content,"Proposed follow-ups",report.followups.map(p=>Object.entries(p).map(([k,v])=>k+": "+v).join("\n")).join("\n\n"),true);
+          }
         } else if(kind==="memory") {
           textBlock(content,"Exact changes",payload.diff,true,true);
           textBlock(content,"Accepted Markdown",payload.after);
@@ -61,9 +70,10 @@ function mountV42(data, controller) {
     body.replaceChildren();
     for(const b of buttons) {const selected=b.dataset.v42===kind;b.setAttribute("aria-selected",String(selected));b.tabIndex=selected?0:-1;if(selected)body.setAttribute("aria-labelledby",b.id);}
     if(kind==="overview") {
-      body.append(node("p","pf-v42-caption","Follow the historical reviews, compare accepted memory revisions, or inspect the checked context handover."));
+      body.append(node("p","pf-v42-caption","Follow investigation cards, historical consultations, accepted memory revisions and context handovers."));
       const row=node("div","pf-v42-links");
       for(const item of data.reviews) row.append(jump(item.event,item.label));
+      for(const item of data.board||[]) row.append(jump(item.event,item.id+" · "+item.title));
       for(const item of data.handovers) row.append(jump(item.event,"Context handover"));
       body.append(row,node("p","pf-muted","Select a tab for exact proposals, delivered assessments, memory diffs and recall coverage. The timeline below keeps the original operations and receipt links."));
     } else if(kind==="reviews") {
@@ -72,6 +82,13 @@ function mountV42(data, controller) {
         el.append(node("p","pf-muted",item.owner+" · "+item.base_revision+" → proposed "+item.proposed_status));
         if(item.prefix) el.append(node("p","pf-v42-prefix","Inherited native prefix: instructions "+(item.prefix.instructions?"exact":"changed")+" · tools "+(item.prefix.tools?"exact":"changed")+" · history "+(item.prefix.input?"exact":"changed")));
         links(el,[[item.checkpoint,"Definition checkpoint"],[item.event,"Proposal"],...item.reports.map(r=>[r.event,"Delivered report"]),[item.applied,"Applied revision"],[item.first_call,"First reviewer call"]]);
+        expand(el,item,kind);body.append(el);
+      }
+    } else if(kind==="board") {
+      for(const item of data.board||[]) {
+        const el=card(item.id+" · "+item.title,item.status);
+        el.append(node("p","pf-muted",item.owner+" · priority "+item.priority+" · revision "+item.version+(item.parents?.length?" · follows "+item.parents.join(", "):"")));
+        links(el,[[item.event,"Created"],[item.checkpoint,"Assignment checkpoint"],...(item.submissions||[]).map(r=>[r.event,"Submission"]),...(item.decisions||[]).map(r=>[r.event,"Lead "+r.action])]);
         expand(el,item,kind);body.append(el);
       }
     } else if(kind==="memory") {
@@ -102,7 +119,7 @@ function mountV42(data, controller) {
     }
     if(!body.childNodes.length) body.append(node("p","pf-muted","No such operations were recorded in this run."));
   }
-  const choices=[["overview","Overview"],["reviews","Reviews · "+data.reviews.length],["memory","Memory · "+data.revisions.length],["recall","Recall · "+data.recalls.length],["handovers","Handovers · "+data.handovers.length],["calls","Calls · "+data.calls.length]];
+  const choices=[["overview","Overview"],["board","Tasks · "+(data.board||[]).length],["reviews","Reviews · "+data.reviews.length],["memory","Memory · "+data.revisions.length],["recall","Recall · "+data.recalls.length],["handovers","Handovers · "+data.handovers.length],["calls","Calls · "+data.calls.length]];
   for(const [key,label] of choices) {const b=node("button","",label);b.type="button";b.id="pf-v42-tab-"+key;b.dataset.v42=key;b.setAttribute("role","tab");b.setAttribute("aria-controls",body.id);b.addEventListener("click",()=>draw(key));buttons.push(b);nav.append(b);}
   nav.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();event.stopPropagation();const current=buttons.indexOf(document.activeElement);const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(current+(event.key==="ArrowRight"?1:-1)+buttons.length)%buttons.length;buttons[next].focus();draw(buttons[next].dataset.v42);});
   root.append(nav,body);document.querySelector(".pf-grid").before(root);draw("overview");

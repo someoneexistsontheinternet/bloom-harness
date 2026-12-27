@@ -66,6 +66,7 @@ def augment(trace, data, write_detail, metadata=None):
 
     for lane, label, role in (
         ("reviews", "Historical reviews", "Fork"),
+        ("board", "Investigation board", "Runtime"),
         ("revisions", "Memory revisions", "Runtime"),
         ("recall", "Memory recall", "Luna"),
         ("handover", "Context handover", "Runtime"),
@@ -296,6 +297,188 @@ def augment(trace, data, write_detail, metadata=None):
             span(row, end, "reviews", entry["label"] + " · awaiting assessment", "Review lifecycle")
         reviews.append(entry)
 
+    cards = {}
+    for row in trace.kinds["board.task"]:
+        d = row["data"]
+        card = cards.setdefault(d["id"], {"event": row["seq"], "history": []})
+        card.update(
+            {
+                k: d.get(k)
+                for k in (
+                    "id",
+                    "title",
+                    "owner",
+                    "origin",
+                    "status",
+                    "priority",
+                    "version",
+                    "worker",
+                    "parents",
+                    "question",
+                    "expectations",
+                    "decision",
+                )
+            }
+        )
+        card["latest"] = row["seq"]
+        card["checkpoint"] = number("model-started:" + d["seed"]["turn"])
+        card["history"].append(
+            {
+                "event": row["seq"],
+                "status": d["status"],
+                "version": d["version"],
+                "decision": d.get("decision"),
+            }
+        )
+        annotate(
+            row,
+            "board",
+            d["id"] + " · " + d["status"],
+            [["Question", d["title"]], ["Revision", d["version"]], ["Owner", d["owner"]]],
+        )
+    for card in cards.values():
+        row = next(r for r in rows if r["seq"] == card["event"])
+        submissions = []
+        for submission in trace.kinds["board.submitted"]:
+            d = submission["data"]
+            if d["task"] != card["id"]:
+                continue
+            packet = keys.get("message-prepare:" + d["message"])
+            consumed = keys.get("message-consumed:" + d["message"])
+            submissions.append(
+                {
+                    "event": submission["seq"],
+                    "version": d["version"],
+                    "consultation": d["consultation"],
+                    "consumed": consumed["seq"] if consumed else None,
+                    "text": text(packet["data"]["body"]) if packet else "",
+                    "followups": d.get("followups", []),
+                }
+            )
+            annotate(
+                submission,
+                "board",
+                card["id"] + " · reviewed submission",
+                [["Consultation", d["consultation"]]],
+            )
+            edge(row["seq"], submission["seq"], "investigation returned to lead")
+        decisions = [
+            {"event": r["seq"], **r["data"]}
+            for r in trace.kinds["board.decided"]
+            if r["subject"] == card["id"]
+        ]
+        card["submissions"] = [
+            {k: v for k, v in s.items() if k not in ("text", "followups")} for s in submissions
+        ]
+        card["decisions"] = decisions
+        card["detail"] = detail(
+            row,
+            "Investigation definition, reports and lead decisions",
+            {**card, "submissions": submissions},
+        )
+        for decision in decisions:
+            event = next(r for r in rows if r["seq"] == decision["event"])
+            annotate(
+                event,
+                "board",
+                card["id"] + " · lead " + decision["action"],
+                [["Reason", decision["reason"]]],
+            )
+            edge(row["seq"], event["seq"], "current lead decision")
+
+    for ordinal, row in enumerate(trace.kinds["board.consult_requested"], 1):
+        d = row["data"]
+        reports = []
+        for message in trace.kinds["message.prepared"]:
+            p = message["data"]
+            delivered = keys.get("message-delivered:" + p["id"])
+            if (
+                p["sender"] != d["branch"]
+                or p["recipient"] != d["requester"]
+                or p["kind"] != "message"
+                or not delivered
+            ):
+                continue
+            consumed = keys.get("message-consumed:" + p["id"])
+            reports.append(
+                {
+                    "event": delivered["seq"],
+                    "consumed": consumed["seq"] if consumed else None,
+                    "text": text(p["body"]),
+                }
+            )
+            edge(row["seq"], delivered["seq"], "historical consultation delivered")
+        first = next(
+            (
+                m
+                for m in models.values()
+                if m["subject"] == d["branch"] and m["data"]["purpose"] == "agent"
+            ),
+            None,
+        )
+        prefix = None
+        if first:
+            before, after = (
+                trace.object(d["seed"]["request"]),
+                trace.object(first["data"]["request"]),
+            )
+            prefix = {
+                "instructions": before.get("instructions") == after.get("instructions"),
+                "tools": before.get("tools") == after.get("tools"),
+                "input": after.get("input", [])[: len(before.get("input", []))]
+                == before.get("input", []),
+            }
+        ident = "consult" + str(row["seq"])
+        submitted = next(
+            (r for r in trace.kinds["board.submitted"] if r["data"]["consultation"] == ident), None
+        )
+        state = (
+            "Included in submission"
+            if submitted
+            else "Report consumed"
+            if any(r["consumed"] for r in reports)
+            else "Report delivered"
+            if reports
+            else "Awaiting report"
+        )
+        entry = {
+            "event": row["seq"],
+            "id": ident,
+            "label": "Consultation " + str(ordinal),
+            "owner": d["owner"],
+            "requester": d["requester"],
+            "branch": d["branch"],
+            "path": d["task"],
+            "base_revision": str(d["version"]),
+            "proposed_status": d["anchor"] + " perspective",
+            "state": state,
+            "reports": [{k: v for k, v in r.items() if k != "text"} for r in reports],
+            "applied": submitted["seq"] if submitted else None,
+            "checkpoint": number("model-started:" + d["seed"]["turn"]),
+            "prefix": prefix,
+            "first_call": first["seq"] if first else None,
+        }
+        entry["detail"] = detail(
+            row,
+            "Historical consultation and original assessment",
+            {**entry, "reason": text(d["assignment"]), "reports": reports},
+        )
+        annotate(
+            row,
+            "reviews",
+            entry["label"] + " · " + d["task"],
+            [["Anchor", d["anchor"]], ["Requester", d["requester"]], ["Outcome", state]],
+        )
+        edge(entry["checkpoint"], row["seq"], "revisit historical perspective")
+        if first:
+            edge(row["seq"], first["seq"], "start historical consultation")
+        if submitted:
+            edge(row["seq"], submitted["seq"], "preserve original assessment in handoff")
+        if reports:
+            end = next(r for r in rows if r["seq"] == reports[0]["event"])
+            span(row, end, "reviews", ident + " · awaiting assessment", "Historical consultation")
+        reviews.append(entry)
+
     recalls = []
     for row in trace.kinds["memory.recall_started"]:
         d = row["data"]
@@ -476,7 +659,8 @@ def augment(trace, data, write_detail, metadata=None):
                 "landmarks": [],
             }
     full["landmarks"] = (
-        [[r["event"], r["label"]] for r in reviews]
+        [[c["event"], c["id"] + " · " + c["title"]] for c in cards.values()]
+        + [[r["event"], r["label"]] for r in reviews]
         + [[r["event"], r["revision"] + " · memory change"] for r in revisions]
         + [[r["event"], "Recall · " + str(r["purchases"]) + " new calls"] for r in recalls]
         + [[r["event"], "Context handover"] for r in handovers]
@@ -492,6 +676,7 @@ def augment(trace, data, write_detail, metadata=None):
             "calls": calls,
             "revisions": revisions,
             "reviews": reviews,
+            "board": list(cards.values()),
             "recalls": recalls,
             "handovers": handovers,
             "summary": {
@@ -503,6 +688,18 @@ def augment(trace, data, write_detail, metadata=None):
                 "cached": cached_tokens,
                 "output": output_tokens,
                 "usage_reported": reported,
+                "owner_input": sum(
+                    c["input"] or 0
+                    for c in calls
+                    if c["profile"] in ("astra", "sol") and c["purpose"] == "agent"
+                ),
+                "owner_cached": sum(
+                    c["cached"] or 0
+                    for c in calls
+                    if c["profile"] in ("astra", "sol") and c["purpose"] == "agent"
+                ),
+                "board_cards": len(cards),
+                "consultations": len(trace.kinds["board.consult_requested"]),
                 "tools": dict(Counter(j["status"] for j in trace.jobs.values())),
                 "elapsed_seconds": (trace.last - trace.first) / 1e6,
                 "active_seconds": sum(b - a for a, b in sessions) / 1e6 if sessions else None,
