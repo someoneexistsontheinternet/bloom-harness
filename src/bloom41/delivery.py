@@ -400,6 +400,11 @@ class Delivery:
             except (FileNotFoundError, PermissionError) as exc:
                 missing.append({"source_id": source_id, "error": str(exc)})
         metadata = dict(turn.get("message_metadata", {}))
+        branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        if job["name"] == "submit_task":
+            metadata.update(board_submission=job["arguments"]["task_id"], urgent=True)
+        elif branch and branch["data"].get("consultation_id"):
+            metadata.update(consultation=branch["data"]["consultation_id"], urgent=True)
         if recipient != "user":
             trace = reports.build(self.store, actor, turn, recipient, job["id"])
             branch = self.store.latest("branch.created", recipient)

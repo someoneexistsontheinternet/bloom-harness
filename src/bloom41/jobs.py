@@ -109,7 +109,11 @@ class Jobs:
                 "Task reviewers may inspect evidence and report, not execute work"
             )
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
-        if branch and branch["data"].get("review_id") and name == "send_message":
+        if (
+            branch
+            and (branch["data"].get("review_id") or branch["data"].get("consultation_id"))
+            and name == "send_message"
+        ):
             recipient = arguments.get("recipient")
             if (
                 not isinstance(recipient, str)

@@ -59,6 +59,9 @@ class Loop:
         self.reader_reviews = ReaderReviews(self.store)
         self.jobs.admit = self.admit_job
         self.delivery = Delivery(self.store, self.jobs)
+        from .board import TaskBoard
+
+        self.board = TaskBoard(self.store, self.delivery)
         self.jobs.handlers.update(self.delivery.handlers())
         self.jobs.handlers.update(
             {
@@ -68,6 +71,7 @@ class Loop:
                 "fork_self": self.fork_api,
                 "finish_branch": self.finish_branch_api,
                 "review_task": self.review_task_api,
+                "board": self.board_api,
                 "trace": self.trace_api,
                 "recall_memory": self.recall_api,
                 "memory_write": self.memory_api,
@@ -516,6 +520,36 @@ class Loop:
         )
         return {"status": "retirement_requested", "attention": False}
 
+    async def board_api(self, actor, job, args):
+        from .board import DEFAULTS
+
+        name = job["name"]
+        turn = self.turn(job.get("turn"))
+        if (
+            name not in DEFAULTS
+            or job.get("parent")
+            or not turn
+            or turn["scope"] != actor.scope
+            or not self.models.completion(turn["id"])
+        ):
+            raise PermissionError("Use the actor's declared board tool from a completed decision")
+        if args != {**DEFAULTS[name], **job["arguments"]}:
+            raise PermissionError("Board arguments differ from the actor's declared action")
+        if not self.agents.tool_allowed(actor, name):
+            raise PermissionError("Historical consultants cannot mutate or run the task board")
+        if name == "create_task":
+            return self.board.create(actor, job, args, turn)
+        if name == "consult_task":
+            return await self.board.consult(actor, job, args, turn)
+        if name == "submit_task":
+            return await self.board.submit(actor, job, args, turn)
+        if name == "update_task":
+            return self.board.update(actor, job, args, turn)
+        owner = args.get("owner") or actor.agent
+        if owner != actor.agent and actor.agent != "astra":
+            raise PermissionError("Only Astra can inspect another owner's operational board")
+        return {"format": "markdown", "text": self.board.render(owner, task_id=args.get("task_id"))}
+
     async def review_task_api(self, actor, job, args):
         from .task_reviews import TaskReviews
 
@@ -652,6 +686,8 @@ class Loop:
                 if not reviews.reports(plan):
                     reviews.request_report(plan, requested)
                     continue
+            if not self.board.retirement_ready(actor, row["data"], requested):
+                continue
             newer = [
                 r["data"]
                 for r in self.store.events("message.prepared", after=requested["seq"])
@@ -1413,7 +1449,10 @@ class Loop:
         explicit_recipients = set()
         for call in calls:
             intent_job = None
-            if tracking and call["name"] == "send_message":
+            if tracking and (
+                call["name"] == "send_message"
+                or definitions.get(call["name"], {}).get("handles_message")
+            ):
                 handles_message = True  # A rejected explicit send must not reroute its body.
             atomic(
                 outbound / "calls" / ("call-" + digest(call["call_id"].encode())[:24] + ".json"),
@@ -1781,6 +1820,7 @@ class Loop:
                                 del self.shadow_tasks[scope]
                 await self.notify_jobs()
                 self.retire_ready()
+                self.board.reconcile()
                 from .task_reviews import TaskReviews
 
                 TaskReviews(self.store).reconcile()

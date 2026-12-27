@@ -4,6 +4,32 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
+Investigations can now run through an operational task board. `create_task`
+records a question, expectations, priority and authoring checkpoint, then normally
+launches its history-preserving worker. Independent cards can launch in one action
+batch while the lead keeps investigating. `launch=False` records a backlog lead;
+`task_board` reads the board and `update_task` starts, prioritises, accepts, revises,
+defers or cancels cards. Parent links retain follow-up lineage without imposing an
+all-workers barrier or a new model-slot limit.
+
+An assigned worker uses `consult_task` to revisit either the task-author context
+or its own first input. The short Terra-free consultant receives current evidence
+and later directions, can inspect saved sources, and returns an assessment to the
+worker. It cannot edit the board or launch another research tree. `submit_task`
+requires the worker to have consumed that assessment and to supply its report in
+the same response's final field. It forwards the original assessment unchanged,
+selected evidence and proposed follow-ups. Preliminary messages remain independent.
+The present lead has final authority; accepting a scoped investigation does not
+assert that its proposed explanation is true.
+
+Task definitions and lead decisions have readable, Git-tracked Markdown views in
+`memory/L1/board/`. The append-only journal remains authoritative; ordinary file
+edits cannot bypass board transitions. New board views append to context rather
+than rewriting inherited prefixes. Revisions preserve their history and invalidate
+stale consultations. Report delivery and consumption are separate receipts. A
+reportless consultation/worker retirement requests its missing handoff; recovery
+of submission bookkeeping uses an existing delivery receipt without resending it.
+
 Model calls use durable workspace/owner cache affinity. A persistent owner and
 its forks share the cache session while retaining separate actor thread IDs;
 these IDs do not grant tool or filesystem access. The Codex adapter sends both

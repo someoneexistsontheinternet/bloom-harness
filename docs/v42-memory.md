@@ -5,6 +5,30 @@ message loop and native histories are retained. No v4.1/main migration is implie
 
 ## Objects and flow
 
+`TaskBoard` adds an operational investigation layer to these memory primitives.
+Each owner card records its original question, current expectations, definition
+revision, task-author checkpoint, assigned worker, priority, root request and
+parent-card lineage. Card creation and normal fork launch are one declared action.
+The first worker request supplies a second selectable historical checkpoint.
+Historical consultations are requested by the investigator, report back to it,
+and accompany its final submission verbatim. Only the current persistent owner
+can accept or revise the card. New findings may propose linked cards while earlier
+work is still running; parent links alone do not delay launch.
+
+The board publishes owner-approved Markdown under `memory/L1/board/` through the
+same accepted-memory/Git mechanism. Live worker/submission state is a disposable
+projection of `board.*` events, separate from a lead's accepted definition. Card
+files are managed by board tools; ordinary memory notes remain editable normally.
+The root instruction origin is preserved across cards, workers and consultants.
+Consultation/submission messages request attention because the recipient has a
+concrete decision to make, even if some evidence repeats. They do not interrupt a
+running stream or implicitly cancel work. Every historical report stays separately
+attributed; current workers cannot replace it with their own summary.
+
+The older `review_task` file-transition interface remains available for whole-task
+memory reviews. Board consultations are a distinct worker-initiated workflow,
+with the same native-prefix and read-only historical-fork boundaries.
+
 | Object | Responsibility |
 |---|---|
 | `MemoryFiles` | Plain Markdown revisions; actual caller, prior source and authoring checkpoint; recoverable private Git mirror |

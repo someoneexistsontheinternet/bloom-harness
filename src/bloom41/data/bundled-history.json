@@ -12,6 +12,7 @@
       "04e56a6a391aa9caa2896e53bb5a198efd171773ade3873c30ba3224a83a730c",
       "09a2f376ae59590b4d859fca5265ba26567c895cafc7b86ee96190158f08c499",
       "09dd36814cb9f9123ad464a64030ae9e71db96e32acbc8a109939e93e603d95b",
+      "0ec2d4352a030adc12ca901416d342eef77d4d87339486055e7ea56aee7b65c7",
       "100d4994ebea1eae1c4482be773f100a64ed6d7bd08c5317544ab4f746ee7bf6",
       "1625ddec60e6c23db7e3ff73657226278edaa26acb3b3eda179674f43268c5a2",
       "1703b87ba28782c3cc0d3049fa0100db2b09906e015f2e2aec00505bacb4afa5",
@@ -55,6 +56,7 @@
       "046ebc7edc2e15c81dcdd3ed7945e8cec3959b447f1e1f016ea8e4eca8c9ea92",
       "1b0bfa1d8ec7e4ad11dc116533d16051d15d782004d7a649ec30a0fed9634469",
       "1d90b96210e8307c87a4fbe69f8c3705b5fc4c1aeba7ce3a75bfcaf6c8aa9fe9",
+      "24c2b303a5199fd6ec99ef27eb8d20bde1665c2c3a40c01685cb98a9fade8aaa",
       "29c73f5e1fdc21083ee53767bfe6ade9e0dd6335ac9575c747ddd687057d3635",
       "29de87906a2bc5ba77c215d1cf40fd5c8e1d957a6d7bb6f404ece6048978df9c",
       "313fbdc0e9fa584defc120779c559b8b6f87c01960687d8776283a5010dba231",
@@ -133,11 +135,17 @@
       "2cce5d815ee7835383c396cedbee5b6cf3e6de6c29f33612f70b29db65ca6ef6",
       "9108e5e494f2cf2d04c2eadd1839ec66d1fc6af534018a0842b602092769b05a"
     ],
+    "tools/bundled/consult_task.py": [
+      "9adae1ad24d3fa64884ec46e58272f03ed490b108ed39483cf1084ccfac7fc0f"
+    ],
     "tools/bundled/create_agent.py": [
       "4f1f0cfd49b059ccbb752222048d9b721ed38fe54a57fd27720ae7033875b627",
       "7374cfee95c4721ca37d253a9bfd4b69d405b8d2b71019464872e219f706fff3",
       "85604f4f1a5b2397c49639829cfd721bb844e0c584473f6be50b600c2ad0b51f",
       "e3bb56d0d101e4b00b88d13512a3300185d84a8345dd763d061fca790348fc0a"
+    ],
+    "tools/bundled/create_task.py": [
+      "a8a0dad410326013df4ba7a05441d88b284b1904c1b22cabfe2e28c62cf91275"
     ],
     "tools/bundled/edit_file.py": [
       "2d375610f352878bb497201d3f165ffab5371f3b20b27c243e3e9578ff973779",
@@ -225,6 +233,12 @@
       "db4a5707ad129c93446ea7a9201c08cdf749a4622aa3601422f1fc426949b098",
       "ef8feb68528762e384d3d6309616176cacc7da93d669969e8fc1dcd42245b7e5"
     ],
+    "tools/bundled/submit_task.py": [
+      "d7c03bc85699e75167039b065d8e3ae56d884e79a9e32ef16272bdbfcad1afee"
+    ],
+    "tools/bundled/task_board.py": [
+      "a26b69541c4bbc383e61ea6c6f8c41724bbde999df8e4fc7f1401890c891e0c1"
+    ],
     "tools/bundled/trace_read.py": [
       "540e598589eff6b530c77bd7db1f3832ea5fa8fa5a2bf5eb1b0552e6c67b22db"
     ],
@@ -233,6 +247,9 @@
     ],
     "tools/bundled/trace_tree.py": [
       "fbc94efae483f95b610404edf97069a9cfdf337e1e76db5896733e8f1e53f181"
+    ],
+    "tools/bundled/update_task.py": [
+      "6af101c98eddfc206249819e860dc04cf861ce684aa9beb0255f5ba823368f93"
     ]
   }
 }

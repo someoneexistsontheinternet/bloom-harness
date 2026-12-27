@@ -1,0 +1,22 @@
+NOTIFY_ON_SUCCESS = False
+
+
+async def run(
+    tool,
+    task_id: str,
+    operation: str,
+    reason: str = "",
+    question: str | None = None,
+    expectations: str | None = None,
+    priority: int | None = None,
+):
+    """Current lead only: start a backlog investigation; prioritize; accept a consumed reviewed submission; revise its question/expectations; defer an unstarted card; or cancel. Explain the decision. Acceptance means the scoped investigation is adequate, not that its theory is true. Revisions preserve prior definitions and invalidate stale consultations. Create linked new tasks for new questions; do not wait for an entire wave before advancing useful work."""
+    return await tool.request(
+        "board",
+        task_id=task_id,
+        operation=operation,
+        reason=reason,
+        question=question,
+        expectations=expectations,
+        priority=priority,
+    )

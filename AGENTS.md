@@ -131,6 +131,17 @@ latest user corrections over inherited v3/v4 assumptions.
   work; it cannot create child investigations. V4.2 permits one explicit ancestral
   checkpoint audit, whose own delegation is disabled. Preserve the recorded runtime of historical
   workspaces instead of silently changing their frozen policies or instructions.
+- Operational investigation cards use create_task/task_board/consult_task/
+  submit_task/update_task. The current lead actively investigates and owns board
+  decisions; workers consult task-author or worker-start checkpoints and submit
+  their actual final-field report with the original assessment, evidence and
+  follow-up proposals. Preserve disagreement and root-request provenance. Cards
+  and their revisions have owner-approved Markdown/Git views under memory/L1/board/;
+  the journal remains authoritative. No full-wave join, implicit research-worker
+  cap, native-prefix rewrite or report-delivery gate on preliminary messages.
+  An accepted card means the scoped investigation is adequate, not that its theory
+  is true. Historical consultants are read-only, Terra-free, and cannot recursively
+  launch research. Current lead authority and stale-revision checks remain explicit.
 - Each agent/fork verifies its own contributions within its assigned scope. Parents
   normally reuse supported findings with their evidence, attribution and limits;
   forwarding does not reset verification. Leads integrate and reconcile; Astra

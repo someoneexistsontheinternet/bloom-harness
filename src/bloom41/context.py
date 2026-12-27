@@ -897,6 +897,9 @@ class Context:
         previous_readings, previous_activity = readings.copy(), activity.copy()
         input_start = len(items)
         items += self.memory_updates(actor, items)
+        from .board import TaskBoard
+
+        items += TaskBoard(self.store).context_updates(actor, items, episode)
         batch = batch_tool(definitions) if not timing else None
         pinned = (
             self.interface(actor, snap["data"], definitions)

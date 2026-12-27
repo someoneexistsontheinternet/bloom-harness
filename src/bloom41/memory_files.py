@@ -114,6 +114,10 @@ class MemoryFiles:
         }
 
     def write(self, actor, job, arguments):
+        if arguments.get("path", "").startswith("memory/L1/board/"):
+            raise ValueError(
+                "Investigation cards are maintained with create_task/update_task; use ordinary files for working notes"
+            )
         if actor.branch or self.agents.get(actor)["role"] not in ("astra", "sol"):
             raise PermissionError("Only a persistent owner may publish memory")
         if (

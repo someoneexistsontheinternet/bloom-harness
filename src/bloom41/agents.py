@@ -38,6 +38,11 @@ BASE_TOOLS = [
     "trace_search",
     "trace_read",
     "recall_memory",
+    "create_task",
+    "task_board",
+    "consult_task",
+    "submit_task",
+    "update_task",
 ]
 CONTEXT_TOOLS = [
     "explain_self",
@@ -162,6 +167,7 @@ class Agents:
             and bool(data.get("checkpoint_forks"))
             and data.get("audit_depth", 0) < 1
             and not data.get("review_id")
+            and not data.get("consultation_id")
         )
 
     def has_terra(self, actor):
@@ -170,7 +176,11 @@ class Agents:
 
     def tool_allowed(self, actor, name):
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
-        return not branch or not branch["data"].get("review_id") or name in REVIEW_TOOLS
+        return (
+            not branch
+            or not (branch["data"].get("review_id") or branch["data"].get("consultation_id"))
+            or name in REVIEW_TOOLS
+        )
 
     def retired(self, actor):
         if not actor.branch:
@@ -397,6 +407,8 @@ class Agents:
         checkpoint_forks=False,
         audit_depth=0,
         review_id=None,
+        consultation_id=None,
+        task_id=None,
     ):
         identifier(branch)
         data = self.get(principal)
@@ -411,7 +423,14 @@ class Agents:
             "seed": seed,
             "question": question,
         }
-        if checkpoint_forks or checkpoint_turn or not terra or review_id:
+        if (
+            checkpoint_forks
+            or checkpoint_turn
+            or not terra
+            or review_id
+            or consultation_id
+            or task_id
+        ):
             record.update(
                 terra=terra,
                 checkpoint_turn=checkpoint_turn,
@@ -419,6 +438,8 @@ class Agents:
                 checkpoint_forks=checkpoint_forks,
                 audit_depth=audit_depth,
                 **({"review_id": review_id} if review_id else {}),
+                **({"consultation_id": consultation_id} if consultation_id else {}),
+                **({"task_id": task_id} if task_id else {}),
             )
         previous = self.store.latest("branch.created", branch)
         if not previous or "stable_prefix" in previous["data"]:
@@ -432,7 +453,7 @@ class Agents:
                         self.path(actor) / "tools" / (identifier(spec["name"]) + ".py"),
                         self.store.read(spec["source"]),
                     )
-        if review_id:
+        if review_id or consultation_id:
             for name in REVIEW_TOOLS:
                 source = resource_directory("bundled") / (name + ".py")
                 if source.exists():
