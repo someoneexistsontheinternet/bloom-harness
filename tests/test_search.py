@@ -190,7 +190,8 @@ async def test_missing_browser_permission_produces_explicit_result_without_model
         state = await done(loop.jobs, job["id"])
         assert state["status"] == "completed", state
         result = loop.store.json(state["result"])
-        assert result["status"] == "capture_failed" and "Automation grant" in result["error"]
+        assert result["status"] == "discovery_failed" and "Automation grant" in result["error"]
+        assert not result["discovery_complete"]
         assert not provider.requests and loop.store.events("web.completed")
     finally:
         await loop.jobs.close()

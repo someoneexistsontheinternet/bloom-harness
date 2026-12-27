@@ -28,6 +28,14 @@ affinity headers/key differ. It executes no tools or browser operations and
 retains every purchase outcome. Prefix equality alone does not establish a cache
 hit; inspect the provider's actual usage in its output report.
 
+Search discovery preserves Google's opaque `/goto` and `/url` result links for
+normal Safari navigation, and unwraps explicitly supplied HTTP(S) destinations.
+Google navigation links, unsupported schemes, embedded credentials and hidden
+results remain excluded. Discovery records retain extraction diagnostics.
+An unrecognized/blocked search page reports `discovery_failed`; a page explicitly
+reporting no matches returns `no_results`. Empty extraction is no longer presented
+as successful discovery. Earlier useful candidates survive a later page failure.
+
 V4.2 adds rebuildable branch/turn/task/entity metadata and FTS over original
 contributions, without indexing repeated model-input histories or opaque images.
 Unavailable archived text is marked explicitly while metadata remains usable.

@@ -180,3 +180,29 @@ isolate the individual header, body-key or pooling contribution. Shared initial
 role instructions were already warm in some parent calls, so the meaningful
 comparison is fork/update reuse, not cold-start timing. No further FRMI run or
 synthesis-prompt change was made.
+
+## Search discovery repair
+
+The earlier FRMI audit's seven failed content captures omitted a separate failure
+class: all nine query-based searches produced zero candidates despite retained
+Google text containing actual results. Live inspection reproduced the cause:
+the old selector matched nine result anchors, but their `google.com/goto` URLs
+were all rejected as Google navigation links.
+
+The repaired extractor preserves known opaque redirects for ordinary browser
+navigation, without guessing their encoded targets. Explicit HTTP(S) destinations
+are unwrapped and deduplicated. Genuine empty results are distinguished from
+blocked pages and unrecognized extraction, with diagnostics retained outside
+model-facing evidence. Partial discovery keeps its useful candidates.
+
+On the same live pages, old → new extraction was **0 → 9** for the broad Fermi
+investor-relations query and **0 → 6** for a documentation query. A separate ordinary
+search/capture followed a discovered redirect to ChartMill, retaining **8,829 text
+characters and one native image**. All three preexisting Safari windows remained;
+the owned probe window closed. These checks purchased zero model calls.
+
+All **558 offline tests** passed, with lint, formatting and changed-file compilation.
+The first live probe used unsupported screenshot height 768; the diagnostic was
+corrected to supported height 512 and rerun in a separate workspace. Its original
+failure and successful extraction comparisons remain retained. No native helper
+bundle or role prompt changed. The fresh FRMI evaluation is recorded separately.

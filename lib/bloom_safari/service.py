@@ -297,6 +297,10 @@ class BrowserService:
                     "url": page["url"],
                     "results": page.get("results", []),
                     "notice": page.get("page_notice", ""),
+                    "status": page.get("search_status")
+                    or ("ok" if page.get("results") else "unrecognized"),
+                    "diagnostics": page.get("diagnostics", {}),
+                    "error": page.get("discovery_error"),
                     "captured_at": now(),
                 }
             )
@@ -321,7 +325,12 @@ class BrowserService:
                 )
                 if len(candidates) == max_sources:
                     break
-            if len(candidates) == max_sources or not fresh or len(page.get("results", [])) < 10:
+            if (
+                pages[-1]["status"] not in ("ok", "no_results")
+                or len(candidates) == max_sources
+                or not fresh
+                or len(page.get("results", [])) < 10
+            ):
                 break
         return candidates, pages
 
@@ -466,6 +475,7 @@ class BrowserService:
         folder = self.store.root / "artifacts/web" / now()[:10] / operation
         export = self.agents.path(actor) / "work/.sources/web" / operation
         sources, candidates, pages, error = [], [], [], None
+        discovery_error = None
         discovered = bool(urls)
         started = time.monotonic()
         deadline = started + 720
@@ -614,7 +624,16 @@ class BrowserService:
                     candidates, pages = await self.discover(
                         open_page, query, operation, max_sources=max_sources
                     )
-                    discovered = True
+                    failures = [p for p in pages if p["status"] not in ("ok", "no_results")]
+                    discovered = bool(pages) and not failures
+                    if failures:
+                        discovery_error = error = "; ".join(
+                            dict.fromkeys(
+                                p.get("error")
+                                or "Search results could not be extracted; no empty-result claim is supported."
+                                for p in failures
+                            )
+                        )
                     self.retain(
                         actor,
                         operation,
@@ -669,7 +688,15 @@ class BrowserService:
         sources.sort(key=lambda source: source["rank"])
         requested = len(urls) if urls else max_sources
         result = {
-            "status": "cancelled" if cancelled else "captured" if sources else "capture_failed",
+            "status": "cancelled"
+            if cancelled
+            else "captured"
+            if sources
+            else "discovery_failed"
+            if not urls and not discovered
+            else "no_results"
+            if not urls and pages and all(p["status"] == "no_results" for p in pages)
+            else "capture_failed",
             "query": query,
             "operation": operation,
             "search_receipt": {"operation": operation, "job": job["id"], "turn": job.get("turn")},
@@ -682,7 +709,9 @@ class BrowserService:
             "discovery_complete": discovered,
             "discovery_limitation": None
             if discovered
-            else "Discovery did not finish; see error. No invented candidates.",
+            else discovery_error
+            or error
+            or "Discovery did not finish; see error. No invented candidates.",
             "capture_complete": not cancelled
             and len(sources) == len(candidates)
             and not any(s["status"] in ("capture_skipped", "capture_cancelled") for s in sources)

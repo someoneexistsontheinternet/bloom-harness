@@ -262,10 +262,15 @@ async def run(
         **({"progress_errors": progress_errors} if progress_errors else {}),
     }
     if not usable:
+        status = capture.get("status")
         return {
             **result,
-            "status": "capture_failed",
-            "summary": "No usable source was captured. Originals and access failures are retained.",
+            "status": status if status in ("no_results", "discovery_failed") else "capture_failed",
+            "summary": "The search page explicitly reported no matching results."
+            if status == "no_results"
+            else "Search discovery could not extract usable candidates; see discovery_limitation."
+            if status == "discovery_failed"
+            else "No usable source was captured. Originals and access failures are retained.",
             "error": capture.get("error"),
         }
     choices = [
@@ -278,6 +283,8 @@ async def run(
         if c.get("reader_status") == "unavailable"
     ]
     limitations.extend("Candidate notice unavailable: " + e for e in progress_errors)
+    if capture.get("discovery_limitation"):
+        limitations.append(capture["discovery_limitation"])
     limitations.extend(
         "Early delivery unavailable for " + c["id"] + ": " + c["progress_error"]
         for c in candidates
