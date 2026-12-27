@@ -144,6 +144,10 @@ latest user corrections over inherited v3/v4 assumptions.
   and use the ordinary missing-final-message/draft recovery path. Validate the
   revision again before delivery; explicit preliminary sends and new user requests
   cannot silently consume a pending board submission.
+  New card/proposal priorities are critical/high/normal/low, highest first, with
+  normal as the default and definitions in the tool catalog/board view. Do not
+  invent numeric scales or reinterpret historical scores. Old frozen tools keep
+  their declared defaults; legacy scores remain labeled and ordered separately.
   An accepted card means the scoped investigation is adequate, not that its theory
   is true. Historical consultants are read-only, Terra-free, and cannot recursively
   launch research. Current lead authority and stale-revision checks remain explicit.

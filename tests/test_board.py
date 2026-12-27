@@ -137,7 +137,7 @@ async def test_worker_consultation_preserves_prefix_and_original_disagreement(
                             {
                                 "title": "Test B",
                                 "question": "Does B independently explain the remaining failures?",
-                                "priority": 9,
+                                "priority": "high",
                             }
                         ],
                     },
@@ -176,7 +176,7 @@ async def test_worker_consultation_preserves_prefix_and_original_disagreement(
                         "title": "Test B",
                         "question": "Does B explain the remaining failures?",
                         "parents": [card["id"]],
-                        "priority": 9,
+                        "priority": "high",
                     },
                     "followup",
                 ),
@@ -234,7 +234,7 @@ async def test_parallel_card_creation_backlog_and_actor_authority(tmp_path):
                     },
                     name,
                 )
-                for name, priority in (("first", 2), ("second", 4), ("backlog", 1))
+                for name, priority in (("first", "normal"), ("second", "high"), ("backlog", "low"))
             ],
         )
         cards = loop.board.cards(owner.agent)

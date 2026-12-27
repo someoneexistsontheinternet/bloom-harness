@@ -533,7 +533,12 @@ class Loop:
             or not self.models.completion(turn["id"])
         ):
             raise PermissionError("Use the actor's declared board tool from a completed decision")
-        if args != {**DEFAULTS[name], **job["arguments"]}:
+        defaults = {
+            key: spec["default"]
+            for key, spec in job["schema"]["parameters"]["properties"].items()
+            if "default" in spec
+        }
+        if args != {**defaults, **job["arguments"]}:
             raise PermissionError("Board arguments differ from the actor's declared action")
         if not self.agents.tool_allowed(actor, name):
             raise PermissionError("Historical consultants cannot mutate or run the task board")

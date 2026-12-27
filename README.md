@@ -12,6 +12,17 @@ batch while the lead keeps investigating. `launch=False` records a backlog lead;
 defers or cancels cards. Parent links retain follow-up lineage without imposing an
 all-workers barrier or a new model-slot limit.
 
+New task cards and follow-up proposals use named priorities, highest first:
+`critical` (blocks an essential requirement or consequential decision), `high`
+(likely to materially change the answer or next decision), `normal` (supporting
+investigation, the default), and `low` (optional refinement). Numeric scores and
+P-levels are rejected by the updated tools. Priority orders the board; it does
+not pause work, impose an execution gate or change message urgency. Frozen older
+tools retain their integer contract. Their cards are labeled as legacy scores
+and grouped separately, with larger numbers first; no score is silently mapped
+to a named level. A lead can explicitly assign a named level after tools sync.
+Tool upgrades append their new catalog to history and preserve native prefixes.
+
 An assigned worker uses `consult_task` to revisit either the task-author context
 or its own first input. The short Terra-free consultant receives current evidence
 and later directions, can inspect saved sources, and returns an assessment to the

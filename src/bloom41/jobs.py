@@ -189,6 +189,7 @@ class Jobs:
             "turn": turn,
             "wake": wake,
             "parent": parent,
+            **({"named_priorities": True} if meta.get("named_priorities") else {}),
             **({"batch": batch} if batch is not None else {}),
         }
         self.store.event("job.state", job_id, data, key="job:" + job_id)

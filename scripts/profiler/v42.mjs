@@ -3,6 +3,7 @@ function mountV42(data, controller) {
   const amount = n => n===null || n===undefined ? "—" : Number(n).toLocaleString("en-US");
   const compact = n => n===null || n===undefined ? "—" : n>=1000 ? (n/1000).toFixed(1)+"k" : String(n);
   const elapsed = n => n===null || n===undefined ? "—" : pfElapsed(Math.round(n*1e6));
+  const priority = (value, scale) => scale==="named-v1" ? value : "legacy score "+value+" (larger numbers first)";
   const root=node("section","pf-v42 pf-panel");root.id="pf-v42";root.setAttribute("aria-label","Memory and historical review overview");
   const top=node("div","pf-v42-head");top.append(node("h2","",data.title),node("span","pf-tag","Entire recording"));root.append(top);
   const s=data.summary, metrics=node("div","pf-v42-metrics");
@@ -46,7 +47,7 @@ function mountV42(data, controller) {
           textBlock(content,"Latest lead decision",payload.decision,true);
           for(const report of payload.submissions||[]) {
             textBlock(content,"Worker report #"+report.event,report.text,true);
-            if(report.followups?.length) textBlock(content,"Proposed follow-ups",report.followups.map(p=>Object.entries(p).map(([k,v])=>k+": "+v).join("\n")).join("\n\n"),true);
+            if(report.followups?.length) textBlock(content,"Proposed follow-ups",report.followups.map(p=>Object.entries(p).map(([k,v])=>k+": "+(k==="priority"?priority(v,report.followup_priority_scale):v)).join("\n")).join("\n\n"),true);
           }
         } else if(kind==="memory") {
           textBlock(content,"Exact changes",payload.diff,true,true);
@@ -85,9 +86,10 @@ function mountV42(data, controller) {
         expand(el,item,kind);body.append(el);
       }
     } else if(kind==="board") {
+      body.append(node("p","pf-muted","Named priorities, highest first: critical (essential requirement blocked), high (material to the answer), normal (supporting investigation), low (optional refinement). Historical numeric scores are labeled separately."));
       for(const item of data.board||[]) {
         const el=card(item.id+" · "+item.title,item.status);
-        el.append(node("p","pf-muted",item.owner+" · priority "+item.priority+" · revision "+item.version+(item.parents?.length?" · follows "+item.parents.join(", "):"")));
+        el.append(node("p","pf-muted",item.owner+" · "+priority(item.priority,item.priority_scale)+" · revision "+item.version+(item.parents?.length?" · follows "+item.parents.join(", "):"")));
         links(el,[[item.event,"Created"],[item.checkpoint,"Assignment checkpoint"],...(item.submissions||[]).map(r=>[r.event,"Submission"]),...(item.decisions||[]).map(r=>[r.event,"Lead "+r.action])]);
         expand(el,item,kind);body.append(el);
       }

@@ -9,10 +9,11 @@ from .checkpoints import Checkpoints
 from .memory_files import MemoryFiles
 from .messages import Messages, addressed
 from .store import atomic, digest, encoded
+from . import priorities
 
 HEADER = "Investigation board update:\n"
 DEFAULTS = {
-    "create_task": {"expectations": "", "priority": 0, "parents": None, "launch": True},
+    "create_task": {"expectations": "", "priority": "normal", "parents": None, "launch": True},
     "task_board": {"task_id": None, "owner": None},
     "consult_task": {"evidence": None, "checkpoint": "assignment"},
     "submit_task": {"consultation_id": None, "followups": None, "evidence": None},
@@ -60,7 +61,7 @@ class TaskBoard:
         return (
             f"# {card['id']}: {card['title']}\n\n"
             f"Status: {card['status']}\nDefinition: {card['version']}\n"
-            f"Priority: {card['priority']}\nOwner: {card['owner']}\n"
+            f"Priority: {priorities.label(card['priority'], card.get('priority_scale'))}\nOwner: {card['owner']}\n"
             f"Worker: {card.get('worker') or 'not launched'}\n"
             f"Origin: {card['origin']}\nParents: {', '.join(card['parents']) or 'none'}\n\n"
             f"## Question and purpose\n{card['question']}\n\n"
@@ -139,7 +140,7 @@ class TaskBoard:
                 "title": args["title"],
                 "question": args["question"],
                 "expectations": args["expectations"],
-                "priority": args["priority"],
+                **priorities.fields(args["priority"], named=job.get("named_priorities", False)),
                 "parents": list(dict.fromkeys(parents)),
                 "version": 1,
                 "status": "backlog",
@@ -156,7 +157,10 @@ class TaskBoard:
         return self.result(card)
 
     def result(self, card):
-        return {k: card[k] for k in ("id", "title", "status", "version", "priority", "worker")}
+        return {
+            **{k: card[k] for k in ("id", "title", "status", "version", "priority", "worker")},
+            "priority_scale": card.get("priority_scale", priorities.LEGACY),
+        }
 
     def start(self, actor, card, key):
         old = self.store.by_key(key)
@@ -395,6 +399,9 @@ class TaskBoard:
             raise ValueError(
                 "Each follow-up proposal needs a question; include purpose/expectations/priority when useful"
             )
+        named = job.get("named_priorities", False)
+        followups = priorities.proposals(followups, named=named)
+        followup_scale = priorities.SCALE if named else priorities.LEGACY
         attachments = []
         report = reports[-1]
         links = []
@@ -414,7 +421,11 @@ class TaskBoard:
         attachments.append(record["id"])
         if followups:
             body = "# Proposed follow-up investigations\n\n" + "\n\n".join(
-                "\n".join(f"{k}: {v}" for k, v in p.items()) for p in followups
+                "\n".join(
+                    f"{k}: {priorities.label(v, followup_scale) if k == 'priority' else v}"
+                    for k, v in p.items()
+                )
+                for p in followups
             )
             record = self.delivery.attachment(
                 actor, job, "follow-up-proposals.md", self.store.put(body, "text/markdown")
@@ -437,6 +448,7 @@ class TaskBoard:
             "assessment": report["subject"],
             "message": "message_" + digest(encoded([turn["id"], card["owner"]]))[:24],
             "followups": followups,
+            "followup_priority_scale": followup_scale,
             "turn": turn["id"],
             "job": job["id"],
             "body": turn["final"],
@@ -577,7 +589,9 @@ class TaskBoard:
             )
         changes = {"decision": args["reason"] or "Launch ready investigation"}
         if args.get("priority") is not None:
-            changes["priority"] = args["priority"]
+            changes.update(
+                priorities.fields(args["priority"], named=job.get("named_priorities", False))
+            )
         if action == "revise":
             active = card["worker"] and not self.agents.retired(Actor(actor.agent, card["worker"]))
             changes.update(
@@ -640,11 +654,16 @@ class TaskBoard:
             for c in self.cards(owner)
             if (not origin or c["origin"] == origin) and (not task_id or c["id"] == task_id)
         ]
-        cards.sort(key=lambda c: (-c["priority"], c["id"]))
-        lines = [HEADER.rstrip(), "id | status | priority | revision | question"]
+        cards.sort(key=priorities.order)
+        lines = [HEADER.rstrip(), priorities.GUIDE, "id | status | priority | revision | question"]
+        if any(c.get("priority_scale") != priorities.SCALE for c in cards):
+            lines.insert(
+                2,
+                "Legacy integer scores follow named priorities as a separate group; their original larger-first order is retained without assigning a named level.",
+            )
         for c in cards:
             lines.append(
-                f"{c['id']} | {c['status']} | {c['priority']} | {c['version']} | {c['title']}"
+                f"{c['id']} | {c['status']} | {priorities.label(c['priority'], c.get('priority_scale'))} | {c['version']} | {c['title']}"
             )
             if task_id:
                 lines.extend(

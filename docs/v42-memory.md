@@ -15,6 +15,17 @@ and accompany its final submission verbatim. Only the current persistent owner
 can accept or revise the card. New findings may propose linked cards while earlier
 work is still running; parent links alone do not delay launch.
 
+Updated tools declare the `named-v1` priority contract: critical, high, normal,
+low, in descending importance, with normal as the default. Critical blocks an
+essential requirement or consequential decision; high is likely to materially
+change the answer or next decision; normal is supporting investigation; low is
+optional refinement. Follow-up proposals use the same meanings and validation.
+Old integer tools/cards remain `legacy-score-v1`, ordered larger-first in a
+separate display group. Only an explicit owner priority update assigns a named
+meaning to an old card. Recorded native requests and old scores remain unchanged.
+Broker argument checks use defaults from the job's frozen schema, so upgrading
+the runtime does not reinterpret defaults in older tool files.
+
 The board publishes owner-approved Markdown under `memory/L1/board/` through the
 same accepted-memory/Git mechanism. Live worker/submission state is a disposable
 projection of `board.*` events, separate from a lead's accepted definition. Card
@@ -162,3 +173,13 @@ produced zero completed board submissions. Quiet consultation IDs were not visib
 with assessments, and tool-only submissions repeatedly lacked final-field prose.
 The subsequent repair made those IDs visible/optional and retained prepared
 submissions across the next final response; no earlier purchases were replayed.
+
+Subsequent scripted review reproduced three remaining lifecycle gaps on both the
+frozen FRMI source and the current implementation: an intervening tool-only turn
+can consume a pending submission notice before its final body arrives, resulting
+in an ordinary message without the assessment; board consultations do not acquire
+the memory-review guard against later relevant instructions; and a blocked board
+consultant does not notify its requester. These did not occur in the completed
+three FRMI card handoffs. They remain open findings, distinct from the priority
+standardization. Follow-up proposals also remain suggestions without a required
+per-proposal disposition; parent acceptance alone does not resolve them.

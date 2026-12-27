@@ -146,7 +146,8 @@
       "e3bb56d0d101e4b00b88d13512a3300185d84a8345dd763d061fca790348fc0a"
     ],
     "tools/bundled/create_task.py": [
-      "a8a0dad410326013df4ba7a05441d88b284b1904c1b22cabfe2e28c62cf91275"
+      "a8a0dad410326013df4ba7a05441d88b284b1904c1b22cabfe2e28c62cf91275",
+      "e851d368d596b3f8455cbff01c58a2873f85eec610e95e95dbad3d5cae4d57a4"
     ],
     "tools/bundled/edit_file.py": [
       "2d375610f352878bb497201d3f165ffab5371f3b20b27c243e3e9578ff973779",
@@ -236,6 +237,7 @@
     ],
     "tools/bundled/submit_task.py": [
       "1df2d0e2da2071fa56921783ef2b04951dcacebbf440d179d18238ea270f8fb0",
+      "296b0d3bb4c94b45053aabf24671779000962da046fece0e4ddeb09d82608112",
       "d7c03bc85699e75167039b065d8e3ae56d884e79a9e32ef16272bdbfcad1afee"
     ],
     "tools/bundled/task_board.py": [
@@ -251,7 +253,8 @@
       "fbc94efae483f95b610404edf97069a9cfdf337e1e76db5896733e8f1e53f181"
     ],
     "tools/bundled/update_task.py": [
-      "6af101c98eddfc206249819e860dc04cf861ce684aa9beb0255f5ba823368f93"
+      "6af101c98eddfc206249819e860dc04cf861ce684aa9beb0255f5ba823368f93",
+      "d3c5d6b9518bdb1344487b91f6a8cd5b874ddfe9ebd8c012779a92f1f226351e"
     ]
   }
 }

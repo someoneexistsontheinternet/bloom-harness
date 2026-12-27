@@ -96,6 +96,7 @@ def definition(path):
                     "HANDLES_MESSAGE",
                     "NOTIFY_ON_SUCCESS",
                     "INTERACTIVE",
+                    "NAMED_PRIORITIES",
                 ):
                     value = ast.literal_eval(node.value)
                     if type(value) is not bool:
@@ -107,6 +108,7 @@ def definition(path):
         "handles_message": options.get("HANDLES_MESSAGE", False),
         "notify_on_success": options.get("NOTIFY_ON_SUCCESS", True),
         "interactive": options.get("INTERACTIVE", False),
+        **({"named_priorities": True} if options.get("NAMED_PRIORITIES") else {}),
         "schema": {
             "type": "function",
             "name": path.stem,

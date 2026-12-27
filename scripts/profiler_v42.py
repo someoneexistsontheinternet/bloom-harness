@@ -311,6 +311,7 @@ def augment(trace, data, write_detail, metadata=None):
                     "origin",
                     "status",
                     "priority",
+                    "priority_scale",
                     "version",
                     "worker",
                     "parents",
@@ -353,6 +354,7 @@ def augment(trace, data, write_detail, metadata=None):
                     "consumed": consumed["seq"] if consumed else None,
                     "text": text(packet["data"]["body"]) if packet else "",
                     "followups": d.get("followups", []),
+                    "followup_priority_scale": d.get("followup_priority_scale"),
                 }
             )
             annotate(
