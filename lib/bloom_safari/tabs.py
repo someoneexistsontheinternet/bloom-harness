@@ -5,9 +5,10 @@ from dataclasses import dataclass, field
 import fcntl
 import json
 from pathlib import Path
+import re
 import time
 import uuid
-from urllib.parse import urlsplit, urlunsplit
+from urllib.parse import parse_qs, urlsplit, urlunsplit
 
 from .safari import NavigationChanged, Safari, lease, validate_url
 from .store import atomic, encoded, now
@@ -25,6 +26,16 @@ def navigation_url(url):
     if parsed.scheme in ("http", "https") and parsed.netloc and not parsed.path:
         return urlunsplit(parsed._replace(path="/"))
     return url
+
+
+def google_redirect(url):
+    """A search result hop is not the destination document to capture/lease."""
+    parsed = urlsplit(url)
+    return bool(
+        re.fullmatch(r"(?:[a-z0-9-]+\.)*google\.[a-z.]+", parsed.hostname or "")
+        and parsed.path in ("/goto", "/url")
+        and (parse_qs(parsed.query).get("url") or parse_qs(parsed.query).get("q"))
+    )
 
 
 async def acknowledged(awaitable):
@@ -345,10 +356,22 @@ class TabPage(Safari):
             self.native.call("navigate", *self.pool_window.args, self.slot, self.last_url, url)
         )
         self.checkpoint("navigating", requested_url=url)
+        stable_url, stable_since = None, 0
+        settle = self.settings.get("settle_seconds", 0.6)
         async with asyncio.timeout(self.settings.get("page_timeout_seconds", 20)):
             while True:
                 await asyncio.sleep(0.35)
-                state = await self.state()
+                try:
+                    state = await self.state()
+                except RuntimeError as exc:
+                    if "The variable stateText is not defined." not in str(exc):
+                        raise
+                    # Safari can return no JavaScript result during document commit.
+                    # This read has no effect to replay; retain the navigation deadline.
+                    stable_url = None
+                    continue
+                if state["stamp"] not in ("", self.tab_token):
+                    raise NavigationChanged("Tab lease changed during navigation")
                 if (
                     state["url"] == "safari-resource:/ErrorPage.html"
                     and state["native_url"] in (url, navigation_url(url))
@@ -360,7 +383,12 @@ class TabPage(Safari):
                     state["url"] == state["native_url"]
                     and state["url"] != self.last_url
                     and state["ready"] in ("interactive", "complete")
+                    and not google_redirect(state["url"])
                 ):
+                    if stable_url != state["url"]:
+                        stable_url, stable_since = state["url"], time.monotonic()
+                    if time.monotonic() - stable_since < settle:
+                        continue
                     try:
                         await acknowledged(
                             self.native.call(
@@ -383,6 +411,7 @@ class TabPage(Safari):
                         ):
                             # Native preconditions rejected the claim before mutation.
                             # Follow the original navigation; never issue it again.
+                            stable_url = None
                             continue
                         raise
                     self.last_url = state["url"]
@@ -390,12 +419,13 @@ class TabPage(Safari):
                     self.loaded_request = url
                     if not self.last_url.startswith(("http://", "https://")):
                         raise RuntimeError("Safari navigation failed: " + self.last_url)
-                    await asyncio.sleep(self.settings.get("settle_seconds", 0.6))
                     self.last = await self.metrics()
                     if self.last["url"] != self.last_url:
                         raise NavigationChanged("Tab changed during load settling")
                     self.checkpoint("loaded", requested_url=url)
                     return self.last
+                else:
+                    stable_url = None
 
     async def capture(self, url, destination, **geometry):
         async with self.document_lock:

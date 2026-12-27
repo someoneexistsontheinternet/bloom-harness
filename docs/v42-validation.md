@@ -206,3 +206,54 @@ The first live probe used unsupported screenshot height 768; the diagnostic was
 corrected to supported height 512 and rerun in a separate workspace. Its original
 failure and successful extraction comparisons remain retained. No native helper
 bundle or role prompt changed. The fresh FRMI evaluation is recorded separately.
+
+
+## Fresh FRMI after discovery repair and redirect follow-up
+
+Fresh run `local-20261227_231827_496925` used frozen `c778159`, the unchanged
+question and byte-identical role profiles. No prior answer, source capture or
+benchmark hint was seeded. Astra/max, Sol6.1/xhigh, Terra/Luna medium, 1M windows,
+six browser slots and the 400-call ceiling remained unchanged.
+
+- **23/23** ordinary queries returned candidates (**116 candidate entries**, not
+  necessarily unique); the previous broken run had **0/9**. Discovery and content
+  capture are audited separately.
+- The answer reached the user at **10m56s**; research/background shutdown took
+  **12m44s**. All **341** physical model requests completed, with **363 completed
+  tool jobs and one explicit extraction-range failure**. All recorded delivery
+  intents were delivered, with no untracked authored turns or unresolved sends.
+- Actual provider usage: **9,674,805 input**, **7,279,625 cached** (**75.24%**) and
+  **124,951 output tokens**. Every fork retained exact native instructions, tools
+  and inherited input. First-request cache credits were **77.3%, 77.7%, 96.1%,
+  94.4% and 98.7%**. This workload differs from the broken-discovery baseline; it
+  is not a controlled latency/cost comparison.
+- The answer retained the customer-build/lower-capital mechanism, management's
+  illustrative one-third comparison and the depressed price baseline. It still
+  left November 11 unexplained; discovery repair does not establish solved
+  investigation/answer coverage. No synthesis guidance was changed.
+- Original CLI exit was **2**, not a clean run: five owned windows were preserved
+  after navigation/lease failures. Four were claimed on a Google intermediate
+  page before its publisher redirect; the fifth hit unavailable JavaScript state
+  during a PDF navigation. Four losses occurred within the first minute, leaving
+  only two healthy capture windows for most of the run. Original receipts and
+  the failed cleanup audit remain intact.
+
+The follow-up waits through Google result hops and destination settling before
+claiming the document. A transient read failure during commit can be reread
+within the original deadline; accepted navigation is not repeated. Native helper
+bundles and ownership checks remain unchanged. Focused tests cover redirect
+settling, transient reads, deadlines, cancellation and preserving foreign leases.
+
+Browser-only replay of **all five original failing URLs** passed with two concurrent
+owned windows; four HTML captures retained native images, and the PDF destination
+was navigated/leased without claiming PDF text extraction support. The probe
+closed both windows and returned to its original count. Independently verified
+destinations, intact anchors/layout and exact native guards then allowed explicit
+cleanup of the original five windows, restoring the **three preexisting windows**.
+Those recovery receipts are separate from the failed run. No further model
+purchases or full FRMI rerun were made for the follow-up fix.
+
+Follow-up verification: **564 offline tests passed**, including the 33 focused
+fixed-slot cases; lint, formatting and explicit changed-file compilation passed.
+The public profiler uses the original frozen run and labels its exit-2 cleanup
+failure; the later recovery is not presented as a clean original shutdown.

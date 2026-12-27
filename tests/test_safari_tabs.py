@@ -318,6 +318,100 @@ async def test_initial_navigation_rechecks_a_rejected_claim_without_renavigating
     assert not helper.windows
 
 
+@pytest.mark.parametrize("path", ["goto?url=opaque", "url?url=opaque"])
+async def test_google_intermediate_is_not_claimed_before_its_redirect(tmp_path, path):
+    class Redirect(Native):
+        polls = 0
+
+        async def call(self, action, *args):
+            if action == "state":
+                self.polls += 1
+                if self.polls == 3:
+                    self.windows[args[0]]["slots"][args[3]]["url"] = "https://publisher.test/page"
+            return await super().call(action, *args)
+
+    helper = Redirect(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    async with Page(pool, "google-redirect", {"settle_seconds": 0}) as page:
+        await page.navigate("https://www.google.com/" + path)
+        assert page.last_url == "https://publisher.test/page"
+        claims = [args for action, args in helper.calls if action == "claim"]
+        assert len(claims) == 1 and claims[0][-2] == page.last_url
+        assert len([c for c in helper.calls if c[0] == "navigate"]) == 1
+    await pool.close()
+    assert not helper.windows
+
+
+async def test_settling_follows_redirects_before_claiming_the_document(tmp_path):
+    class Redirect(Native):
+        polls = 0
+
+        async def call(self, action, *args):
+            if action == "state":
+                self.polls += 1
+                if self.polls == 2:
+                    self.windows[args[0]]["slots"][args[3]]["url"] = "https://publisher.test/final"
+            return await super().call(action, *args)
+
+    helper = Redirect(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    async with Page(pool, "settle", {"settle_seconds": 0.4}) as page:
+        await page.navigate("https://publisher.test/redirect")
+        claims = [args for action, args in helper.calls if action == "claim"]
+        assert len(claims) == 1 and claims[0][-2] == "https://publisher.test/final"
+    await pool.close()
+
+
+async def test_navigation_retries_only_transient_read_failure_without_new_effect(tmp_path):
+    class Committing(Native):
+        failed = False
+
+        async def call(self, action, *args):
+            if action == "state" and not self.failed:
+                self.failed = True
+                raise RuntimeError("The variable stateText is not defined. (-2753)")
+            return await super().call(action, *args)
+
+    helper = Committing(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    async with Page(pool, "commit", {"settle_seconds": 0}) as page:
+        await page.navigate("https://publisher.test/page")
+    assert len([c for c in helper.calls if c[0] == "navigate"]) == 1
+    await pool.close()
+
+
+async def test_navigation_never_adopts_a_foreign_lease(tmp_path):
+    class Foreign(Native):
+        async def call(self, action, *args):
+            result = await super().call(action, *args)
+            if action == "navigate":
+                self.windows[args[0]]["slots"][args[3]]["stamp"] = "foreign"
+            return result
+
+    helper = Foreign(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    page = await Page(pool, "foreign", {"settle_seconds": 0}).__aenter__()
+    with pytest.raises(RuntimeError, match="Tab lease changed"):
+        await page.navigate("https://publisher.test/page")
+    assert not [c for c in helper.calls if c[0] == "claim"]
+    with pytest.raises(RuntimeError, match="Tab lease changed"):
+        await page.__aexit__()
+    with pytest.raises(RuntimeError, match="cleanup needs review"):
+        await pool.close()
+    assert helper.windows
+
+
+async def test_google_redirect_timeout_remains_bounded_and_releases_original_url(tmp_path):
+    helper = Native(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    async with Page(pool, "timeout", {"page_timeout_seconds": 0.8}) as page:
+        with pytest.raises(TimeoutError):
+            await page.navigate("https://www.google.com/goto?url=opaque")
+    assert not [c for c in helper.calls if c[0] == "claim"]
+    await pool.close()
+    assert not helper.windows
+
+
 async def test_cancelled_rejected_claim_does_not_restart_navigation(tmp_path):
     entered, finish = asyncio.Event(), asyncio.Event()
 

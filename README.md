@@ -35,6 +35,11 @@ results remain excluded. Discovery records retain extraction diagnostics.
 An unrecognized/blocked search page reports `discovery_failed`; a page explicitly
 reporting no matches returns `no_results`. Empty extraction is no longer presented
 as successful discovery. Earlier useful candidates survive a later page failure.
+Tab navigation follows those redirect hops before claiming the destination's
+document lease. It checks URL stability during the existing settling interval,
+and retries only a transient read failure during document commit, within the
+original deadline. It never reissues an accepted navigation or adopts a foreign
+lease. Timeout/cancellation and genuinely changed windows remain explicit.
 
 V4.2 adds rebuildable branch/turn/task/entity metadata and FTS over original
 contributions, without indexing repeated model-input histories or opaque images.

@@ -83,6 +83,11 @@ lease has a distinct degradation receipt. For a rejected URL precondition, reset
 may retry only the equivalent empty HTTP path spelled '/'; all native ownership
 checks remain in force. Known browser error pages fail explicitly, without waiting
 through the full load deadline. Modified windows remain preserved at shutdown.
+Google search redirect documents are intermediate navigation states, not capture
+destinations. Wait for the destination URL to settle before claiming its lease;
+retain the original navigation deadline and native URL/layout/anchor checks.
+A transient unavailable JavaScript state during document commit may be reread,
+but accepted navigation is never replayed. Foreign leases still fail explicitly.
 Current turn/job lookups incrementally project newly indexed state events, preserving
 first-subject order and returning defensive copies. Reindexing clears this disposable
 cache. Original events and immutable history remain authoritative and retrievable.
