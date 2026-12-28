@@ -96,3 +96,15 @@ actual user publication, including exact body comparison. Mechanical success is
 not evidence of a useful review. Live evaluation must inspect whether material
 omissions were noticed, the changes were justified, and final coverage improved,
 alongside extra latency, tokens and protocol failures.
+# Publication receipts
+
+An approved publication retains its actual message ID in the delivery intention.
+The sender's receipt checks that message's body, sender, recipient, authoring turn
+and tool job against the recorded inbox delivery. An ordinary message-ID formula
+is not evidence that an approved publication failed.
+
+Recovery also recognizes older approved publications through those exact identities.
+If an old failed receipt conflicts with a real delivery, a new reconciliation
+receipt makes the correction visible to the author without rewriting the old record
+or sending the answer again. The regression suite checks both actual delivery and
+the author's delivered status, including restart and idempotent re-entry.

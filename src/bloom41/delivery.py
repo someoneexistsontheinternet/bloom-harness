@@ -341,7 +341,9 @@ class Delivery:
             + self.store.read(draft["data"]["body"]).decode()
         )
         ref = self.store.put(text, "text/plain")
-        Outbox(self.store).intend(actor, {**turn, "final": ref}, job["id"], "user")
+        Outbox(self.store).intend(
+            actor, {**turn, "final": ref}, job["id"], "user", message=message_id
+        )
         return self.messages.deliver(
             actor.scope,
             "user",

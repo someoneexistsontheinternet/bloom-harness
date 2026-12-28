@@ -10,7 +10,7 @@ class Outbox:
     def __init__(self, store):
         self.store = store
 
-    def intend(self, actor, turn, job, recipient):
+    def intend(self, actor, turn, job, recipient, *, message=None):
         previous = self.store.by_key("delivery-intent:" + job)
         if previous and previous["data"]["recipient"] is None and recipient is not None:
             if (
@@ -36,6 +36,7 @@ class Outbox:
                 "job": job,
                 "recipient": recipient,
                 "body": turn["final"],
+                **({"message": message} if message else {}),
             },
             key="delivery-intent:" + job,
         )
@@ -75,6 +76,35 @@ class Outbox:
         if not path.exists() or path.read_bytes() != body:
             atomic(path, body)
 
+    def matching_message(self, intent, data):
+        """Resolve exact author/job/body identity, including pre-binding publications."""
+        message = data.get("message") or (
+            "message_" + digest(encoded([data["turn"], data["recipient"]]))[:24]
+        )
+        prepared = self.store.by_key("message-prepare:" + message)
+        candidates = [prepared] if prepared else []
+        if not prepared and not data.get("message"):
+            # Older approved answers used final_answerN but their intentions did
+            # not retain that ID. Find the recorded effect without replaying it.
+            candidates = [
+                self.store.by_key(row["key"])
+                for row in self.store.db.execute(
+                    "SELECT key FROM events WHERE kind='message.prepared' "
+                    "AND json_extract(data, '$.metadata.sender_job')=?",
+                    (data["job"],),
+                )
+            ]
+        matches = [
+            row
+            for row in candidates
+            if row["data"]["body"] == data["body"]
+            and row["data"]["sender"] == intent["subject"]
+            and row["data"]["recipient"] == data["recipient"]
+            and row["data"]["metadata"].get("turn") == data["turn"]
+            and row["data"]["metadata"].get("sender_job") == data["job"]
+        ]
+        return matches[0] if len(matches) == 1 else None
+
     def outcome(self, intent):
         data = dict(intent["data"])
         resolved = self.store.by_key("delivery-resolved:" + data["job"])
@@ -88,21 +118,17 @@ class Outbox:
             "status": "pending",
             "reason": "Awaiting delivery",
         }
-        message = "message_" + digest(encoded([data["turn"], data["recipient"]]))[:24]
-        prepared = self.store.by_key("message-prepare:" + message)
-        delivered = self.store.by_key("message-delivered:" + message)
-        if (
-            prepared
-            and delivered
-            and prepared["data"]["body"] == data["body"]
-            and prepared["data"]["metadata"].get("sender_job") == data["job"]
-        ):
+        prepared = self.matching_message(intent, data)
+        message = prepared["subject"] if prepared else None
+        delivered = self.store.by_key("message-delivered:" + message) if message else None
+        if delivered:
             channel = self.store.by_key("cli-output:" + message)
+            reconciled = self.store.by_key("delivery-reconciled:" + data["job"])
             return {
                 **result,
                 "status": "delivered",
                 "message": message,
-                "version": delivered["seq"],
+                "version": reconciled["seq"] if reconciled else delivered["seq"],
                 "reason": "Recipient inbox receipt",
                 "cli_displayed": bool(channel),
             }
@@ -193,6 +219,20 @@ class Outbox:
 
     def recover(self):
         for row in self.store.events("delivery.intent"):
+            outcome = self.outcome(row)
+            rejected = self.store.by_key("delivery-rejected:" + row["data"]["job"])
+            if outcome["status"] == "delivered" and rejected:
+                self.store.event(
+                    "delivery.reconciled",
+                    row["subject"],
+                    {
+                        "job": row["data"]["job"],
+                        "message": outcome["message"],
+                        "previous": rejected["key"],
+                        "receipt": "message-delivered:" + outcome["message"],
+                    },
+                    key="delivery-reconciled:" + row["data"]["job"],
+                )
             self.materialize(row["data"]["job"])
         for row in self.store.events("message.draft"):
             self.materialize_preparation(row["data"]["job"])

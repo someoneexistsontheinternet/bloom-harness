@@ -157,11 +157,48 @@ async def test_exact_reviewed_answer_survives_restart_and_delivery_reentry(tmp_p
         assert loop.store.read(loop.turn(turn["id"])["final"]) == b""
         assert not loop.answer_reviews.pending()
         job = next(j for j, _ in jobs if j["name"] == "send_message")
+        receipt = next(r for r in loop.outbox.outcomes(Actor("astra")) if r["job"] == job["id"])
+        assert receipt["status"] == "delivered"
+        assert receipt["message"] == packet["id"]
+        assert "| delivered |" in str(loop.outbox.updates(Actor("astra"), []))
         await loop.delivery.publish_answer(Actor("astra"), job, {"draft": draft})
         loop.messages.recover()
         assert len(loop.messages.pending("user")) == 1
         assert loop.outbox.audit()["complete"]
         assert len(loop.store.events("answer.published")) == 1
+    finally:
+        await close(loop)
+
+
+async def test_legacy_approved_receipt_reconciles_without_resending(tmp_path, monkeypatch):
+    from bloom41.outbox import Outbox
+
+    intend = Outbox.intend
+
+    def legacy_intent(self, actor, turn, job, recipient, **kwargs):
+        return intend(self, actor, turn, job, recipient)
+
+    monkeypatch.setattr(Outbox, "intend", legacy_intent)
+    loop = await setup(tmp_path)
+    try:
+        draft, _ = await propose(loop)
+        await assess(loop, draft)
+        _, jobs = await publish(loop, draft)
+        job = next(j for j, _ in jobs if j["name"] == "send_message")
+        loop.outbox.reject(job["id"], "Tool completed without a matching delivery receipt")
+        rejected = loop.store.by_key("delivery-rejected:" + job["id"])
+        await close(loop)
+        loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
+        loop.outbox.recover()
+        receipt = next(r for r in loop.outbox.outcomes() if r["job"] == job["id"])
+        assert receipt["status"] == "delivered"
+        assert receipt["version"] > rejected["seq"]
+        assert "delivered" in str(loop.outbox.updates(Actor("astra"), [], after=rejected["seq"]))
+        assert loop.store.by_key(rejected["key"]) == rejected
+        assert len(loop.messages.pending("user")) == 1
+        assert len(loop.store.events("delivery.reconciled")) == 1
+        loop.outbox.recover()
+        assert len(loop.store.events("delivery.reconciled")) == 1
     finally:
         await close(loop)
 
