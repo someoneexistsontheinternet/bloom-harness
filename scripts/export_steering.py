@@ -144,6 +144,17 @@ def export():
     )
 
     patterns = [
+        ("IDLE CARD HANDOFF CHECK", "src/bloom41/board.py", "You delivered a report for"),
+        (
+            "UNSUBMITTED CARD — LEAD ESCALATION",
+            "src/bloom41/board.py",
+            "remains running after its idle worker consumed a completion check",
+        ),
+        (
+            "REVIEWED SUBMISSION — LEAD DECISION CHECK",
+            "src/bloom41/board.py",
+            "You consumed the reviewed submission for",
+        ),
         (
             "INVESTIGATION CARD ASSIGNMENT",
             "src/bloom41/board.py",

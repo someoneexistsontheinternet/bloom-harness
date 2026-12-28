@@ -60,6 +60,8 @@ submission with no decision gets one lead check. These checks wait for actual
 in-flight work and assessments, are recorded per revision/generation, and never
 accept findings automatically or create polling loops. Ignored checks remain in
 CLI status and produce a nonzero idle-run result. Historical cards keep their policy.
+The [boundary validation](docs/v42-boundary-validation.md) records the focused
+regressions, real Safari timeout/cancellation checks and fresh FRMI outcome.
 
 Model calls use durable workspace/owner cache affinity. A persistent owner and
 its forks share the cache session while retaining separate actor thread IDs;
