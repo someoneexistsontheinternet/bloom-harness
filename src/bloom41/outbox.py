@@ -128,9 +128,74 @@ class Outbox:
         scope = actor.scope if isinstance(actor, Actor) else actor
         return [self.outcome(row) for row in self.store.events("delivery.intent", scope)]
 
+    def preparation(self, row):
+        data = row["data"]
+        used = self.store.by_key("draft-used:" + data["job"])
+        redirected = self.store.by_key("draft-redirected:" + data["job"])
+        outcome = used or redirected
+        return {
+            **data,
+            "id": "p" + str(row["seq"]),
+            "actor": row["subject"],
+            "version": outcome["seq"] if outcome else row["seq"],
+            "status": "delivered" if used else "redirected" if redirected else "prepared",
+            "message": outcome["data"]["message"] if outcome else None,
+        }
+
+    def preparations(self, actor=None):
+        scope = actor.scope if isinstance(actor, Actor) else actor
+        return [self.preparation(row) for row in self.store.events("message.draft", scope)]
+
+    def materialize_preparation(self, job):
+        row = self.store.by_key("draft:" + job)
+        if not row:
+            return
+        value = self.preparation(row)
+        branch = self.store.latest("branch.created", row["subject"])
+        actor = Actor(branch["data"]["owner"], row["subject"]) if branch else Actor(row["subject"])
+        path = Agents(self.store).path(actor) / "outbound/receipts" / (value["id"] + ".md")
+        text = (
+            f"# Message preparation {value['id']}\n\n"
+            + "\n".join(
+                f"{k}: {value.get(k)}"
+                for k in ("actor", "recipient", "status", "origin", "turn", "job", "message")
+            )
+            + "\n\nPrepared content alone is not a delivered message.\n"
+        ).encode()
+        if not path.exists() or path.read_bytes() != text:
+            atomic(path, text)
+
+    def preparation_closed(self, job):
+        return self.store.by_key("draft-used:" + job) or self.store.by_key(
+            "draft-redirected:" + job
+        )
+
+    def preparation_signature(self, job):
+        """Compare frozen payloads, never assume repeated arguments mean equal results."""
+        row = self.store.by_key("draft:" + job["id"])
+        if not row:
+            return None
+        data = row["data"]
+        payloads = []
+        for ident in data["attachments"]:
+            attachment = self.store.by_key(ident)
+            if not attachment or attachment["subject"] != row["subject"]:
+                return None
+            value = dict(attachment["data"])
+            for key in ("id", "job"):
+                value.pop(key, None)
+            # Default provenance names the preparation job; all source/path,
+            # reading selection and other provenance remains part of equality.
+            if value.get("provenance") == {"job": job["id"]}:
+                value["provenance"] = {}
+            payloads.append(value)
+        return encoded([job["name"], data["recipient"], job["arguments"], payloads])
+
     def recover(self):
         for row in self.store.events("delivery.intent"):
             self.materialize(row["data"]["job"])
+        for row in self.store.events("message.draft"):
+            self.materialize_preparation(row["data"]["job"])
 
     def updates(self, actor, items, *, after=0):
         """Deduplicate against actual retained input, not a separate presumed memory."""
@@ -155,12 +220,27 @@ class Outbox:
             if line in seen:
                 continue
             lines.append(line)
+        for preparation in self.preparations(actor):
+            if preparation["version"] <= after and preparation["status"] != "prepared":
+                continue
+            line = (
+                f"| {preparation['id']}:{preparation['version']} | "
+                f"{preparation['recipient']} | "
+                + (
+                    "prepared; no body delivered"
+                    if preparation["status"] == "prepared"
+                    else "preparation " + preparation["status"]
+                )
+                + " |"
+            )
+            if line not in seen:
+                lines.append(line)
         return (
             [
                 {
                     "role": "developer",
                     "content": HEADER
-                    + "Exact details: outbound/receipts/dNUMBER.md. Pending is not sent.\n"
+                    + "Exact details: outbound/receipts/dNUMBER.md or pNUMBER.md. Pending/prepared is not sent.\n"
                     + "| receipt:revision | recipient | outcome |\n|---|---|---|\n"
                     + "\n".join(lines),
                 }
@@ -170,7 +250,10 @@ class Outbox:
         )
 
     def audit(self, actor=None):
+        actor = actor.scope if isinstance(actor, Actor) else actor
         outcomes = self.outcomes(actor)
+        preparations = self.preparations(actor)
+        unused = [p for p in preparations if p["status"] == "prepared"]
         tracked = {r["turn"] for r in outcomes}
         untracked = []
         legacy = []
@@ -206,9 +289,12 @@ class Outbox:
             "untracked_authored_turns": untracked,
             "unresolved": unresolved,
             "legacy_authored_turns": legacy,
-            "complete": not legacy and not untracked and not unresolved,
+            "preparations": preparations,
+            "unused_preparations": unused,
+            "complete": not legacy and not untracked and not unresolved and not unused,
             "all_delivered": not legacy
             and not untracked
+            and not unused
             and all(r["status"] == "delivered" for r in outcomes),
             "scope": "Turns prepared with delivery_receipts; historical turns remain unmodified",
         }

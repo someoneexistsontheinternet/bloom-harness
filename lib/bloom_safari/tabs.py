@@ -341,19 +341,68 @@ class TabPage(Safari):
             return await self.native.call("resize", *window.args, *args)
         raise ValueError("Unsupported tab bridge action: " + action)
 
+    async def navigation_state(self, url, before):
+        """Claim a committed destination before waiting for it to finish loading.
+
+        This observer belongs to the already-accepted navigation. Drain its read
+        and ownership receipt on cancellation so release can clean that exact
+        document; never issue another navigation or adopt a later foreign page.
+        """
+        try:
+            state = await self.state()
+        except RuntimeError as exc:
+            if "The variable stateText is not defined." not in str(exc):
+                raise
+            return None
+        if state["stamp"] not in ("", self.tab_token):
+            raise NavigationChanged("Tab lease changed during navigation")
+        if (
+            state["url"] == "safari-resource:/ErrorPage.html"
+            and state["native_url"] in (url, navigation_url(url))
+            and state["ready"] == "complete"
+            and not state["stamp"]
+        ):
+            raise RuntimeError("Safari navigation failed: browser error page")
+        committed = (
+            state["url"] == state["native_url"]
+            and state["url"] != before
+            and state["url"].startswith(("http://", "https://"))
+            and not google_redirect(state["url"])
+        )
+        if committed and (
+            not self.claimed or self.last_url != state["url"] or state["stamp"] != self.tab_token
+        ):
+            try:
+                await self.native.call(
+                    "claim", *self.pool_window.args, self.slot, state["url"], self.tab_token
+                )
+            except RuntimeError as exc:
+                if any(
+                    message in str(exc)
+                    for message in (
+                        "Tab navigated before ownership was recorded",
+                        "Tab document has not committed",
+                    )
+                ):
+                    return None  # Recheck the accepted navigation; no replay.
+                raise
+            self.last_url = state["url"]
+            self.claimed = True
+            state["stamp"] = self.tab_token
+            self.checkpoint("document_claimed", requested_url=url, ready=state["ready"])
+        return state
+
     async def _navigate(self, url):
         validate_url(url)
         if self.loaded_request == url and self.claimed:
-            # The eval bridge checks the fixed layout and this document's lease.
             state = await self.metrics()
             if state["url"] != self.last_url:
                 raise NavigationChanged("Tab navigated after loading")
             return state
         self.navigation_target = url
-        # Navigating another fixed background slot does not mutate the selected
-        # viewport. Its native ownership checks still run for every operation.
+        before = self.last_url
         await acknowledged(
-            self.native.call("navigate", *self.pool_window.args, self.slot, self.last_url, url)
+            self.native.call("navigate", *self.pool_window.args, self.slot, before, url)
         )
         self.checkpoint("navigating", requested_url=url)
         stable_url, stable_since = None, 0
@@ -361,27 +410,14 @@ class TabPage(Safari):
         async with asyncio.timeout(self.settings.get("page_timeout_seconds", 20)):
             while True:
                 await asyncio.sleep(0.35)
-                try:
-                    state = await self.state()
-                except RuntimeError as exc:
-                    if "The variable stateText is not defined." not in str(exc):
-                        raise
-                    # Safari can return no JavaScript result during document commit.
-                    # This read has no effect to replay; retain the navigation deadline.
-                    stable_url = None
-                    continue
-                if state["stamp"] not in ("", self.tab_token):
-                    raise NavigationChanged("Tab lease changed during navigation")
+                # A completed state read may arrive as the deadline expires.
+                # Preserve its document claim before propagating cancellation.
+                state = await acknowledged(self.navigation_state(url, before))
                 if (
-                    state["url"] == "safari-resource:/ErrorPage.html"
-                    and state["native_url"] in (url, navigation_url(url))
-                    and state["ready"] == "complete"
-                    and not state["stamp"]
-                ):
-                    raise RuntimeError("Safari navigation failed: browser error page")
-                if (
-                    state["url"] == state["native_url"]
-                    and state["url"] != self.last_url
+                    state
+                    and self.claimed
+                    and state["url"] == state["native_url"] == self.last_url
+                    and state["stamp"] == self.tab_token
                     and state["ready"] in ("interactive", "complete")
                     and not google_redirect(state["url"])
                 ):
@@ -389,36 +425,7 @@ class TabPage(Safari):
                         stable_url, stable_since = state["url"], time.monotonic()
                     if time.monotonic() - stable_since < settle:
                         continue
-                    try:
-                        await acknowledged(
-                            self.native.call(
-                                "claim",
-                                *self.pool_window.args,
-                                self.slot,
-                                state["url"],
-                                self.tab_token,
-                            )
-                        )
-                    except RuntimeError as exc:
-                        if asyncio.current_task().cancelling():
-                            raise asyncio.CancelledError from exc
-                        if any(
-                            message in str(exc)
-                            for message in (
-                                "Tab navigated before ownership was recorded",
-                                "Tab document has not committed",
-                            )
-                        ):
-                            # Native preconditions rejected the claim before mutation.
-                            # Follow the original navigation; never issue it again.
-                            stable_url = None
-                            continue
-                        raise
-                    self.last_url = state["url"]
-                    self.claimed = True
                     self.loaded_request = url
-                    if not self.last_url.startswith(("http://", "https://")):
-                        raise RuntimeError("Safari navigation failed: " + self.last_url)
                     self.last = await self.metrics()
                     if self.last["url"] != self.last_url:
                         raise NavigationChanged("Tab changed during load settling")

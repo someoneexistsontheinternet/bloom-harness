@@ -305,6 +305,12 @@ not an automatic loss of a needed continuation. The result still enters the inbo
 as background, and failure or a missing-final-message repair always needs attention.
 Bodyless preparations retain a pending destination even without attachments. Missing final text remains an
 explicit recovery outcome, never an invented message or silently lost send intent.
+New prepared turns reconcile equivalent repeated batches by recipient, frozen
+arguments and attachment payload. An explicit target inside incompatible batches
+does not silently discard peers; use explicit sends with the body. A new-target
+redirect settles displaced preparations only after delivery. Preparation receipts
+survive other recipients' delivery and are audited separately from authored bodies.
+New task inputs never inherit old recipients or certify old preparations as sent.
 That outcome directly wakes the sender without a Terra timing gate. Its body states
 that nothing was sent and requests the addressed final-field message; tool status
 and instructions also remain visible in compact attachment previews. Consuming the

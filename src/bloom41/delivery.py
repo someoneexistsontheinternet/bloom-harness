@@ -359,6 +359,7 @@ class Delivery:
                     },
                     key="draft:" + job["id"],
                 )
+            Outbox(self.store).materialize_preparation(job["id"])
             return {
                 "status": "needs_final_message",
                 "recipient": recipient,
@@ -375,7 +376,7 @@ class Delivery:
             r
             for r in self.store.events("message.draft", actor.scope)
             if r["data"]["recipient"] == recipient
-            and not self.store.by_key("draft-used:" + r["data"]["job"])
+            and not Outbox(self.store).preparation_closed(r["data"]["job"])
             and self.turn(actor, self.jobs.get(r["data"]["job"])).get("origin")
             == turn.get("origin")
             and (route.get("reason") != "pending-send" or r["data"]["job"] in route["repair_jobs"])
@@ -505,6 +506,11 @@ class Delivery:
                 "origin": turn.get("origin"),
                 "sender_job": job["id"],
                 **({"draft_jobs": [r["data"]["job"] for r in drafts]} if drafts else {}),
+                **(
+                    {"redirected_drafts": route["redirect_drafts"]}
+                    if route.get("redirect_drafts")
+                    else {}
+                ),
                 **({"unavailable_sources": missing} if missing else {}),
                 **metadata,
             },

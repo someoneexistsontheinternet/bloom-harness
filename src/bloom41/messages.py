@@ -252,6 +252,15 @@ class Messages:
                 {"message": package["id"]},
                 key="draft-used:" + job,
             )
+            Outbox(self.store).materialize_preparation(job)
+        for job in package["metadata"].get("redirected_drafts", []):
+            self.store.event(
+                "message.draft_redirected",
+                package["sender"],
+                {"message": package["id"], "recipient": package["recipient"]},
+                key="draft-redirected:" + job,
+            )
+            Outbox(self.store).materialize_preparation(job)
 
     def finish(self, package):
         """Materialize the exact prepared package, without observing new state."""

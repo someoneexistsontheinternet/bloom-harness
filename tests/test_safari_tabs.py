@@ -342,7 +342,7 @@ async def test_google_intermediate_is_not_claimed_before_its_redirect(tmp_path, 
     assert not helper.windows
 
 
-async def test_settling_follows_redirects_before_claiming_the_document(tmp_path):
+async def test_settling_follows_redirects_before_marking_the_destination_loaded(tmp_path):
     class Redirect(Native):
         polls = 0
 
@@ -358,7 +358,9 @@ async def test_settling_follows_redirects_before_claiming_the_document(tmp_path)
     async with Page(pool, "settle", {"settle_seconds": 0.4}) as page:
         await page.navigate("https://publisher.test/redirect")
         claims = [args for action, args in helper.calls if action == "claim"]
-        assert len(claims) == 1 and claims[0][-2] == "https://publisher.test/final"
+        assert claims[-1][-2] == "https://publisher.test/final"
+        assert page.last["url"] == "https://publisher.test/final"
+        assert [action for action, _ in helper.calls].count("navigate") == 1
     await pool.close()
 
 
@@ -605,3 +607,83 @@ async def test_clamped_viewport_is_reused_only_while_actual_geometry_stays_equal
         assert len([c for c in helper.calls if c[0] == "resize"]) == (2 if external_resize else 1)
     finally:
         await pool.close()
+
+
+async def test_loading_redirect_is_owned_before_timeout_and_releases_without_replay(tmp_path):
+    class SlowDestination(Native):
+        async def call(self, action, *args):
+            result = await super().call(action, *args)
+            if action == "navigate":
+                self.windows[args[0]]["slots"][args[3]].update(
+                    url="https://example.test/redirected", ready="loading"
+                )
+            return result
+
+    helper = SlowDestination(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    page = await Page(pool, "slow-redirect", {"page_timeout_seconds": 0.7}).__aenter__()
+    with pytest.raises(TimeoutError):
+        await page.navigate("https://www.google.com/goto?url=opaque")
+    assert page.claimed and page.last_url == "https://example.test/redirected"
+    assert page.loaded_request is None  # Ownership is not successful capture.
+    await page.__aexit__()
+    await pool.close()
+    assert not helper.windows
+    assert [c[0] for c in helper.calls].count("navigate") == 1
+
+
+async def test_cancelled_inflight_state_retains_late_claim_for_owned_cleanup(tmp_path):
+    class LateState(Native):
+        entered = asyncio.Event()
+        release_read = asyncio.Event()
+
+        async def call(self, action, *args):
+            if action == "state" and self.windows[args[0]]["slots"][args[3]]["url"].startswith(
+                "https:"
+            ):
+                self.entered.set()
+                await self.release_read.wait()
+            result = await super().call(action, *args)
+            if action == "navigate":
+                self.windows[args[0]]["slots"][args[3]]["url"] = "https://example.test/final"
+            return result
+
+    helper = LateState(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    page = await Page(pool, "late-read").__aenter__()
+    task = asyncio.create_task(page.navigate("https://www.google.com/url?q=opaque"))
+    await helper.entered.wait()
+    task.cancel()
+    await asyncio.sleep(0)
+    assert not task.done()
+    helper.release_read.set()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert page.claimed
+    await page.__aexit__()
+    await pool.close()
+    assert not helper.windows
+    assert [c[0] for c in helper.calls].count("navigate") == 1
+
+
+async def test_user_navigation_after_early_claim_is_still_preserved(tmp_path):
+    class Loading(Native):
+        async def call(self, action, *args):
+            result = await super().call(action, *args)
+            if action == "navigate":
+                self.windows[args[0]]["slots"][args[3]].update(
+                    url="https://example.test/owned", ready="loading"
+                )
+            return result
+
+    helper = Loading(tmp_path)
+    pool = TabPool(tmp_path, windows=1, tabs=1, helper=helper)
+    page = await Page(pool, "foreign-after-timeout", {"page_timeout_seconds": 0.7}).__aenter__()
+    with pytest.raises(TimeoutError):
+        await page.navigate("https://www.google.com/goto?url=opaque")
+    helper.windows[page.window]["slots"][page.slot].update(url="https://user.test/new", stamp="")
+    with pytest.raises(RuntimeError, match="Tab URL changed"):
+        await page.__aexit__()
+    with pytest.raises(RuntimeError, match="cleanup needs review"):
+        await pool.close()
+    assert helper.windows

@@ -38,8 +38,11 @@ latest user corrections over inherited v3/v4 assumptions.
   when intended; each delivery is independent. Missing-body recovery preserves a
   matching received pending-send destinations, including single sends and split
   arrival, without carrying recipients across new user instructions or explicit
-  rerouting. Freeze repair routing before effects; ambiguity needs an explicit
-  address. Drafts and attachments remain scoped to sender, recipient and assignment.
+  rerouting. Freeze repair routing before effects; incompatible batches need explicit
+  sends with the body. Reconcile equivalent repeat batches using frozen recipients,
+  arguments and attachment payloads. Drafts remain scoped to sender and assignment.
+  Audit bodyless preparations separately; delivery to one recipient never silently
+  settles another recipient's preparation.
   Outgoing reply_to is the sender, distinct from its default outbound destination.
   Astra copies an initial user answer to its Sol lead for concurrent review using
   existing messaging/urgent wake semantics. User delivery proceeds independently.
@@ -58,7 +61,8 @@ latest user corrections over inherited v3/v4 assumptions.
   that same response. Record policy before creating identities; preserve old
   workspaces/turns. Missing note/body repairs bypass timing; empty parking remains
   valid. Retain received pending-send preparations across tool/repair turns until
-  a delivered message or new user direction, with the same assignment checks.
+  the matching recipient delivers or an explicit redirect settles it. A new user
+  task never inherits old recipients or certifies old preparations as sent.
   Executable batch requests advertise only explain_self; discovered action schemas
   stay in its scoped catalog. Preserve old frozen calling interfaces.
   New executable-batch forks retain the parent's request instruction/catalog prefix;
@@ -160,7 +164,10 @@ latest user corrections over inherited v3/v4 assumptions.
   invent numeric scales or reinterpret historical scores. Old frozen tools keep
   their declared defaults; legacy scores remain labeled and ordered separately.
   An accepted card means the scoped investigation is adequate, not that its theory
-  is true. Historical consultants are read-only, Terra-free, and cannot recursively
+  is true. New cards issue one idle-report handoff check and, if ignored, one lead
+  escalation; consumed submissions with no decision get one lead check. Wait for
+  real work/assessments, never auto-accept, and expose ignored checks as incomplete.
+  Historical consultants are read-only, Terra-free, and cannot recursively
   launch research. Current lead authority and stale-revision checks remain explicit.
 - Each agent/fork verifies its own contributions within its assigned scope. Parents
   normally reuse supported findings with their evidence, attribution and limits;
@@ -284,7 +291,9 @@ latest user corrections over inherited v3/v4 assumptions.
   The CLI tab mode uses six page slots across six reusable owned capture windows, with
   background navigation/DOM reads and one capture mutex per window. Fixed slot
   layout, window anchors and document leases guard ownership; external changes
-  fail explicitly and remain for review. Keep the separate versioned Tabs Helper
+  fail explicitly and remain for review. Claim a committed destination while it
+  loads; capture readiness remains separate. Drain accepted state/claim receipts
+  on timeout or cancellation without replaying navigation. Keep the separate versioned Tabs Helper
   and legacy window helper compatible with their frozen clients.
   A quarantined window must not disable healthy capture windows. Reset recovery
   may normalize only an HTTP origin's empty path to '/', retaining the same native

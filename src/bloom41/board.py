@@ -149,6 +149,7 @@ class TaskBoard:
                 "original_definition": source,
                 "worker": None,
                 "generation": 0,
+                "recover_handoff": bool(turn.get("recover_board_handoff")),
             }
             self.save(card, "board-create-state:" + job["id"])
         if args["launch"]:
@@ -553,6 +554,109 @@ class TaskBoard:
         for job, row in list(view["prepared"].items()):
             if job not in view["submitted"] or not self.store.by_key("board-submit-state:" + job):
                 self.finish_submission(row["data"])
+
+    def handoff_key(self, card):
+        return f"{card['id']}:{card['version']}:{card['generation']}"
+
+    def recover_handoff(self, card):
+        """An idle reporter gets one completion check, then its lead gets the decision."""
+        if not card.get("recover_handoff") or not card["worker"]:
+            return
+        key = self.handoff_key(card)
+        if card["status"] == "submitted":
+            submission = card.get("submission")
+            if (
+                not submission
+                or not self.store.by_key("message-consumed:" + submission["message"])
+                or self.store.by_key("board-decision-check:" + key)
+            ):
+                return
+            ident = "board-decision-" + digest(key.encode())[:24]
+            self.messages.deliver(
+                "system",
+                card["owner"],
+                f"You consumed the reviewed submission for {card['id']}, but its board decision is still pending. "
+                "Use update_task to accept the scoped result, revise the question, or cancel with a reason; "
+                "discuss any genuine remaining work with the worker. Do not repeat verified research just for bookkeeping. "
+                "This one decision check does not accept the findings on your behalf.",
+                message_id=ident,
+                kind="tool_result",
+                metadata={"origin": card["origin"], "urgent": True, "board_handoff": card["id"]},
+            )
+            self.store.event(
+                "board.decision_check",
+                card["id"],
+                {"message": ident, "submission": submission["message"]},
+                key="board-decision-check:" + key,
+            )
+            return
+        if card["status"] != "running" or self.store.by_key("board-handoff-escalated:" + key):
+            return
+        reports = self.reports({"branch": card["worker"], "requester": card["owner"]})
+        if not reports:
+            return  # A genuinely empty park is not evidence of a missing report.
+        consultations = [
+            r["data"]
+            for r in self.store.events("board.consult_requested", card["worker"])
+            if r["data"]["task"] == card["id"] and r["data"]["version"] == card["version"]
+        ]
+        if any(not self.reports(plan, consumed=True) for plan in consultations):
+            return  # Actual pending assessment delivery is a future wake-up.
+        check = self.store.by_key("board-handoff-check:" + key)
+        if not check:
+            ident = "board-handoff-" + digest(key.encode())[:24]
+            self.messages.deliver(
+                "system",
+                card["worker"],
+                f"You delivered a report for {card['id']}, but the card is still running and you have no work in flight. "
+                "An ordinary message does not submit the card. If this scoped investigation is ready, "
+                "consume its historical assessment and call submit_task with your report in the same final response. "
+                "If review is still needed, use consult_task. Otherwise tell the lead the concrete remaining work "
+                "or blocker and continue useful work. Do not repeat completed research just to close the card. "
+                "This is one completion check, not an instruction to declare the task done.",
+                message_id=ident,
+                kind="tool_result",
+                metadata={"origin": card["origin"], "urgent": True, "board_handoff": card["id"]},
+            )
+            self.store.event(
+                "board.handoff_check",
+                card["id"],
+                {"message": ident, "worker": card["worker"], "report": reports[-1]["subject"]},
+                key="board-handoff-check:" + key,
+            )
+        elif self.store.by_key("message-consumed:" + check["data"]["message"]):
+            ident = "board-handoff-lead-" + digest(key.encode())[:24]
+            self.messages.deliver(
+                "system",
+                card["owner"],
+                f"{card['id']} remains running after its idle worker consumed a completion check. "
+                f"The worker {card['worker']} delivered useful ordinary findings but has no reviewed submission. "
+                "Decide the remaining work with the worker, request its submit_task handoff, revise the card, "
+                "or cancel it with a reason. Do not treat an ordinary report as an accepted card. "
+                "No automatic completion or repeated wake-up loop has been scheduled.",
+                message_id=ident,
+                kind="tool_result",
+                metadata={"origin": card["origin"], "urgent": True, "board_handoff": card["id"]},
+            )
+            self.store.event(
+                "board.handoff_escalated",
+                card["id"],
+                {"message": ident, "worker": card["worker"], "version": card["version"]},
+                key="board-handoff-escalated:" + key,
+            )
+
+    def incomplete_handoffs(self):
+        return [
+            {k: c[k] for k in ("id", "owner", "origin", "worker", "status")}
+            for c in self.store.current("board.task")
+            if (
+                c["status"] == "running"
+                and self.store.by_key("board-handoff-escalated:" + self.handoff_key(c))
+                or c["status"] == "submitted"
+                and (check := self.store.by_key("board-decision-check:" + self.handoff_key(c)))
+                and self.store.by_key("message-consumed:" + check["data"]["message"])
+            )
+        ]
 
     def update(self, actor, job, args, turn):
         self.lead(actor)

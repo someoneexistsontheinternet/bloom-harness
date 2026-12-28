@@ -159,7 +159,11 @@ async def execute(args):
                 await runner
         else:
             result = await loop.run(watch=args.watch, seconds=args.seconds)
-            if result["blocked_actors"] or any(t["status"] == "blocked" for t in result["turns"]):
+            if (
+                result["blocked_actors"]
+                or result["incomplete_handoffs"]
+                or any(t["status"] == "blocked" for t in result["turns"])
+            ):
                 print(json.dumps(result, indent=2))
                 return 2
         return 0

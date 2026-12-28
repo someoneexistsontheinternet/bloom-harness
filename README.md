@@ -35,8 +35,14 @@ message-draft path without another submission call. Revisions and explicit rerou
 cannot silently turn that pending preparation into acceptance. It forwards the original assessment unchanged,
 selected evidence and proposed follow-ups. Preliminary messages remain independent.
 New turns retain received preparation notices across intervening tool turns or
-rejected-message repairs. A delivered message or new user instruction ends that
-continuation; it cannot carry a draft into a different assignment.
+rejected-message repairs. Each recipient settles independently. New user inputs
+stop inheritance into that task while leaving old preparation receipts explicit.
+Equivalent repeated preparations retain the whole recipient set. Equivalence
+requires matching frozen arguments and attachment payloads; incompatible batches
+request an explicit send rather than silently dropping a recipient. Delivery
+settles only its own preparations. Explicit new-target redirects settle displaced
+preparations after delivery. Unused preparations appear in sender receipts and
+make the delivery audit incomplete; new tasks never silently mark old drafts sent.
 The present lead has final authority; accepting a scoped investigation does not
 assert that its proposed explanation is true.
 
@@ -47,6 +53,13 @@ than rewriting inherited prefixes. Revisions preserve their history and invalida
 stale consultations. Report delivery and consumption are separate receipts. A
 reportless consultation/worker retirement requests its missing handoff; recovery
 of submission bookkeeping uses an existing delivery receipt without resending it.
+New cards also recover idle ordinary reports that never became submissions: one
+direct worker check asks for a reviewed handoff or concrete remaining work, followed
+by one lead escalation if it stays idle and unsubmitted. A consumed reviewed
+submission with no decision gets one lead check. These checks wait for actual
+in-flight work and assessments, are recorded per revision/generation, and never
+accept findings automatically or create polling loops. Ignored checks remain in
+CLI status and produce a nonzero idle-run result. Historical cards keep their policy.
 
 Model calls use durable workspace/owner cache affinity. A persistent owner and
 its forks share the cache session while retaining separate actor thread IDs;
@@ -79,10 +92,13 @@ results remain excluded. Discovery records retain extraction diagnostics.
 An unrecognized/blocked search page reports `discovery_failed`; a page explicitly
 reporting no matches returns `no_results`. Empty extraction is no longer presented
 as successful discovery. Earlier useful candidates survive a later page failure.
-Tab navigation follows those redirect hops before claiming the destination's
-document lease. It checks URL stability during the existing settling interval,
+Tab navigation follows those redirect hops and claims a committed destination
+when native and document URLs agree, even while it is loading. Ownership and
+capture readiness are separate. It checks URL stability during the settling interval,
 and retries only a transient read failure during document commit, within the
-original deadline. It never reissues an accepted navigation or adopts a foreign
+original deadline. An in-flight state read drains its ownership receipt on timeout
+or cancellation so cleanup can release that exact document. It never reissues an
+accepted navigation or adopts a foreign
 lease. Timeout/cancellation and genuinely changed windows remain explicit.
 
 V4.2 adds rebuildable branch/turn/task/entity metadata and FTS over original

@@ -1314,6 +1314,8 @@ class Loop:
                     "supersession_policy": "explicit",
                     "delivery_receipts": True,
                     "continue_message_drafts": True,
+                    "repeat_message_drafts": True,
+                    "recover_board_handoff": True,
                 }
                 self.store.event(
                     "turn.received",
@@ -1397,10 +1399,26 @@ class Loop:
                             pending.append(p["id"])
             elif row["kind"] == "message.delivered":
                 packet = self.package(row["subject"])
-                if packet["kind"] == "message" and packet["metadata"].get("sender_job"):
+                if (
+                    packet["kind"] == "message"
+                    and packet["metadata"].get("sender_job")
+                    and not packet["metadata"].get("repeat_message_drafts")
+                ):
                     view["scopes"].pop(packet["sender"], None)
             view["through"] = row["seq"]
-        return [self.package(ident) for ident in view["scopes"].get(actor.scope, [])]
+        packets = [self.package(ident) for ident in view["scopes"].get(actor.scope, [])]
+        return [
+            p
+            for p in packets
+            if any(
+                not self.outbox.preparation_closed(job)
+                for job in (
+                    [p["metadata"]["job"]]
+                    if p["metadata"].get("job")
+                    else p["metadata"].get("message_repair_jobs", [])
+                )
+            )
+        ]
 
     def message_route(self, actor, turn, target, fallback):
         """Resolve received pending sends before applying an unaddressed fallback."""
@@ -1430,7 +1448,7 @@ class Loop:
             )
         }
         jobs = {j["id"]: j for j in self.jobs.states()}
-        sources, recipients, pending = set(), set(), []
+        sources, recipients, pending, batches = set(), set(), [], {}
         invalid = any(p["recipient"] != actor.scope for p in notices)
         for ident in sorted(received):
             job = jobs.get(ident)
@@ -1449,25 +1467,75 @@ class Loop:
             ):
                 invalid = True
                 continue
-            if self.store.by_key("draft-used:" + ident):
+            if self.outbox.preparation_closed(ident):
                 continue
             sources.add(source["id"])
             recipients.add(self.messages.canonical(self.store.json(job["result"])["recipient"]))
             pending.append(ident)
-        if invalid or len(sources) != 1:
-            if target:
+            batches.setdefault(source["id"], []).append(job)
+        compatible = len(sources) == 1
+        if turn.get("repeat_message_drafts") and len(sources) > 1 and not invalid:
+            signatures = [
+                [self.outbox.preparation_signature(job) for job in batch]
+                for batch in batches.values()
+            ]
+            compatible = all(all(s is not None for s in batch) for batch in signatures) and all(
+                sorted(batch) == sorted(signatures[0]) for batch in signatures[1:]
+            )
+        if invalid or not compatible:
+            if target and (not turn.get("repeat_message_drafts") or target not in recipients):
+                if turn.get("repeat_message_drafts") and not invalid:
+                    return {**direct, "redirect_drafts": pending}
                 return direct
             return {
                 "recipients": [],
                 "repair_jobs": sorted(received),
                 "reason": "ambiguous",
-                "error": "The final text was retained but not sent: its pending sends do not identify one current message batch. Add an explicit target in the final response header, or send explicit send_message calls with the body. An empty response parks.",
+                "error": "The final text was retained but not sent: its pending sends do not identify one compatible message batch. Use explicit send_message calls for the intended recipients together with the final body, or explicitly redirect to a new recipient. An empty response parks.",
             }
         # An explicit new destination supersedes the pending batch. A header
         # naming a member of this same-body batch retains its other received sends.
         if target and target not in recipients:
-            return direct
+            return {
+                **direct,
+                **({"redirect_drafts": pending} if turn.get("repeat_message_drafts") else {}),
+            }
         return {"recipients": sorted(recipients), "repair_jobs": pending, "reason": "pending-send"}
+
+    def recover_board_handoffs(self):
+        active_jobs = {
+            self.jobs.actor(job).scope
+            for job in self.jobs.states()
+            if job["status"] not in TERMINAL
+        }
+        latest = {t["scope"]: t for t in self.turns()}
+        for card in self.store.current("board.task"):
+            scope = card.get("worker")
+            if (
+                not scope
+                or not card.get("recover_handoff")
+                or card["status"] not in ("running", "submitted")
+            ):
+                continue
+            actor = (
+                Actor(card["owner"])
+                if card["status"] == "submitted"
+                else Actor(card["owner"], scope)
+            )
+            scope = actor.scope
+            turn = latest.get(scope)
+            if (
+                scope in self.active
+                or scope in active_jobs
+                or not turn
+                or turn["status"] != "completed"
+                or self.actor_blocked(actor)
+                or self.agents.retired(actor)
+                or self.ready(actor)
+                or self.inbox.waiting(actor, self.messages.pending(actor))
+            ):
+                continue
+            self.board.recover_handoff(card)
 
     def dispatch(self, actor, turn):
         response = self.store.json(turn["response"])
@@ -1488,6 +1556,8 @@ class Loop:
         target, header = addressed(text) if text else (None, {})
         info = turn.get("context_request")
         message_metadata = {"urgent": bool(header.get("urgent", False))}
+        if turn.get("repeat_message_drafts"):
+            message_metadata["repeat_message_drafts"] = True
         if "supersedes" in header:
             message_metadata["supersedes"] = header["supersedes"]
         if header.get("kind") == "report":
@@ -1909,6 +1979,7 @@ class Loop:
                         "sol",
                     ) and not self.actor_blocked(actor):
                         self.inbox.prepare(actor, busy=actor.scope in self.active)
+                self.recover_board_handoffs()
                 candidates = []
                 for actor in self.scopes():
                     if actor.scope in self.active:
@@ -2021,4 +2092,5 @@ class Loop:
             ],
             "remaining_calls": self.models.allowance(),
             "blocked_actors": [r for a in self.scopes() if (r := self.actor_blocked(a))],
+            "incomplete_handoffs": self.board.incomplete_handoffs(),
         }
