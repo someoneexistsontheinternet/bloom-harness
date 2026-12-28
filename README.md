@@ -13,6 +13,8 @@ progress remain asynchronous, and historical workspaces keep their policy. The
 `--answer-review off` is an explicit fresh-workspace comparison option, not an
 implicit fallback when a review fails. The v4.2 profiler has an Answers view for
 candidate text, change notes, findings and actual assessment/publication receipts.
+The [first live validation](docs/answer-review-validation.md) records a real revision
+exchange, its timing and the remaining coverage limitations.
 
 
 Investigations can now run through an operational task board. `create_task`

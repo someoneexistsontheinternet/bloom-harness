@@ -1322,6 +1322,7 @@ class Loop:
                     "repeat_message_drafts": True,
                     "recover_board_handoff": True,
                     "answer_review_required": self.answer_reviews.enabled(),
+                    "answer_review_epoch": self.answer_reviews.user_epoch(),
                 }
                 self.store.event(
                     "turn.received",

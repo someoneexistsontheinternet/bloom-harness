@@ -44,14 +44,14 @@ class AnswerReviews:
         return bool(row and row["data"]["policy"] == "required")
 
     def user_epoch(self):
-        return next(
-            (
-                r["subject"]
-                for r in reversed(self.store.events("message.prepared"))
-                if r["data"]["sender"] == "user" and r["data"]["recipient"] == "astra"
-            ),
-            None,
-        )
+        # Read the rebuildable projection without materializing every historical
+        # message payload on each scheduler tick.
+        row = self.store.db.execute(
+            "SELECT subject FROM events WHERE kind='message.prepared' "
+            "AND json_extract(data, '$.sender')='user' "
+            "AND json_extract(data, '$.recipient')='astra' ORDER BY seq DESC LIMIT 1"
+        ).fetchone()
+        return row[0] if row else None
 
     def leads(self, origin):
         owners = {a["id"] for a in self.agents.all() if a["role"] == "sol"}
@@ -130,23 +130,26 @@ class AnswerReviews:
         if "findings" in header and not finding:
             raise ValueError("The findings header must attach its exact nonempty text file")
         if finding:
-            if not origin:
-                raise ValueError("Findings must belong to a recorded task")
             raw = self.store.read(finding["source"]).decode()
             if not raw.strip():
                 raise ValueError("The findings record cannot be empty")
-            if actor.branch or self.agents.get(actor)["role"] not in ("sol", "astra"):
-                raise PermissionError("Only the persistent lead shares the answer findings record")
-            if self.agents.get(actor)["role"] == "sol":
-                if recipient != "astra" or actor.agent not in self.leads(origin):
-                    raise PermissionError("Share this task's findings with Astra")
+            # It remains an ordinary authorized attachment when forwarded to
+            # another recipient. Only the lead-to-Astra copy advances the record
+            # used for answer finalization; a fork cannot replace its owner's view.
+            metadata["answer_findings"] = self.store.reference(finding["source"])
+            if (
+                origin
+                and not actor.branch
+                and self.agents.get(actor)["role"] == "sol"
+                and recipient == "astra"
+                and actor.agent in self.leads(origin)
+            ):
                 self.store.event(
                     "answer.findings",
                     origin,
                     {"lead": actor.agent, "source": finding["source"], "message": job["message"]},
                     key="answer-findings:" + job["id"],
                 )
-                metadata["answer_findings"] = self.store.reference(finding["source"])
         if not control:
             if (
                 turn.get("answer_review_required")
@@ -174,6 +177,11 @@ class AnswerReviews:
                 raise ValueError("A proposal uses action: propose and changes: your change note")
             if actor != Actor("astra") or recipient not in self.leads(origin):
                 raise PermissionError("Continuous Astra proposes to a persistent Sol on this task")
+            epoch = turn.get("answer_review_epoch", self.user_epoch())
+            if epoch != self.user_epoch():
+                raise ValueError(
+                    "New user instructions arrived while this candidate was being written"
+                )
             note = self.store.by_key("turn-explained:" + turn["id"])
             changes = control.get("changes") or header.get("explain_self")
             if not changes and note:
@@ -190,7 +198,7 @@ class AnswerReviews:
                 origin,
                 {
                     "lead": recipient,
-                    "epoch": self.user_epoch(),
+                    "epoch": epoch,
                     "turn": turn["id"],
                     "message": job["message"],
                     "body": self.store.put(body, "text/plain"),
@@ -271,10 +279,11 @@ class AnswerReviews:
 
     def pending(self):
         rows = {r["subject"]: r for r in self.store.events("answer.proposed")}
+        epoch = self.user_epoch() if rows else None
         result = []
         for origin, row in rows.items():
             ident = "answer" + str(row["seq"])
-            if row["data"]["epoch"] != self.user_epoch():
+            if row["data"]["epoch"] != epoch:
                 continue
             if self.store.by_key("message-delivered:final_" + ident):
                 continue

@@ -448,3 +448,82 @@ async def test_profiler_links_candidate_assessment_and_exact_publication(tmp_pat
         assert item["assessments"][0]["consumed"]
     finally:
         await close(loop)
+
+
+async def test_findings_fanout_to_own_fork_is_ordinary_delivery(tmp_path):
+    loop = await setup(tmp_path)
+    try:
+        await step(
+            loop,
+            Actor("lead"),
+            [call("fork_self", {"question": "Check supporting evidence."}, "fork")],
+        )
+        branch = loop.store.events("branch.created")[-1]["subject"]
+        path = loop.agents.path(Actor("lead")) / "work/findings.md"
+        path.write_text("Cost, repair and the updated warranty qualification.\n")
+        text = message(
+            "astra", "Updated evidence for both of you.", extra="findings: work/findings.md\n"
+        )
+        await step(
+            loop,
+            Actor("lead"),
+            [
+                call("send_message", {"recipient": "astra"}, "to-astra"),
+                call("send_message", {"recipient": branch}, "to-fork"),
+                final(text),
+            ],
+        )
+        current = loop.answer_reviews.findings("question", "lead")
+        assert loop.store.read(current["data"]["source"]).decode() == path.read_text()
+        assert any(
+            loop.store.read(p["body"]).decode() == text for p in loop.messages.pending(branch)
+        )
+        path.write_text("Further private work for the fork, not yet shared with Astra.\n")
+        await step(
+            loop,
+            Actor("lead"),
+            [
+                final(
+                    message(branch, "Investigate this next.", extra="findings: work/findings.md\n")
+                )
+            ],
+        )
+        assert loop.answer_reviews.findings("question", "lead")["seq"] == current["seq"]
+    finally:
+        await close(loop)
+
+
+async def test_user_change_during_candidate_inference_retains_old_boundary(tmp_path):
+    loop = await setup(tmp_path)
+    original = loop.models.provider.generate
+    try:
+
+        async def intervening(request):
+            loop.messages.deliver(
+                "user",
+                "astra",
+                "Change the original priorities.",
+                message_id="changed-during-inference",
+            )
+            return await original(request)
+
+        loop.models.provider.generate = intervening
+        _, jobs = await step(
+            loop,
+            Actor("astra"),
+            [
+                final(
+                    message(
+                        "lead",
+                        DRAFT,
+                        extra=f"findings: {findings(loop)}\nanswer_review: {{action: propose}}\n",
+                    )
+                )
+            ],
+            allow_failure=True,
+        )
+        assert any("New user instructions" in (j.get("error") or "") for j, _ in jobs)
+        assert not loop.store.events("answer.proposed")
+        assert not loop.messages.pending("user")
+    finally:
+        await close(loop)

@@ -112,6 +112,7 @@ def export():
         "Reuse: build on supported findings with their qualifications; reopen evidence for a concrete gap or a new inference.\n"
         "Completion: keep consequential unanswered parts owned; reconsider unsuccessful approaches and let evidence and user priorities determine readiness.\n"
         "Waiting: empty output parks; real input wakes the actor. No sleep/polling calls or acknowledgement loops.\n"
+        "Finalization: delegated answers need an explicit assessment of the concrete draft; empty output is not agreement.\n"
         "The exact ownership, uncertainty, coordination and stopping guidance follows.\n"
     ]
 
@@ -144,6 +145,21 @@ def export():
     )
 
     patterns = [
+        (
+            "CONCRETE ANSWER REVIEW REQUEST",
+            "src/bloom41/answer_reviews.py",
+            "the message body is the proposed user answer",
+        ),
+        (
+            "UNREVIEWED FINAL ANSWER REPAIR",
+            "src/bloom41/answer_reviews.py",
+            "The final answer needs explicit review by your lead Sol",
+        ),
+        (
+            "IDLE ANSWER REVIEW CHECK",
+            "src/bloom41/loop.py",
+            "Finalization of",
+        ),
         ("IDLE CARD HANDOFF CHECK", "src/bloom41/board.py", "You delivered a report for"),
         (
             "UNSUBMITTED CARD — LEAD ESCALATION",

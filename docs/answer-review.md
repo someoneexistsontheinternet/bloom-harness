@@ -72,8 +72,13 @@ supplied in tool arguments and no model rewrites the accepted text.
 
 - Only continuous Astra proposes/publishes. The chosen persistent Sol must have
   participated in that task, consume the candidate and supply its own assessment.
+- Findings files can be forwarded normally to forks or other recipients. Only
+  the designated lead's copy to Astra advances its authoritative findings revision;
+  a worker forwarding a file cannot replace the persistent lead's record.
 - New shared findings, a newer proposal or a new user instruction cannot inherit
   agreement on the old revision. Astra must consume the assessment before publishing.
+  A proposal's user-instruction boundary is frozen before inference, so directions
+  arriving while the candidate is being written cannot silently authorize it.
 - The content-addressed candidate, not the editable Markdown view, supplies the
   publication bytes. Re-entry/restart preserves accepted message intents and never
   purchases another model response or sends the same answer again automatically.
