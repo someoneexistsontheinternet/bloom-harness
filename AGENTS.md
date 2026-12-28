@@ -53,6 +53,12 @@ latest user corrections over inherited v3/v4 assumptions.
   ordinary independent jobs. Persist the payload before effects; preserve frozen
   tool definitions, role checks, per-job results/cancellation and native history.
   Never infer executable calls from prose or turn the note into semantic approval.
+  Fresh CLI workspaces require substantive Astra message-only turns to include a
+  public explain_self note in the YAML final header, with the actual message in
+  that same response. Record policy before creating identities; preserve old
+  workspaces/turns. Missing note/body repairs bypass timing; empty parking remains
+  valid. Retain received pending-send preparations across tool/repair turns until
+  a delivered message or new user direction, with the same assignment checks.
   Executable batch requests advertise only explain_self; discovered action schemas
   stay in its scoped catalog. Preserve old frozen calling interfaces.
   New executable-batch forks retain the parent's request instruction/catalog prefix;
@@ -109,6 +115,11 @@ latest user corrections over inherited v3/v4 assumptions.
   has its own authorized read scope; Terra is optional for short explicit audits.
   Historical records default to having a Terra context identity. Remote
   model/browser waits release the local tool launch budget, including nested calls.
+  Explicit historical self-forks return an assessment before retiring; blocked
+  checks notify their parent without automatic inference replay. Continuous Astra
+  is guided to use a brief earlier-perspective check while the developing answer
+  can still benefit from feedback. Current Astra decides what to investigate or
+  incorporate; an initial answer need not await this review.
 - Guide substantial work with work/plan.md: task hierarchy, dependencies, owners,
   expected returns and results. Launch ready independent forks together and keep
   integration with the lead. Plans are files, not submission contracts. Each fork

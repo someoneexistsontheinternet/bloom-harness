@@ -318,6 +318,14 @@ explanation and tools_calling entries of {name, arguments}. The explanation shou
 capture observations and why the attempted calls serve the task, in enough detail
 for another agent to understand the turn and continue the work. It has no required
 headings or length limit.
+New CLI workspaces also record a policy requiring a public note on substantive
+Astra message-only turns. These use an `explain_self` string in the ordinary YAML
+addressing header and a nonempty message body in the same final response. The note
+becomes the same immutable `turn.explained` record, without an executable call or
+an extra note-only turn. Missing notes/bodies produce explicit failed delivery
+receipts and direct repair inputs. Empty parking stays valid. Existing workspaces
+and prepared turns keep their policy. This records the model's declared observations
+and purpose; it does not establish semantic adequacy or approve its judgment.
 Executable batch requests expose only explain_self as a native callable function.
 Other discovered tools form its action catalog in the request instructions, while
 dispatch retains their exact frozen definitions. Historical informational schemas

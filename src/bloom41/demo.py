@@ -78,7 +78,7 @@ class DemoProvider:
                 ), "Astra must receive the real supporting result"
                 output = [
                     message(
-                        "---\ntarget: user\n---\nThe checked result is 4. The specialist's real shell calculation and its output reached this review."
+                        "---\ntarget: user\nexplain_self: The specialist supplied the real calculation output; I can now report the checked result.\n---\nThe checked result is 4. The specialist's real shell calculation and its output reached this review."
                     )
                 ]
             else:

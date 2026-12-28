@@ -416,6 +416,7 @@ class Agents:
         review_id=None,
         consultation_id=None,
         task_id=None,
+        report_expected=False,
     ):
         identifier(branch)
         data = self.get(principal)
@@ -447,6 +448,7 @@ class Agents:
                 **({"review_id": review_id} if review_id else {}),
                 **({"consultation_id": consultation_id} if consultation_id else {}),
                 **({"task_id": task_id} if task_id else {}),
+                **({"report_expected": True} if report_expected else {}),
             )
         previous = self.store.latest("branch.created", branch)
         if not previous or "stable_prefix" in previous["data"]:

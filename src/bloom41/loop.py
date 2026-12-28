@@ -34,10 +34,12 @@ class Loop:
         output=None,
         evidence_view=None,
         shadow_threshold=0,
+        message_notes=None,
     ):
         self.store = Store(root)
         try:
             configure(self.store, evidence_view)
+            turn_notes.configure(self.store, message_notes)
         except ValueError:
             self.store.close()
             raise
@@ -457,6 +459,7 @@ class Loop:
                 "checkpoint_turn": selected["id"] if checkpoint else None,
                 "checkpoint_forks": modern,
                 "audit_depth": int(bool(checkpoint)),
+                "report_expected": bool(checkpoint),
             }
             self.store.event("fork.prepared", branch_id, plan, key="fork-prepared:" + job["id"])
         branch = self.agents.fork(
@@ -469,6 +472,7 @@ class Loop:
             include_response=plan["include_response"],
             checkpoint_forks=plan["checkpoint_forks"],
             audit_depth=plan["audit_depth"],
+            report_expected=plan.get("report_expected", False),
         )
         self.messages.deliver(
             actor.scope,
@@ -681,7 +685,13 @@ class Loop:
                 continue
             if any(attention(p) for p in self.messages.pending(actor)):
                 continue
-            if any(o["status"] != "delivered" for o in self.outbox.outcomes(actor)):
+            # Known failures/cancellations remain honest terminal receipts. Their
+            # pending notices above must be consumed; they must not prevent a
+            # later corrected assessment from completing the branch forever.
+            if any(
+                o["status"] in ("pending", "missing", "uncertain")
+                for o in self.outbox.outcomes(actor)
+            ):
                 continue
             if row["data"].get("review_id"):
                 from .task_reviews import TaskReviews
@@ -1294,12 +1304,16 @@ class Loop:
                     "default_recipient": default_target,
                     "context_request": request_context,
                     "requires_explanation": bool(self.agents.get(actor).get("turn_explanations")),
+                    "requires_message_note": turn_notes.message_notes_required(
+                        self.store, self.agents.get(actor)["role"]
+                    ),
                     # Record the policy before inference. Older completed/prepared
                     # turns must not acquire new continuations on restart.
                     "continue_quiet": continue_actions,
                     "continue_staged": continue_actions,
                     "supersession_policy": "explicit",
                     "delivery_receipts": True,
+                    "continue_message_drafts": True,
                 }
                 self.store.event(
                     "turn.received",
@@ -1334,6 +1348,26 @@ class Loop:
                     error=self.jobs.clean(type(exc).__name__ + ": " + str(exc)),
                     budget=isinstance(exc, BudgetExceeded),
                 )
+                branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+                if branch and branch["data"].get("report_expected"):
+                    plan = {"branch": actor.scope, "requester": branch["data"]["parent_scope"]}
+                    if not self.board.reports(plan):
+                        self.messages.deliver(
+                            "system",
+                            plan["requester"],
+                            "Historical check " + actor.scope + " did not return an assessment. "
+                            "Its turn "
+                            + turn["id"]
+                            + " is blocked; original receipts are retained. "
+                            "No automatic retry was purchased. Decide how to continue with the available evidence.",
+                            message_id="checkpoint-failed-" + turn["id"],
+                            kind="tool_result",
+                            metadata={
+                                "origin": turn["origin"],
+                                "urgent": True,
+                                "review_failure": actor.scope,
+                            },
+                        )
             else:
                 self.store.event(
                     "actor.blocked",
@@ -1342,18 +1376,48 @@ class Loop:
                     key=uid("actor-blocked"),
                 )
 
+    def pending_message_notices(self, actor):
+        """Retain received draft instructions across tool/repair turns, not new messages."""
+        view = self.store.projections.setdefault(
+            "pending-message-notices", {"through": 0, "scopes": {}}
+        )
+        for row in self.store.events(after=view["through"]):
+            if row["kind"] == "turn.received":
+                packets = [self.package(ident) for ident in row["data"]["inputs"]]
+                pending = view["scopes"].setdefault(row["subject"], [])
+                if any(p["sender"] == "user" for p in packets):
+                    pending.clear()
+                else:
+                    for p in packets:
+                        if (
+                            p["sender"] in ("tool:send_message", "tool:submit_task")
+                            and p["metadata"].get("required_action") == "final_message"
+                            and p["id"] not in pending
+                        ):
+                            pending.append(p["id"])
+            elif row["kind"] == "message.delivered":
+                packet = self.package(row["subject"])
+                if packet["kind"] == "message" and packet["metadata"].get("sender_job"):
+                    view["scopes"].pop(packet["sender"], None)
+            view["through"] = row["seq"]
+        return [self.package(ident) for ident in view["scopes"].get(actor.scope, [])]
+
     def message_route(self, actor, turn, target, fallback):
         """Resolve received pending sends before applying an unaddressed fallback."""
         packages = [self.package(i) for i in turn["input_ids"]]
         direct = {"recipients": [target or fallback], "reason": "explicit" if target else "default"}
         if any(p["sender"] == "user" for p in packages):
             return direct
-        notices = [
-            p
-            for p in packages
-            if p["sender"] in ("tool:send_message", "tool:submit_task")
-            and p["metadata"].get("required_action") == "final_message"
-        ]
+        notices = (
+            self.pending_message_notices(actor)
+            if turn.get("continue_message_drafts")
+            else [
+                p
+                for p in packages
+                if p["sender"] in ("tool:send_message", "tool:submit_task")
+                and p["metadata"].get("required_action") == "final_message"
+            ]
+        )
         if not notices:
             return direct
         received = {
@@ -1562,7 +1626,14 @@ class Loop:
                 protocol_error,
                 message_id="explain_repair_" + digest(turn["id"].encode())[:24],
                 kind="tool_result",
-                metadata={"origin": turn["origin"]},
+                metadata={
+                    "origin": turn["origin"],
+                    **(
+                        {"urgent": True, "explanation_repair": turn["id"]}
+                        if turn.get("requires_message_note")
+                        else {}
+                    ),
+                },
             )
         if text.strip() and not stale and not protocol_error:
             fallback = (

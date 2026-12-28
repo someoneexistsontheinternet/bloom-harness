@@ -5,6 +5,92 @@ import json
 from .store import atomic, digest, encoded
 
 
+def configure(store, policy):
+    if policy == "cli-default":
+        if store.by_key("message-note-policy") or store.events("agent.created"):
+            return
+        policy = "astra"
+    if policy is None:
+        return
+    if policy not in ("astra", "tools-only"):
+        raise ValueError("Choose astra or tools-only message notes")
+    old = store.by_key("message-note-policy")
+    if old:
+        if old["data"]["policy"] != policy:
+            raise ValueError("This workspace retains its recorded message-note policy")
+        return
+    if store.events("agent.created"):
+        raise ValueError("Select message-note policy when creating a fresh workspace")
+    store.event("turn.note_policy", "workspace", {"policy": policy}, key="message-note-policy")
+
+
+def message_notes_required(store, role):
+    policy = store.by_key("message-note-policy")
+    return role == "astra" and bool(policy and policy["data"]["policy"] == "astra")
+
+
+def record(store, actor, turn, root, data):
+    key = "turn-explained:" + turn["id"]
+    previous = store.by_key(key)
+    if previous:
+        old = previous["data"]
+        if previous["subject"] != actor.scope or {**old, "wait": old.get("wait", False)} != data:
+            raise ValueError("Explanation differs from the recorded declaration")
+        data = old
+    else:
+        store.event("turn.explained", actor.scope, data, key=key)
+    atomic(root / "outbound" / turn["id"] / "explanation.txt", store.read(data["explanation"]))
+    store.expose(data["explanation"], root)
+
+
+def message_note(store, actor, turn, root, clean):
+    from .messages import addressed
+
+    text = store.read(turn["final"]).decode()
+    if not text.strip():
+        return None  # An empty response still parks without another paid turn.
+    _, header = addressed(text)
+    if not turn.get("requires_message_note") and "explain_self" not in header:
+        return None
+    try:
+        note = header.get("explain_self")
+        if not isinstance(note, str) or not note.strip():
+            raise ValueError("A substantive Astra message needs a public explain_self note")
+        lines = text.splitlines()
+        end = next(i for i, line in enumerate(lines[1:], 1) if line.strip() == "---")
+        body = "\n".join(lines[end + 1 :]).strip()
+        if not body:
+            raise ValueError("An explanation header alone is not an outgoing message")
+        record(
+            store,
+            actor,
+            turn,
+            root,
+            {
+                "turn": turn["id"],
+                "origin": turn.get("origin"),
+                "call_id": None,
+                "wait": False,
+                "explanation": store.put(clean(note), "text/plain"),
+                "actions": store.put([]),
+                "format": "message-header",
+            },
+        )
+        return None
+    except (ValueError, TypeError) as exc:
+        error = (
+            str(exc)
+            + ". Nothing was sent. Put explain_self: | with your observations and decision purpose in the YAML header, and the actual message after the closing --- in this same final response. No tool call is needed for a message-only turn. An empty response parks."
+        )
+        store.event(
+            "turn.explanation_rejected",
+            actor.scope,
+            {"turn": turn["id"], "origin": turn.get("origin"), "error": error},
+            key="explanation-rejected:" + turn["id"],
+        )
+        return error
+
+
 def job_id(turn, call):
     return "job_" + digest(encoded([turn["id"], call["call_id"]]))[:24]
 
@@ -37,6 +123,8 @@ def action_calls(store, turn, native_calls):
 
 
 def prepare(store, actor, turn, calls, root, clean):
+    if not calls:
+        return message_note(store, actor, turn, root, clean)
     notes = [c for c in calls if c["name"] == "explain_self"]
     required = turn.get("requires_explanation", False) and bool(calls)
     if not required and not notes:
@@ -136,17 +224,7 @@ def prepare(store, actor, turn, calls, root, clean):
         **({"tools_calling": intended} if declares_tools else {}),
         **({"executable": True} if executable else {}),
     }
-    key = "turn-explained:" + turn["id"]
-    previous = store.by_key(key)
-    if previous:
-        old = previous["data"]
-        if previous["subject"] != actor.scope or {**old, "wait": old.get("wait", False)} != data:
-            raise ValueError("Explanation differs from the recorded declaration")
-        data = old
-    else:
-        store.event("turn.explained", actor.scope, data, key=key)
-    atomic(root / "outbound" / turn["id"] / "explanation.txt", store.read(data["explanation"]))
-    store.expose(data["explanation"], root)
+    record(store, actor, turn, root, data)
     return None
 
 

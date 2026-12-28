@@ -699,8 +699,10 @@ class TaskBoard:
 
     def retirement_ready(self, actor, branch, requested):
         ident = branch.get("consultation_id")
+        origin = None
         if ident:
             plan = self.consult_row(ident)["data"]
+            origin = plan["origin"]
             if self.reports(plan):
                 return True
             text = (
@@ -710,11 +712,23 @@ class TaskBoard:
             )
         elif branch.get("task_id"):
             card = self.store.latest("board.task", branch["task_id"])["data"]
+            origin = card["origin"]
             if card["worker"] != actor.scope:
                 return True
             if card["status"] in ("done", "cancelled", "submitted"):
                 return True
             text = "Your investigation has no reviewed submission. Consult the earlier task perspective, consume its assessment, then submit_task with your report in the final field. Preliminary messages do not close the card. Ask your lead if the assignment should change."
+        elif branch.get("report_expected"):
+            plan = {"branch": actor.scope, "requester": branch["parent_scope"]}
+            if self.reports(plan):
+                return True
+            turn = self.store.latest("turn.state", requested["data"]["turn"])
+            origin = (turn or {}).get("data", {}).get("origin")
+            text = (
+                "Your historical check has no delivered assessment. Put the assessment in your final response addressed to "
+                + branch["parent_scope"]
+                + ". The finish_branch request remains pending; reuse the evidence already read. A tool note alone is not a report."
+            )
         else:
             return True
         self.messages.deliver(
@@ -723,6 +737,10 @@ class TaskBoard:
             text,
             message_id="board-finish-repair-" + str(requested["seq"]),
             kind="tool_result",
-            metadata={"origin": plan["origin"] if ident else card["origin"], "board_repair": True},
+            metadata={
+                "origin": origin,
+                "board_repair": True,
+                **({"urgent": True} if branch.get("report_expected") else {}),
+            },
         )
         return False

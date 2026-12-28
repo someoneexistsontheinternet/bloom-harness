@@ -12,6 +12,7 @@ from .evidence_view import configure
 from .messages import Messages
 from .models import Responses
 from .store import Store, uid
+from . import turn_notes
 
 
 def summary(store):
@@ -87,6 +88,7 @@ async def execute(args):
         output=lambda text: print(text, flush=True),
         evidence_view=args.evidence_view,
         shadow_threshold=args.shadow_threshold,
+        message_notes=args.message_notes or "cli-default",
     )
     browser = browser_service(args, loop.store)
     loop.services["safari"] = browser
@@ -202,6 +204,11 @@ def main():
         help="Explicitly allow trusted scripts when no OS sandbox exists",
     )
     parser.add_argument("--heartbeat", type=float, default=5.0)
+    parser.add_argument(
+        "--message-notes",
+        choices=("astra", "tools-only"),
+        help="Public notes for Astra message-only turns; fresh CLI workspaces default to astra, existing workspaces retain their policy",
+    )
     parser.add_argument(
         "--shadow-threshold",
         type=int,
@@ -366,6 +373,7 @@ def main():
                         asyncio.run(helper_class(browser_root / "workspace").call(args.operation))
                     )
             elif args.command == "init":
+                turn_notes.configure(store, args.message_notes or "cli-default")
                 Agents(store).bootstrap()
                 print(
                     json.dumps(

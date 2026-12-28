@@ -34,6 +34,9 @@ freezes its attachments and requests the next final response, using the existing
 message-draft path without another submission call. Revisions and explicit rerouting
 cannot silently turn that pending preparation into acceptance. It forwards the original assessment unchanged,
 selected evidence and proposed follow-ups. Preliminary messages remain independent.
+New turns retain received preparation notices across intervening tool turns or
+rejected-message repairs. A delivered message or new user instruction ends that
+continuation; it cannot carry a draft into a different assignment.
 The present lead has final authority; accepting a scoped investigation does not
 assert that its proposed explanation is true.
 
@@ -94,6 +97,26 @@ Terra-free fork receives useful inputs directly; `finish_branch` explicitly ends
 a temporary assignment once jobs and reports settle. Ordinary final messages do
 not end a branch, and a genuinely new message can reactivate it. Leaf workers may
 create one ancestral checkpoint audit, not recursively delegate new work.
+New explicit historical forks must return an assessment before retirement. A
+blocked check informs its parent without automatically repeating its purchase.
+Known failed deliveries remain failed receipts; after their notices are consumed,
+a corrected report can settle the branch. Uncertain deliveries still block retirement.
+
+Continuous Astra is guided to consult an earlier task-framing checkpoint once a
+developing answer exists. The short reviewer compares that account and the actual
+investigation with the original purpose, returning useful objections to current
+Astra while work continues. This is general guidance, not a domain checklist or
+a gate delaying an initial user answer. Current Astra decides how to use the feedback.
+
+Fresh CLI workspaces record an `astra` message-note policy. Alongside tool-batch
+`explain_self` notes, substantive Astra message-only responses supply an
+`explain_self: |` string in their final-message YAML header, with the actual body
+after the closing delimiter. Both are recorded from one response. Missing notes
+or note-only headers retain the authored text and request an explicit repair;
+empty parking remains valid. Notes record public observations and decision purpose,
+not proof that the investigation was adequate. `--message-notes tools-only` selects
+the earlier contract at workspace creation. Existing workspaces retain their
+recorded or legacy policy, and historical turns are never reinterpreted.
 
 Accepted memory supports plain Markdown under `entities/`, `L1/`, `L2/` and `L3/`,
 plus legacy `L0.md`/`L1.md`. Exact patches and whole-file edits retain actual editor,

@@ -422,6 +422,12 @@ class Delivery:
                 board_task=branch["data"].get("task_id"),
                 urgent=True,
             )
+        elif (
+            branch
+            and branch["data"].get("report_expected")
+            and recipient == branch["data"]["parent_scope"]
+        ):
+            metadata.update(checkpoint_review=actor.scope, urgent=True)
         if recipient != "user":
             trace = reports.build(self.store, actor, turn, recipient, job["id"])
             branch = self.store.latest("branch.created", recipient)
