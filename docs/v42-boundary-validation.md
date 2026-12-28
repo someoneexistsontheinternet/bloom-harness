@@ -60,3 +60,61 @@ Compared with the preceding run, owner cache percentage rose from 88.556% to 91.
 - audit.json, calls.json, branches.json, comparison.json and original journal/payloads retain timing and outcomes.
 
 The implementation and 600-test check are committed. No evaluation remains active after shutdown. The protected trace is published separately with the existing login and old recordings preserved.
+
+## Unchanged repeat — December 29
+
+At the user's request, `local-20261229_023852_536642` repeats frozen `bda03cd`
+in a fresh workspace. All 204 source files, the exact question, role profiles,
+model settings, evidence policy and browser concurrency match the successful run.
+No expected-answer material or new analytical steering was supplied.
+
+| Measure | Previous run | Repeat |
+|---|---:|---:|
+| First complete answer | 11m00s | 8m39s |
+| Full runner lifetime | 21m55s | 10m06s |
+| Physical model requests | 316 | 293 |
+| Owner calls | 129 | 99 |
+| Owner cache | 91.005% | 90.006% |
+| Uncached owner input | 705,724 | 597,922 |
+| CLI exit | 0 | 0 |
+
+All 293 model requests completed; 376 tool jobs completed and one file read failed.
+The historical reviewer requested a nonexistent local `work/plan.md`. One Astra
+message was rejected for lacking its public note and then repaired; the original
+rejection remains an explicit failure receipt. There were no unsettled purchases,
+unresolved deliveries or unused preparations. All 18 preparations delivered.
+
+The exact answer copy reached Sol and was present in its actual input. All three
+launched cards completed historical consultation, submission and lead acceptance;
+one low-priority intraday follow-up stayed deliberately unlaunched in backlog.
+All eight fork prefixes matched. All 140 opened page leases released and the six
+owned capture windows closed automatically, restoring the original three windows.
+All 26 discovery searches returned candidates. No compaction or shadow promotion
+occurred. The new handoff reminders again did not fire; these live completions do
+not replace the focused tests of that recovery path.
+
+**The stronger answer coverage did not repeat.** November 11 remained unexplained.
+The inspected queries and public contributions did not develop a CoreWeave/sector
+hypothesis; a CoreWeave entry in a saved holdings table was unrelated to that
+explanation. Astra's answer input contained no CoreWeave mention. This is a gap in
+investigation, rather than the disappearance of a developed sector finding.
+
+Separately, the news worker reported that Amazon was expected to build its own
+data centers. That passage and a capital-light-model summary reached Astra's
+final-answer input, but the answer omitted the construction responsibility and
+its capital implication. The fact survived handoff; final synthesis did not
+preserve or develop it. Sol initially returned an empty response after receiving
+the answer, then confirmed it after finishing positioning checks. Neither omission
+produced a correction or user addendum.
+
+This repeat supports the observed delivery, closure and browser cleanup behavior,
+while leaving answer coverage inconsistent. The previous run's 323-second provider
+backoff also makes full-runtime comparisons unsuitable as a pure behavior-speed
+measurement. Two stochastic trials do not establish a reliability rate or show
+that a particular fix caused the content differences.
+
+Exact metadata is in `notes/v42-boundary-repeat/run.json`; its artifact directory
+contains `summary.md`, `comparison.json`, `coverage-audit.json`, receipt audits,
+TXT responses and the v4.2 profiler. The repeat recording is published separately;
+earlier recordings and existing authentication remain intact. No runtime code or
+prompt was changed after observing this result.
