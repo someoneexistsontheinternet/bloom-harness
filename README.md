@@ -117,6 +117,9 @@ empty parking remains valid. Notes record public observations and decision purpo
 not proof that the investigation was adequate. `--message-notes tools-only` selects
 the earlier contract at workspace creation. Existing workspaces retain their
 recorded or legacy policy, and historical turns are never reinterpreted.
+The [fresh FRMI validation](docs/v42-astra-review-validation.md) exercised this
+review and note policy. It improved timing and exposed a useful wording correction,
+but still lost a received first-day sector comparison during final synthesis.
 
 Accepted memory supports plain Markdown under `entities/`, `L1/`, `L2/` and `L3/`,
 plus legacy `L0.md`/`L1.md`. Exact patches and whole-file edits retain actual editor,
