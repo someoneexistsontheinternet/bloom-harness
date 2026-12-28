@@ -167,7 +167,7 @@ async def test_private_scratch_and_read_only_owner_memory_in_real_fork(tmp_path)
 
 async def test_history_uses_exact_prepared_inputs_even_if_renderer_changes(tmp_path, monkeypatch):
     loop = Loop(tmp_path, Scripted({"status": "completed", "output": []}))
-    loop.models.grant(1)
+
     loop.messages.deliver(
         "tool:fixture", "astra", "Exact input", message_id="input", kind="tool_result"
     )
@@ -212,7 +212,7 @@ async def test_legacy_empty_response_resumes_with_original_relative_inputs_and_n
     request, definitions = loop.context.request(actor, [package])
     original_input = loop.context.content(package, legacy_paths=True)
     request["input"][-1] = original_input
-    loop.models.grant(1)
+
     response = await loop.models.call(actor, request, call_id="legacy-turn")
     loop.save_turn(
         {

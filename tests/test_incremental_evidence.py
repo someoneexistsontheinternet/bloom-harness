@@ -22,7 +22,7 @@ async def test_unread_updates_stay_idle_then_join_the_next_evidence_turn(tmp_pat
     provider = Scripted(reply(""))
     loop = Loop(tmp_path, provider)
     actor = Actor(scope)
-    loop.models.grant(1)
+
     job = loop.jobs.submit(actor, "search", {"query": "fixture"})
     try:
         for index in range(3):
@@ -138,7 +138,7 @@ async def test_updates_arriving_during_a_turn_wait_for_one_followup_turn(tmp_pat
 
     provider = Provider()
     loop = Loop(tmp_path, provider)
-    loop.models.grant(2)
+
     actor = Actor("astra")
     job = loop.jobs.submit(actor, "search", {"query": "fixture"})
     loop.messages.deliver("system", "astra", "Consider available evidence", message_id="initial")
@@ -194,7 +194,7 @@ async def test_real_loop_streams_later_sources_and_batches_while_owner_is_busy(t
             return scripted_response(request, reply("")), []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(10)  # Four readers, three owner turns and their timing reviews.
+
     loop.services["safari"] = BrowserService(loop.store, Browser)
     job = loop.jobs.submit(
         Actor("astra"),
@@ -271,7 +271,7 @@ async def test_duplicate_evidence_does_not_emit_another_wake_while_last_reader_w
             return read_reply(request)
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(3)
+
     loop.services["safari"] = BrowserService(loop.store, Pages)
     await loop.jobs.start()
     try:

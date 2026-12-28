@@ -97,7 +97,6 @@ async def execute(args):
     loop.services["safari"] = browser
     try:
         if args.command == "demo":
-            loop.models.grant(40)
             loop.messages.deliver(
                 "user",
                 "astra",
@@ -161,7 +160,22 @@ async def execute(args):
                 loop.stopping = True
                 await runner
         else:
-            result = await loop.run(watch=args.watch, seconds=args.seconds)
+            if args.command == "evaluate":
+                from .evaluation import Evaluation, EvaluationPaused
+
+                evaluation = Evaluation(loop.models, args.calls)
+                try:
+                    result = await evaluation.run(loop.run(watch=args.watch, seconds=args.seconds))
+                except EvaluationPaused:
+                    print(
+                        json.dumps(
+                            {"evaluation": "paused", "work_complete": False, **loop.status()},
+                            indent=2,
+                        )
+                    )
+                    return 3
+            else:
+                result = await loop.run(watch=args.watch, seconds=args.seconds)
             if (
                 result["blocked_actors"]
                 or result["incomplete_handoffs"]
@@ -288,14 +302,17 @@ def main():
         metavar="TURN_ID",
         help="Explicitly stop this recipient's unstarted actions from a recorded turn",
     )
-    budget = sub.add_parser("budget")
-    allowance = budget.add_mutually_exclusive_group(required=True)
-    allowance.add_argument("--calls", type=int)
-    allowance.add_argument("--unlimited", action="store_true")
-    for name in ("run", "chat"):
+    for name in ("run", "chat", "evaluate"):
         run = sub.add_parser(name)
         run.add_argument("--seconds", type=float)
         run.add_argument("--watch", action="store_true")
+        if name == "evaluate":
+            run.add_argument(
+                "--calls",
+                required=True,
+                type=int,
+                help="Operator-only physical-request ceiling for this evaluation",
+            )
     inbox = sub.add_parser("inbox")
     inbox.add_argument("recipient", nargs="?", default="user")
     tools = sub.add_parser("tools")
@@ -320,7 +337,7 @@ def main():
     if args.browser_windows is not None and args.browser_windows < 1:
         parser.error("Browser windows must be positive")
     try:
-        if args.command in ("run", "chat", "demo", "resume"):
+        if args.command in ("run", "chat", "evaluate", "demo", "resume"):
             raise SystemExit(asyncio.run(execute(args)))
         store = Store(args.root)
         try:
@@ -423,16 +440,6 @@ def main():
                         )
                     )
                 )
-            elif args.command == "budget":
-                if args.calls is not None and args.calls < 1:
-                    raise ValueError("Call allowance must be positive")
-                store.event(
-                    "budget.granted",
-                    "workspace",
-                    {"calls": None if args.unlimited else args.calls},
-                    key=uid("grant"),
-                )
-                print("Allowance recorded; no model request started.")
             elif args.command == "deliveries":
                 from .outbox import Outbox
 

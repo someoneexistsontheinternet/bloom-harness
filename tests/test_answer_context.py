@@ -71,7 +71,7 @@ async def test_after_answer_uses_exact_small_context_and_never_buys_preparation_
             )
 
         monkeypatch.setattr(loop.context, "compact", forbidden_compaction)
-        loop.models.grant(1)
+
         await loop.advance(actor, [package])
         turn = loop.turns(actor)[-1]
         assert turn["status"] == "completed" and turn["idle"]
@@ -179,7 +179,7 @@ async def test_long_continuation_and_new_approved_memo_restore_normal_policy(tmp
             actor, [{"role": "user", "content": "later " * 260_000}], key="large-later-work"
         )
         assert loop.context.after_answer(actor, [package]) is None
-        loop.models.grant(1)
+
         assert await loop.context.compact(actor, loop.models, force=True)
         assert loop.context.after_answer(actor, [package]) is None
         request, _ = loop.context.request(actor, [package])

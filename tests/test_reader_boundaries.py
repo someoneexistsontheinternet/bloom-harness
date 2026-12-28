@@ -9,7 +9,7 @@ from bloom41.delivery import Delivery
 from bloom41.evidence import NumberedSource
 from bloom41.jobs import Jobs
 from bloom41.loop import Loop
-from bloom41.models import BudgetExceeded, ModelFailure
+from bloom41.models import ModelFailure
 from bloom41.store import Store
 from test_delivery import done
 from test_models_context import Scripted, reply
@@ -126,7 +126,7 @@ async def test_identical_readers_reuse_one_purchase_across_forks_and_reopen(tmp_
     )
     b = loop.jobs.submit(branch, "extract", a["arguments"])
     args = {"request": "The exact same source and question", "ordinal": 1, "profile": "luna"}
-    loop.models.grant(1)
+
     x, y = await asyncio.gather(
         loop.model_api(Actor("astra"), a, args), loop.model_api(branch, b, args)
     )
@@ -153,7 +153,7 @@ async def test_uncertain_reader_purchase_is_not_retried_by_a_new_job(tmp_path):
 
     provider = Uncertain()
     loop = Loop(tmp_path, provider)
-    loop.models.grant(3)
+
     args = {"request": "Identical source", "ordinal": 1}
     for _ in range(2):
         job = loop.jobs.submit(Actor("astra"), "extract", {"path": "memory/L1.md", "question": "q"})
@@ -167,9 +167,14 @@ async def test_unpurchased_reader_plan_does_not_misattribute_a_later_purchase(tm
     loop = Loop(tmp_path, Scripted())
     first = loop.jobs.submit(Actor("astra"), "extract", {"path": "memory/L1.md", "question": "q"})
     args = {"request": "Same read", "ordinal": 1}
-    with pytest.raises(BudgetExceeded):
+
+    async def interrupt(*args, **kwargs):
+        raise asyncio.CancelledError()
+
+    loop.models.before_purchase = interrupt
+    with pytest.raises(asyncio.CancelledError):
         await loop.model_api(Actor("astra"), first, args)
-    loop.models.grant(1)
+    loop.models.before_purchase = None
     second = loop.jobs.submit(Actor("astra"), "extract", first["arguments"])
     await loop.model_api(Actor("astra"), second, args)
     assert loop.store.events("reader.sources")[0]["data"]["job"] == second["id"]

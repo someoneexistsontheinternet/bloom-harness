@@ -35,7 +35,7 @@ async def test_all_ready_actors_start_and_each_identity_has_only_one_active_turn
         loop.agents.create(name, "sol", "Independent work", principal=Actor("astra"))
     for name in actors:
         loop.messages.deliver("tool:test", name, "Ready", kind="tool_result", message_id=name)
-    loop.models.grant(20)
+
     task = asyncio.create_task(loop.run(seconds=5))
     try:
         await asyncio.wait_for(entered.wait(), 3)
@@ -60,19 +60,20 @@ async def test_all_ready_actors_start_and_each_identity_has_only_one_active_turn
         loop.store.close()
 
 
-async def test_budget_grant_resumes_only_unstarted_turn_and_empty_response_parks(tmp_path):
+async def test_empty_response_parks_without_request_grants(tmp_path):
     provider = Scripted({"status": "completed", "output": []})
     loop = Loop(tmp_path, provider, heartbeat=0.01)
     loop.messages.deliver(
-        "tool:test", "astra", "Evidence", kind="tool_result", message_id="evidence"
+        "tool:test",
+        "astra",
+        "Evidence",
+        kind="tool_result",
+        message_id="evidence",
+        metadata={"urgent": True},
     )
     await loop.run(seconds=2)
-    (blocked,) = loop.turns(Actor("astra"))
-    assert blocked["budget"] and blocked["status"] == "blocked"
-    assert not provider.requests
-    loop.models.grant(1)
-    await loop.run(seconds=2)
-    assert loop.turn(blocked["id"])["status"] == "completed"
+    (turn,) = loop.turns(Actor("astra"))
+    assert turn["status"] == "completed" and turn["idle"]
     assert len(provider.requests) == len(loop.store.events("model.started")) == 1
     assert not loop.messages.pending("astra")
     await loop.run()

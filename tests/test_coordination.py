@@ -65,7 +65,7 @@ async def test_plan_activity_keeps_actual_assignment_and_root_addressee_without_
     )
     loop = Loop(tmp_path, provider)
     actor = worker(loop)
-    loop.models.grant(1)
+
     loop.messages.deliver(
         "user", "astra", "Astra: wait; do no parallel research", message_id="root"
     )
@@ -134,7 +134,7 @@ async def test_direct_terra_request_replies_to_requester_and_preserves_tool_cont
     assert (
         loop.messages.inbox(terra) / "activity-0/message.txt"
     ).read_text() == "Retained activity activity-0"
-    loop.models.grant(2)
+
     await loop.jobs.start()
     try:
         await loop.advance(terra, ready)
@@ -204,7 +204,7 @@ async def test_plain_final_delivers_once_without_preparation_or_sender_acknowled
     provider = Scripted({"status": "completed", "output": [final(body)]})
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     actor = worker(loop)
-    loop.models.grant(1)
+
     loop.messages.deliver("astra", actor.scope, "Report the checked result", message_id="report")
     await loop.jobs.start()
     try:
@@ -239,7 +239,7 @@ async def run(tool, recipient: str, additional_content: dict | None = None):
     """Legacy recipient-only call fixture."""
     return await tool.request("publish_message", recipient=recipient, attachments=[])
 ''')
-    loop.models.grant(2)
+
     loop.messages.deliver("astra", actor.scope, "Return useful findings", message_id="assignment")
     await loop.advance(actor, loop.ready(actor))
     (job,) = [j for j in loop.jobs.states() if j["name"] != "explain_self"]
@@ -273,7 +273,7 @@ async def test_terra_final_escalation_honors_target_without_forwarding_another_i
     provider = Scripted({"status": "completed", "output": [final(body)]})
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     actor = worker(loop)
-    loop.models.grant(1)
+
     loop.messages.deliver("user", actor.scope, "Private assignment", message_id="original")
     loop.request_contexts()
     await loop.jobs.start()

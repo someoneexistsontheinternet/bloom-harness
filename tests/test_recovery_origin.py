@@ -17,7 +17,7 @@ async def test_recovery_only_turn_retains_inspected_origin_without_rebuying_fail
     provider = InterruptedOnce()
     loop = Loop(tmp_path, provider)
     actor = Actor("astra")
-    loop.models.grant(3)
+
     try:
         loop.messages.deliver("user", "astra", "Original objective", message_id="question")
         await loop.advance(actor, [loop.package("question")])

@@ -21,7 +21,7 @@ async def test_single_fork_completion_wakes_parent_before_any_branch_report(tmp_
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     owner = Actor("researcher")
     loop.agents.create(owner.agent, "sol", "Own the investigation", principal=Actor("astra"))
-    loop.models.grant(2)
+
     loop.messages.deliver(
         "astra", owner.scope, "Check two independent parts", message_id="assignment"
     )
@@ -147,7 +147,7 @@ async def test_lead_progresses_while_a_fork_runs_then_joins_both_under_one_ident
             return scripted_response(request, {"status": "completed", "output": output}), []
 
     loop = Loop(tmp_path, Provider(), heartbeat=0.01, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(30)
+
     # Preexisting domain owner: creation must reuse its identity and tools.
     loop.agents.create(
         "researcher", "sol", "Own the complete investigation", principal=Actor("astra")

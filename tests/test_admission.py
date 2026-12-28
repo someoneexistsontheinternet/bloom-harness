@@ -5,7 +5,8 @@ import pytest
 
 from bloom41.agents import Actor
 from bloom41.loop import Loop
-from bloom41.models import BudgetExceeded, Models
+from bloom41.models import Models
+from bloom41.evaluation import Evaluation, EvaluationPaused
 from bloom41.store import Store
 from test_models_context import Scripted, reply
 
@@ -26,7 +27,6 @@ async def test_distinct_models_overlap_and_cancellation_does_not_hold_other_call
     store = Store(tmp_path)
     provider = Provider()
     models = Models(store, provider)
-    models.grant(10)
 
     def submit(name, profile, purpose="agent"):
         return asyncio.create_task(
@@ -63,7 +63,7 @@ async def test_distinct_models_overlap_and_cancellation_does_not_hold_other_call
         store.close()
 
 
-async def test_overlapping_requests_do_not_overspend_the_call_allowance(tmp_path):
+async def test_evaluation_gate_counts_overlapping_purchases_and_drains_them(tmp_path):
     entered, release = asyncio.Event(), asyncio.Event()
 
     class Provider(Scripted):
@@ -77,22 +77,28 @@ async def test_overlapping_requests_do_not_overspend_the_call_allowance(tmp_path
     store = Store(tmp_path)
     provider = Provider()
     models = Models(store, provider)
-    models.grant(3)
+    evaluation = Evaluation(models, 3)
     tasks = [
         asyncio.create_task(models.call(Actor("astra"), {"input": []}, call_id=f"call-{n}"))
         for n in range(8)
     ]
+    run = asyncio.create_task(evaluation.run(asyncio.gather(*tasks)))
     try:
         await asyncio.wait_for(entered.wait(), timeout=5)
-        assert len(store.events("model.started")) == 3 and models.allowance() == 0
+        await asyncio.wait_for(evaluation.exhausted.wait(), timeout=5)
+        assert len(store.events("model.started")) == 3 and evaluation.remaining() == 0
+        assert not run.done()
         assert not store.events("model.completed")
         release.set()
-        results = await asyncio.gather(*tasks, return_exceptions=True)
-        assert sum(isinstance(result, BudgetExceeded) for result in results) == 5
+        with pytest.raises(EvaluationPaused):
+            await asyncio.wait_for(run, timeout=5)
+        assert len(store.events("evaluation.waiting")) == 5
         assert len(provider.requests) == len(store.events("model.completed")) == 3
         assert not store.events("model.failed")
     finally:
         release.set()
+        run.cancel()
+        await asyncio.gather(run, return_exceptions=True)
         await asyncio.gather(*tasks, return_exceptions=True)
         store.close()
 

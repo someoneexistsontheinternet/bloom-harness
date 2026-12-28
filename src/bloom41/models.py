@@ -12,7 +12,7 @@ import time
 
 import httpx
 
-from .store import digest, encoded, uid
+from .store import digest, encoded
 from .tokens import count
 
 
@@ -71,10 +71,6 @@ def completion(store, call_id):
         (row for ident in reversed(attempts) if (row := store.by_key("model-completed:" + ident))),
         None,
     )
-
-
-class BudgetExceeded(RuntimeError):
-    pass
 
 
 def final_text(response):
@@ -296,6 +292,7 @@ class Models:
     def __init__(self, store, provider):
         self.store = store
         self.provider = provider
+        self.before_purchase = None
         self.inflight = {}
         from .reader_watch import ReaderLimits
 
@@ -309,11 +306,6 @@ class Models:
     async def aclose(self):
         if close := getattr(self.provider, "aclose", None):
             await close()
-
-    def grant(self, calls):
-        if calls is not None and (type(calls) is not int or calls < 1):
-            raise ValueError("Grant a positive call allowance or explicitly unlimited")
-        return self.store.event("budget.granted", "workspace", {"calls": calls}, key=uid("grant"))
 
     def recover(self):
         """Call only after acquiring the exclusive runner lock."""
@@ -333,12 +325,6 @@ class Models:
                     },
                     key="model-failed:" + ident,
                 )
-
-    def allowance(self):
-        grants = self.store.events("budget.granted")
-        if any(g["data"]["calls"] is None for g in grants):
-            return None
-        return sum(g["data"]["calls"] for g in grants) - len(self.store.events("model.started"))
 
     def prepare(self, request, *, purpose="agent", profile=None):
         body = dict(request)
@@ -415,7 +401,7 @@ class Models:
                             call_id,
                             {
                                 "previous": attempt_id,
-                                "reason": "Retry hint exceeds remaining budget or job was cancelled",
+                                "reason": "Retry delay exceeds the operation deadline or job was cancelled",
                                 "delay": delay,
                             },
                             key="model-retry-skipped:" + attempt_id,
@@ -498,11 +484,10 @@ class Models:
         estimate = count(encoded(visible(body)).decode())
         if estimate > 1_000_000 - 32768:
             raise ValueError("Request exceeds the configured 1M window; originals retained")
-        # No await separates the allowance check from the durable purchase intent.
-        # Independent calls can overlap without overspending the single runner's budget.
-        allowance = self.allowance()
-        if allowance is not None and allowance <= 0:
-            raise BudgetExceeded("No model call allowance remains")
+        if self.before_purchase is not None:
+            await self.before_purchase(
+                actor, body, call_id=call_id, purpose=purpose, profile=profile, origin=origin
+            )
         self.store.event(
             "model.started",
             actor.scope,

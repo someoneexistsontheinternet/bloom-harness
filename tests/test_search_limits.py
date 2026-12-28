@@ -53,7 +53,7 @@ async def test_short_discovery_is_valid_and_does_not_pad_or_buy_extra_readers(tm
 
     provider = Provider()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+
     loop.services["safari"] = BrowserService(loop.store, Browser)
     await loop.jobs.start()
     try:

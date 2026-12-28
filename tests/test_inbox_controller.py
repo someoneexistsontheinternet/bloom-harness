@@ -41,7 +41,7 @@ async def decide(loop, actor, disposition="deliver", *, text=None):
         else f"---\ntarget: {actor.scope}\ndisposition: {disposition}\n---\nA timing reason."
     )
     loop.models.provider.result = {"status": "completed", "output": [final(body)]}
-    loop.models.grant(1)
+
     await loop.advance(terra, packets)
     return packets[0], loop.store.by_key("inbox-decision:" + packets[0]["id"])["data"]
 
@@ -231,7 +231,7 @@ async def test_urgent_bypass_and_late_decision_cannot_hold_newer_work(tmp_path):
             "status": "completed",
             "output": [final("---\ndisposition: stage\n---\nStale reason")],
         }
-        loop.models.grant(1)
+
         await loop.advance(terra, review)
         update(loop, actor, "later")
         loop.inbox.prepare(actor)
@@ -347,7 +347,7 @@ async def test_real_loop_stages_background_then_new_tool_input_wakes_without_tim
     loop.messages.deliver(
         "tool:first", actor.scope, "first-result", message_id="first", kind="tool_result"
     )
-    loop.models.grant(5)
+
     try:
         result = await loop.run(seconds=3)
         assert not result["blocked_actors"]
@@ -382,7 +382,7 @@ async def test_failed_timing_purchase_releases_owner_without_replay(tmp_path):
     loop.agents.create("lead", "sol", "Handle message", principal=Actor("astra"))
     actor = Actor("lead")
     update(loop, actor)
-    loop.models.grant(5)
+
     try:
         await loop.run(seconds=2)
         assert len(loop.messages.pending("user")) == 1
@@ -406,7 +406,7 @@ async def test_decision_persisted_before_history_replays_without_second_purchase
     loop.inbox.prepare(actor)
     terra = loop.agents.terra(actor)
     packets = loop.ready(terra)
-    loop.models.grant(1)
+
     loop.models.provider.result = {
         "status": "completed",
         "output": [final("---\ndisposition: stage\n---\nNo separate response needed.")],
@@ -479,7 +479,7 @@ async def test_timing_tools_are_rejected_and_foreign_terra_cannot_decide(tmp_pat
             "status": "completed",
             "output": [call("search", {"query": "Do not execute this"}, "search")],
         }
-        loop.models.grant(1)
+
         await loop.advance(terra, packets)
         assert not loop.jobs.states() and loop.ready(actor)
         assert (
@@ -515,7 +515,7 @@ async def test_stalled_review_does_not_block_owner_and_late_stage_is_ignored(tmp
     clock = [1000.0]
     loop.inbox.clock = lambda: clock[0]
     update(loop, Actor("lead"))
-    loop.models.grant(5)
+
     runner = asyncio.create_task(loop.run(seconds=3))
     try:
         await asyncio.wait_for(began.wait(), 1)
@@ -610,7 +610,7 @@ async def test_missing_message_body_wakes_sender_and_delivers_frozen_draft(tmp_p
     evidence = loop.agents.path(actor) / "work/evidence.txt"
     evidence.write_text("Original selected evidence")
     update(loop, actor, urgent=True)
-    loop.models.grant(4)
+
     try:
         await loop.advance(actor, loop.ready(actor))
         await loop.jobs.start()
@@ -668,7 +668,7 @@ async def test_fork_timing_reviews_run_independently(tmp_path):
     for actor in (first, second):
         update(loop, actor, actor.scope)
         loop.inbox.prepare(actor)
-    loop.models.grant(2)
+
     terra_first = loop.agents.terra(first)
     terra_second = loop.agents.terra(second)
     task = asyncio.create_task(loop.advance(terra_first, loop.ready(terra_first)))

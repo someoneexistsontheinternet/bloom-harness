@@ -93,7 +93,7 @@ class Conversation:
 async def test_common_loop_delivers_real_command_evidence_then_stays_idle(tmp_path):
     provider = Conversation()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(40)
+
     loop.messages.deliver(
         "user", "astra", "Please check 2+2 using a specialist.", message_id="question"
     )
@@ -224,7 +224,7 @@ async def test_same_identity_fork_uses_exact_seed_and_returns_isolated_work(tmp_
 
     provider = Forks()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(40)
+
     loop.agents.create("worker", "sol", "Inspect retained evidence", principal=Actor("astra"))
     parent_source = loop.agents.path("worker") / "work/original.txt"
     parent_source.write_text("original source")
@@ -277,7 +277,7 @@ async def test_new_owner_input_supersedes_unstarted_write(tmp_path):
 
     provider = Steering()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(20)
+
     loop.messages.deliver("user", "astra", "Write a file.", message_id="original")
     result = await loop.run(seconds=8)
     assert not [t for t in result["turns"] if t["status"] == "blocked"], result
@@ -295,7 +295,7 @@ async def test_restart_reuses_completed_owner_response_before_dispatch(tmp_path,
 
     provider = DemoProvider()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(40)
+
     loop.messages.deliver("user", "astra", "Check the arithmetic.", message_id="question")
     dispatch = loop.dispatch
 
@@ -391,7 +391,7 @@ async def test_failed_purchase_parks_until_explicit_operator_resume(tmp_path):
 
     provider = Interrupted()
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(10)
+
     loop.messages.deliver("user", "astra", "Original question", message_id="question")
     result = await loop.run(seconds=3)
     assert [t for t in result["turns"] if t["status"] == "blocked"]
@@ -443,7 +443,7 @@ async def test_shutdown_records_terminal_receipts_for_tool_model_consultations(t
             await asyncio.Event().wait()
 
     loop = Loop(tmp_path, Pending(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+
     (loop.agents.path("astra") / "tools/consult.py").write_text('''async def run(tool):
     """Consult a reader while retaining the owning job."""
     return await tool.model("Check this fixture")

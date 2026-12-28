@@ -109,7 +109,7 @@ async def test_reading_dedup_uses_actual_working_view_and_resets_after_compactio
         assert "already included" not in json.dumps(request["input"][-1])
         other = await send(loop, owner, "same-turn", body)
         # Compaction drops the old preview; a later explicit transfer must show it again.
-        loop.models.grant(1)
+
         assert await loop.context.compact(astra, loop.models, force=True)
         request, _ = loop.context.request(astra, [second, other])
         assert json.dumps(request["input"]).count("Reading summary:") == 1

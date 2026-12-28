@@ -53,7 +53,7 @@ def setup(tmp_path, *outputs):
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
     # These tests isolate owner turn continuation, not optional user-context gathering.
     loop.next_tick = float("inf")
-    loop.models.grant(len(outputs))
+
     (loop.agents.path(Actor("astra")) / "work/plan.md").write_text("pending")
     loop.messages.deliver("user", "astra", "Send the ready result", message_id="question")
     return loop, provider
@@ -159,7 +159,7 @@ async def test_restart_reuses_finished_edit_and_continuation_receipt(tmp_path):
     provider = Sequence([final("---\ntarget: user\n---\nFinished after restart.")])
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
     loop.next_tick = float("inf")
-    loop.models.grant(1)
+
     try:
         await loop.run(seconds=5)
         assert len(first.requests) == len(provider.requests) == 1

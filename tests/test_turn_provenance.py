@@ -474,7 +474,7 @@ async def test_actual_turn_repairs_envelope_once_without_replaying_actions(tmp_p
         }
     )
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(3)
+
     owner = Actor("astra")
     loop.messages.deliver("user", "astra", "Write a checked file once", message_id="question")
     await loop.jobs.start()
@@ -533,7 +533,7 @@ async def test_reader_receives_broader_objective_and_preserves_it_with_reading(t
         "Explain the financial mechanism and material conditions, not just the announcement."
     )
     loop.messages.deliver("user", "astra", objective, message_id="question")
-    loop.models.grant(1)
+
     dispatch(
         loop,
         owner,

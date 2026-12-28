@@ -31,7 +31,7 @@ async def test_user_task_wins_over_late_input_in_either_order(tmp_path, sender, 
     loop = Loop(tmp_path, provider)
     owner = Actor("astra")
     loop.agents.create("lead", "sol", "Research the question", principal=owner)
-    loop.models.grant(3)
+
     loop.messages.deliver("user", "astra", "Earlier objective", message_id="old")
     await loop.advance(owner, loop.ready(owner))
     if not user_first:
@@ -73,7 +73,7 @@ async def test_latest_user_direction_follows_delegation_into_a_mixed_inbox(tmp_p
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     owner, lead = Actor("astra"), Actor("lead")
     loop.agents.create("lead", "sol", "Own the comparison", principal=owner)
-    loop.models.grant(2)
+
     await loop.jobs.start()
     try:
         background(loop, "lead")
@@ -103,7 +103,7 @@ async def test_latest_user_direction_follows_delegation_into_a_mixed_inbox(tmp_p
 async def test_old_draft_does_not_follow_a_new_answer_to_the_same_recipient(tmp_path):
     owner = Actor("astra")
     loop = Loop(tmp_path, Scripted(reply("New answer")), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+
     await loop.jobs.start()
     try:
         (loop.agents.path(owner) / "work/old.txt").write_text("Earlier attachment")

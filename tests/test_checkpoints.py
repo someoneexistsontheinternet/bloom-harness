@@ -14,7 +14,7 @@ from test_turn_provenance import dispatch
 
 async def decision(loop, actor, ident, body, response, *, origin=None):
     loop.models.provider.result = response
-    loop.models.grant(1)
+
     loop.messages.deliver(
         "user", actor.scope, body, message_id=ident, metadata={"origin": origin} if origin else {}
     )

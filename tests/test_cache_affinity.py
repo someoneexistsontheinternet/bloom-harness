@@ -23,7 +23,7 @@ async def test_parallel_forks_share_affinity_keep_thread_identity_and_reuse_one_
     provider.headers = lambda: {"Authorization": "Bearer fixture"}
     store = Store(tmp_path)
     models = Models(store, provider)
-    models.grant(4)
+
     original = {"model": "fixture", "instructions": "Unchanged", "input": []}
     actors = [Actor("sol"), Actor("sol", "one"), Actor("sol", "two"), Actor("other")]
     try:
@@ -55,7 +55,7 @@ async def test_parallel_forks_share_affinity_keep_thread_identity_and_reuse_one_
 
     store = Store(tmp_path)
     models = Models(store, provider)
-    models.grant(1)
+
     try:
         await models.call(Actor("sol"), original, call_id="after-restart")
         assert store.by_key("model-started:after-restart")["data"]["routing"] == owner_route
@@ -75,7 +75,7 @@ async def test_enabling_affinity_does_not_rewrite_or_rebuy_legacy_receipts(tmp_p
     provider.headers = lambda: {}
     store = Store(tmp_path)
     models = Models(store, provider)
-    models.grant(2)
+
     request = {"model": "fixture", "input": []}
     try:
         before = await models.call(Actor("sol"), request, call_id="old")
@@ -102,7 +102,7 @@ async def test_pools_are_scoped_to_auth_owner_and_openai_does_not_get_codex_head
     provider.headers = lambda: {"Authorization": "Bearer first-fixture"}
     store = Store(tmp_path)
     models = Models(store, provider)
-    models.grant(2)
+
     try:
         await models.call(Actor("sol"), {"input": []}, call_id="a")
         provider.headers = lambda: {"Authorization": "Bearer second-fixture"}
@@ -127,7 +127,7 @@ async def test_reader_ordinal_comparison_preserves_recorded_affinity(tmp_path, m
     provider = Responses(transport=httpx.MockTransport(handle))
     provider.headers = lambda: {}
     loop = Loop(tmp_path, provider)
-    loop.models.grant(1)
+
     actor = Actor("astra")
     job = loop.jobs.submit(actor, "extract", {"path": "memory/L1.md", "question": "q"})
     args = {"request": "Identical source", "ordinal": 1}

@@ -24,6 +24,7 @@ import sys
 from bloom41.agents import Actor, resource_directory
 from bloom41.evidence import NumberedSource, READER_INSTRUCTION
 from bloom41.models import Models, Responses, final_text
+from bloom41.evaluation import Evaluation
 from bloom41.store import Store, atomic, digest, encoded, now
 from bloom41.tool import file_media
 
@@ -188,7 +189,7 @@ async def execute(destination, provider):
         raise ValueError(
             "This experiment already started; inspect receipts instead of repurchasing"
         )
-    models.grant(len(manifest["samples"]))
+    evaluation = Evaluation(models, len(manifest["samples"]))
     cases = {case["id"]: case for case in protocol["cases"]}
     for sample in manifest["samples"]:
         expected = store.json(manifest["templates"][sample["case"]])
@@ -214,13 +215,15 @@ async def execute(destination, provider):
     async def one(sample):
         case = cases[sample["case"]]
         try:
-            response = await models.call(
-                Actor("reader-evaluation"),
-                store.json(sample["request"]),
-                call_id=sample["id"],
-                purpose="effort_ablation",
-                profile="luna",
-                origin=sample["case"],
+            response = await evaluation.run(
+                models.call(
+                    Actor("reader-evaluation"),
+                    store.json(sample["request"]),
+                    call_id=sample["id"],
+                    purpose="effort_ablation",
+                    profile="luna",
+                    origin=sample["case"],
+                )
             )
         except Exception as exc:
             packet = {

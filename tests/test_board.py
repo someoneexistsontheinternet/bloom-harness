@@ -13,7 +13,7 @@ from test_models_context import Scripted
 
 async def drive(loop, actor, output, *, allow_failure=False):
     loop.models.provider.result = {"status": "completed", "output": output}
-    loop.models.grant(1)
+
     await loop.advance(actor, loop.ready(actor))
     turn = loop.turns(actor)[-1]
     assert turn["status"] == "completed", turn

@@ -120,7 +120,7 @@ async def test_sol_compaction_dedups_references_and_later_full_reviews_across_re
         packets = [accept(loop, actor, f"direction-{n}", values) for n in range(3)]
         old_packets = [encoded(p) for p, _ in packets]
         before = loop.context.history(actor)
-        loop.models.grant(1)
+
         assert await loop.context.compact(actor, loop.models, force=True)
         snap = loop.context.snapshot(actor)
         prefix = loop.store.json(snap["data"]["prefix"])

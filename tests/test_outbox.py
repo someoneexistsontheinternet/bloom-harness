@@ -34,7 +34,7 @@ async def test_pending_and_delivered_updates_are_retained_once_without_body_echo
         (pending,) = loop.outbox.outcomes(actor)
         assert pending["status"] == "pending"
         frozen = loop.context.snapshot(actor)["data"]["prefix"]
-        loop.models.grant(1)
+
         loop.models.provider.result = reply("")
         loop.messages.deliver("user", "astra", "Please continue", message_id="followup")
         await loop.advance(actor, loop.ready(actor))
@@ -79,7 +79,6 @@ async def test_suppression_before_job_creation_is_visible_to_the_author(tmp_path
     loop = Loop(tmp_path, Stop())
     actor = Actor("astra")
     try:
-        loop.models.grant(1)
         loop.messages.deliver("user", "astra", "Question", message_id="question")
         await loop.advance(actor, loop.ready(actor))
         assert not loop.jobs.states()

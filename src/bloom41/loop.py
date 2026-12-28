@@ -14,7 +14,7 @@ from .delivery import Delivery
 from .jobs import Jobs, TERMINAL
 from .inbox import Inbox, attention
 from .messages import Messages, addressed
-from .models import BudgetExceeded, ModelFailure, Models, final_text
+from .models import ModelFailure, Models, final_text
 from .reader_watch import ReaderReviews
 from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
@@ -1205,7 +1205,7 @@ class Loop:
                     error=None,
                 )
             elif not self.store.by_key("model-started:" + turn["id"]):
-                self.save_turn(turn, status="prepared", error=None, budget=False)
+                self.save_turn(turn, status="prepared", error=None)
             else:
                 self.save_turn(turn, status="abandoned", resolution=row["key"])
                 abandoned.append(turn["id"])
@@ -1355,7 +1355,6 @@ class Loop:
                     turn,
                     status="blocked",
                     error=self.jobs.clean(type(exc).__name__ + ": " + str(exc)),
-                    budget=isinstance(exc, BudgetExceeded),
                 )
                 branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
                 if branch and branch["data"].get("report_expected"):
@@ -2031,17 +2030,6 @@ class Loop:
                     if self.actor_blocked(actor):
                         continue
                     turns = self.turns(actor)
-                    for blocked_turn in turns:
-                        if (
-                            blocked_turn["status"] == "blocked"
-                            and blocked_turn.get("budget")
-                            and not self.store.by_key("model-started:" + blocked_turn["id"])
-                            and self.models.allowance() != 0
-                        ):
-                            self.save_turn(
-                                blocked_turn, status="prepared", error=None, budget=False
-                            )
-                    turns = self.turns(actor)
                     if any(t["status"] == "blocked" for t in turns):
                         continue
                     unsettled = next(
@@ -2134,7 +2122,6 @@ class Loop:
                 {k: j.get(k) for k in ("id", "agent", "branch", "name", "status", "error")}
                 for j in self.jobs.states()
             ],
-            "remaining_calls": self.models.allowance(),
             "blocked_actors": [r for a in self.scopes() if (r := self.actor_blocked(a))],
             "incomplete_handoffs": self.board.incomplete_handoffs(),
             "incomplete_answer_reviews": self.answer_reviews.pending(),

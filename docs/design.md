@@ -470,7 +470,10 @@ Actor scheduling prioritizes owner instructions and runnable owners/forks ahead
 of optional monitoring, with periodic oldest-work service. Model API calls have
 no global or per-profile concurrency-slot limit. Duplicate callers for one request
 ID are serialized for receipt reuse; independent requests start immediately after
-the call-allowance check and durable purchase intent. Every ready actor may start,
+the durable purchase intent. Ordinary execution has no request-count quota. Only
+an explicitly selected evaluation attaches a physical-purchase controller; exhaustion
+stops that driver after accepted purchases settle, without agent-facing budget errors.
+Every ready actor may start,
 with one active turn per identity. Local tool launches retain a small budget;
 model/browser waits release it even inside nested tools. This is not a model slot
 gate or a hard process count: external completions may overlap. An accepted request is never silently

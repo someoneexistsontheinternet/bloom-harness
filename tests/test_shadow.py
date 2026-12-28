@@ -78,7 +78,7 @@ def setup(loop):
         ],
         key="bulky-tool",
     )
-    loop.models.grant(8)
+
     return actor
 
 

@@ -55,7 +55,7 @@ async def test_parallel_stateless_recall_reuses_exact_shards_across_journal_chur
     notes(store, 12)
     provider = Selector()
     models = Models(store, provider)
-    models.grant(30)
+
     recall = MemoryRecall(store, shard_tokens=150)
     try:
         a = await recall.scan(Actor("astra"), "cobalt", models, job_id="first", origin="question")
@@ -98,7 +98,7 @@ async def test_timeout_retains_partial_results_and_replay_does_not_repurchase(tm
     notes(store, 8)
     provider = Selector(slow=True)
     models = Models(store, provider)
-    models.grant(20)
+
     recall = MemoryRecall(store, timeout=0.025, shard_tokens=128)
     try:
         result = await recall.scan(Actor("astra"), "cobalt", models, job_id="timeout")
@@ -119,7 +119,7 @@ async def test_empty_memory_skips_purchase_and_cross_owner_private_profiles_are_
     agents.bootstrap()
     provider = Selector()
     models = Models(store, provider)
-    models.grant(5)
+
     recall = MemoryRecall(store)
     try:
         empty = await recall.scan(Actor("astra"), "Earlier work", models, job_id="empty")
@@ -152,7 +152,7 @@ async def test_empty_memory_skips_purchase_and_cross_owner_private_profiles_are_
 async def test_context_ceiling_is_explicit_and_trace_api_enforces_raw_privacy(tmp_path):
     loop = Loop(tmp_path, Selector())
     notes(loop.store, 1)
-    loop.models.grant(3)
+
     try:
         result = await MemoryRecall(loop.store).scan(
             Actor("astra"), "cobalt", loop.models, job_id="small", available_tokens=1

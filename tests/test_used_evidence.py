@@ -27,8 +27,6 @@ def setup(path, *outputs):
         path, provider, evidence_view="used-markdown", trusted_tools=sys.platform != "darwin"
     )
     loop.next_tick = float("inf")
-    if outputs:
-        loop.models.grant(len(outputs))
     loop.agents.create("lead", "sol", "Investigate the design", principal=Actor("astra"))
     return loop, provider
 
@@ -367,7 +365,7 @@ async def test_actual_context_inheritance_and_compaction_restore_missing_detail(
         child_request, _ = loop.context.request(child, [inherited])
         assert json.dumps(child_request["input"]).count("customer constructs") == 1
         loop.models.provider = Scripted()
-        loop.models.grant(1)
+
         assert await loop.context.compact(astra, loop.models, force=True)
         restored, _ = loop.context.request(astra, [second])
         assert "customer constructs" in json.dumps(restored["input"][-1])

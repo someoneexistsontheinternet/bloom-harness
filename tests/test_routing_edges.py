@@ -21,7 +21,7 @@ async def test_direct_urls_need_a_reading_question_but_no_discovery_query(tmp_pa
     provider = Provider()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     loop.services["safari"] = BrowserService(loop.store, Pages)
-    loop.models.grant(1)
+
     await loop.jobs.start()
     try:
         args = {"question": "Actual reading question", "urls": ["https://example.test/1"]}
@@ -79,7 +79,7 @@ async def test_explicit_context_recipient_alias_does_not_schedule_a_duplicate_se
         }
     )
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+
     loop.messages.deliver(
         "system",
         "terra-astra",

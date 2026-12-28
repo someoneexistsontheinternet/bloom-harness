@@ -127,7 +127,7 @@ def test_memory_view_survives_restart_and_excludes_other_owner_private_files(tmp
 async def test_compaction_sees_current_memory_and_keeps_it_after_rebuild(tmp_path, branch):
     loop = Loop(tmp_path, Scripted(reply("Preserve the current commitments.")))
     owner = Actor("astra")
-    loop.models.grant(1)
+
     try:
         publish(loop, owner, "Frozen A", "a")
         request, tools = loop.context.request(owner, [])

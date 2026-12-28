@@ -118,7 +118,7 @@ async def test_maintenance_and_old_reader_restore_preserve_purchases_and_reindex
     store = Store(tmp_path)
     provider = Scripted(reply(source()))
     models = Models(store, provider)
-    models.grant(1)
+
     value = await models.call(Actor("astra"), request(), call_id="one")
     original = store.events("model.completed")[0]
     try:

@@ -52,7 +52,7 @@ async def test_selected_detail_upgrades_summary_dedups_and_survives_restart(tmp_
         assert json.dumps(req["input"]).count("EXACT PASSAGE") == 1
         assert loop.delivery.path(astra, ident).read_bytes() == value.data
         assert not loop.store.events("model.started")
-        loop.models.grant(1)
+
         assert await loop.context.compact(astra, loop.models, force=True)
         req, _ = loop.context.request(astra, [again])
         assert "EXACT PASSAGE" in json.dumps(req["input"][-1])

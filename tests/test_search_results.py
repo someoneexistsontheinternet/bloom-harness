@@ -113,7 +113,7 @@ async def test_completed_reading_moves_fork_lead_astra_with_no_new_model_calls(t
     private = loop.store.put(b"Unrelated private material", "text/plain")
     loop.store.expose(private, loop.agents.path(child))
     question = "What was announced, and what remains unconfirmed?"
-    loop.models.grant(1)
+
     await loop.jobs.start()
     try:
         job = loop.jobs.submit(
@@ -226,7 +226,7 @@ async def test_result_identity_tracks_observation_but_does_not_repurchase_identi
             return read_reply(request)
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(2)
+
     loop.services["safari"] = BrowserService(loop.store, Pages)
     await loop.jobs.start()
     try:
@@ -316,7 +316,7 @@ async def test_image_and_partial_readings_keep_their_actual_coverage(tmp_path, k
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     path = loop.agents.path("astra") / "work" / ("image.png" if kind == "image" else "long.txt")
     path.write_bytes(PNG if kind == "image" else b"Retained original document material.\n" * 8000)
-    loop.models.grant(10)
+
     await loop.jobs.start()
     try:
         job = loop.jobs.submit(

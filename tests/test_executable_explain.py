@@ -99,7 +99,7 @@ async def test_one_native_call_executes_two_reads_and_returns_each_result(tmp_pa
     (root / "work/a.txt").write_text("First exact source")
     (root / "work/b.txt").write_text("Second exact source")
     loop.messages.deliver("user", owner.scope, "Compare the two originals", message_id="question")
-    loop.models.grant(1)
+
     await loop.jobs.start()
     try:
         await loop.advance(owner, loop.ready(owner))
@@ -284,7 +284,7 @@ async def test_wrapped_memory_edit_has_exact_owning_model_approval(tmp_path):
     path = loop.agents.path(owner) / "memory/L1.md"
     path.write_bytes(b"previous")
     loop.messages.deliver("user", owner.scope, "Update your exact memory", message_id="question")
-    loop.models.grant(1)
+
     await loop.jobs.start()
     try:
         await loop.advance(owner, loop.ready(owner))

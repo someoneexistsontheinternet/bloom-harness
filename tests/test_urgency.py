@@ -36,7 +36,7 @@ async def test_new_input_preserves_authored_delivery(tmp_path, during, sender):
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
     actor = Actor("astra")
     loop.agents.create("lead", "sol", "Investigate", principal=actor)
-    loop.models.grant(1)
+
     await loop.jobs.start()
     try:
         loop.messages.deliver("user", "astra", "Question", message_id="question")
@@ -58,7 +58,7 @@ async def test_new_input_preserves_authored_delivery(tmp_path, during, sender):
 
 
 async def prepared(loop):
-    loop.models.grant(1)
+
     loop.messages.deliver("user", "astra", "Question", message_id="question")
     await loop.advance(Actor("astra"), loop.ready(Actor("astra")))
     return loop.turns(Actor("astra"))[0], loop.jobs.states()[0]

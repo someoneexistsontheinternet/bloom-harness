@@ -106,7 +106,7 @@ async def test_recursive_tool_child_returns_while_parent_does_other_work(tmp_pat
         assert created["data"]["parent_scope"] == parent.scope
         assert created["data"]["seed"]["request"] == turn["request"]
         grandchild = Actor(owner.agent, created["subject"])
-        loop.models.grant(2)
+
         pending = asyncio.create_task(loop.advance(grandchild, loop.ready(grandchild)))
         await asyncio.wait_for(started.wait(), 10)
         loop.messages.deliver(

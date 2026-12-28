@@ -140,7 +140,7 @@ async def test_original_instruction_starts_while_terra_is_still_preparing_and_id
             return scripted_response(request, {"status": "completed", "output": []}), []
 
     loop = Loop(tmp_path, Provider(), heartbeat=0.01)
-    loop.models.grant(2)
+
     loop.messages.deliver("user", "astra", "Do this work now", message_id="instruction")
     running = asyncio.create_task(loop.run(seconds=5))
     try:
@@ -196,7 +196,7 @@ async def test_empty_legacy_context_settles_without_reissuing_original_preparati
     )
     loop.store.event("context.requested", "astra", metadata, key="context-request:legacy")
     assert not loop.ready(Actor("astra"))
-    loop.models.grant(1)
+
     await loop.advance(Actor("terra-astra"), loop.ready(Actor("terra-astra")))
     assert loop.store.by_key("context-finished:legacy")
     loop.request_contexts()
@@ -286,7 +286,7 @@ async def test_terra_working_notes_are_bounded_and_current_native_tools_survive_
         loop.context.remember_note(terra, turn, history)
     assert len(loop.store.events("context.note")) == 12
     assert count(encoded(loop.context.working_history(terra)).decode()) < 5000
-    loop.models.grant(1)
+
     assert not await loop.context.compact(terra, loop.models)
     assert not provider.requests
     assert bulk in encoded(loop.context.history(terra)).decode()

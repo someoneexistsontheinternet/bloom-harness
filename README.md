@@ -1531,11 +1531,10 @@ real message delivery. It checks the returned arithmetic evidence and verifies
 that idling buys no new decisions. Use a fresh root; scripted workspaces cannot
 subsequently be used for live inference.
 
-For real use, create a separate workspace and grant a deliberate call allowance:
+For real use, create a separate workspace. Ordinary execution needs no request grant:
 
 ```sh
 .venv/bin/bloom41 --root workspace-runs/first init
-.venv/bin/bloom41 --root workspace-runs/first budget --calls 20
 .venv/bin/bloom41 --root workspace-runs/first post 'Your task here'
 .venv/bin/bloom41 --root workspace-runs/first run
 .venv/bin/bloom41 --root workspace-runs/first status
@@ -1543,8 +1542,15 @@ For real use, create a separate workspace and grant a deliberate call allowance:
 
 The default provider uses an existing Codex login; `--provider openai` uses
 `OPENAI_API_KEY`. Credentials never enter tool environments. Installation and
-initialization start no inference. The default allowance is zero and every
-owner/helper request counts. All profiles retain a configured 1M capacity; the
+initialization start no inference. Purchases retain usage and durable receipts,
+without a production request quota. For an operator-controlled evaluation, use
+`evaluate --calls 20` instead of `run`. Its separate controller counts every
+physical purchase, including nested readers and retries. It drains accepted
+purchases and exits 3 if another purchase would exceed the test ceiling; no
+remaining-count or exhaustion instruction is sent to an agent. This means the
+evaluation paused with unfinished work, not that the inquiry completed. See
+[evaluation control](docs/evaluation.md) for recovery boundaries.
+All profiles retain a configured 1M capacity; the
 local admission check counts text and reserves output space, not exact image cost.
 Provider requests have a 180-second network inactivity timeout and a separate
 900-second overall deadline. Active streaming can exceed the idle timeout. The
@@ -1990,10 +1996,9 @@ contributes to inherited context, so fewer research calls do not imply proportio
 input-token savings. The combined activity export keeps both case views and the
 real idle interval between them, with AVGO selected by default.
 
-A user-inbox answer does not terminate other agents' outstanding work. `run` may
-therefore reach its allowance and exit with status 2 after delivering an answer;
-inspect the inbox and run status separately. Unstarted budget-blocked work remains
-available for an explicit later continuation.
+A user-inbox answer does not terminate other agents' outstanding work. Inspect
+the inbox and run status separately. An operator-stopped evaluation retains unfinished work
+for an explicit later continuation.
 
 Tool-result redaction takes one credential snapshot per value. Sender preparation
 is durable and reused while extraction is pending; repeated scheduler ticks do not

@@ -136,7 +136,7 @@ async def test_capture_reader_and_owner_overlap_before_remaining_work_finishes(t
     provider = Provider()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     loop.services["safari"] = BrowserService(loop.store, Browser)
-    loop.models.grant(4)
+
     loop.messages.deliver("user", "astra", "Read both sources", message_id="question")
     await loop.jobs.start()
     try:
@@ -194,7 +194,7 @@ async def test_same_owner_forks_share_inflight_snapshots_and_reads_with_refresh_
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     service = BrowserService(loop.store, Browser, clock=lambda: time.time() + offset[0])
     loop.services["safari"] = service
-    loop.models.grant(6)
+
     branch = loop.agents.fork(Actor("astra"), "child", {"input": []}, "Independent source question")
     args = {"query": "same", "question": "Exact same question", "urls": ["https://example.test/1"]}
     await loop.jobs.start()
@@ -300,7 +300,7 @@ async def test_changed_source_images_question_or_effort_invalidate_reader_reuse(
     provider = Provider()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
     loop.services["safari"] = BrowserService(loop.store, Browser)
-    loop.models.grant(5)
+
     args = {
         "query": "",
         "question": "Original question",
@@ -342,7 +342,7 @@ async def test_early_delivery_failure_does_not_discard_final_evidence(tmp_path):
             return read_reply(request)
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(2)
+
     loop.services["safari"] = BrowserService(loop.store, Pages)
 
     async def unavailable(actor, job, args):
@@ -382,7 +382,7 @@ async def test_single_source_stages_capture_but_only_final_result_wakes(tmp_path
             return [{"id": "one", "rank": 1, "url": "https://example.test/1"}], []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+
     loop.services["safari"] = Service(loop.store, Pages)
     await loop.jobs.start()
     try:

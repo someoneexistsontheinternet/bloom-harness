@@ -13,7 +13,7 @@ import pytest
 
 from bloom41.agents import Actor
 from bloom41.loop import Loop
-from bloom41.models import BudgetExceeded, ModelFailure, Models, Responses, final_text, retry_delay
+from bloom41.models import ModelFailure, Models, Responses, final_text, retry_delay
 from bloom41.reader_watch import ReaderLimits
 from bloom41.store import Store
 from test_delivery import done
@@ -82,7 +82,7 @@ async def test_repetition_stops_stream_then_one_changed_retry_preserves_images_a
 
     store = Store(tmp_path)
     models = Models(store, provider_for(handle, kind))
-    models.grant(2)
+
     original = {
         "model": "fixture",
         "instructions": "Select evidence",
@@ -115,7 +115,7 @@ async def test_repetition_stops_stream_then_one_changed_retry_preserves_images_a
         assert len(store.json(failed["trace"])) < 100
         assert models.completion("read")["data"]["id"] != "read"
         assert len(store.events("model.completed")) == len(store.events("model.retry")) == 1
-        assert models.allowance() == 0
+        assert len(store.events("model.started")) == 2
         store.sync(rebuild=True)
         reopened = Models(store, provider_for(handle, kind))
         assert (
@@ -164,7 +164,7 @@ async def test_completed_json_is_bounded_too_but_owner_synthesis_has_separate_li
             else {}
         ),
     )
-    models.grant(3)
+
     try:
         with pytest.raises(ModelFailure):
             await models.call(
@@ -201,7 +201,7 @@ async def test_overload_hint_delays_one_new_purchase_and_success_survives_restar
 
     store = Store(tmp_path)
     models = Models(store, provider_for(handle))
-    models.grant(2)
+
     try:
         result = await models.call(Actor("astra"), {"input": []}, call_id="owner", profile="astra")
         assert final_text(result) == "Recovered" and times[1] - times[0] >= 0.025
@@ -226,9 +226,7 @@ def test_retry_hints_preserve_later_minimum_and_handle_dates_and_bad_values():
     assert 18 < retry_delay({"Retry-After": format_datetime(future)}) <= 20
 
 
-@pytest.mark.parametrize(
-    "case", ["budget", "unknown", "controller", "long_hint", "repeated_overload"]
-)
+@pytest.mark.parametrize("case", ["unknown", "controller", "long_hint", "repeated_overload"])
 async def test_retries_are_bounded_and_never_hide_unknown_purchases(tmp_path, case):
     requests = []
 
@@ -244,9 +242,9 @@ async def test_retries_are_bounded_and_never_hide_unknown_purchases(tmp_path, ca
 
     store = Store(tmp_path)
     models = Models(store, provider_for(handle))
-    models.grant(1 if case == "budget" else 4)
+
     try:
-        with pytest.raises((BudgetExceeded, ModelFailure)):
+        with pytest.raises(ModelFailure):
             await models.call(
                 Actor("astra"),
                 {"input": []},
@@ -282,7 +280,7 @@ async def test_partial_stream_is_durable_before_completion_without_per_token_jou
     store = Store(tmp_path)
     models = Models(store, provider_for(handle))
     models.reader_limits = quick_limits()
-    models.grant(1)
+
     task = asyncio.create_task(
         models.call(
             Actor("astra"), {"input": []}, call_id="partial", purpose="tool_reader", profile="luna"
@@ -363,7 +361,7 @@ async def test_slow_reader_uses_own_fork_terra_once_without_tools_or_peer_chatte
     job = loop.jobs.submit(
         actor, "extract", {"path": "memory/L1.md", "question": "Preserve material conditions"}
     )
-    loop.models.grant(3)
+
     read = asyncio.create_task(
         loop.model_api(actor, job, {"request": "Numbered source", "ordinal": 1})
     )
@@ -417,7 +415,7 @@ async def test_reader_deadline_returns_failure_to_nested_worker_before_executor_
 
     loop = Loop(tmp_path, provider_for(handle), trusted_tools=sys.platform != "darwin")
     loop.models.reader_limits = replace(ReaderLimits(), max_seconds=0.05, progress_seconds=0.01)
-    loop.models.grant(1)
+
     folder = loop.agents.path("astra") / "tools"
     (folder / "nested.py").write_text(
         'async def run(tool):\n    """Nested fixture."""\n    return await tool.invoke("child", {})\n'
@@ -447,7 +445,7 @@ async def test_cancellation_during_backoff_prevents_new_purchase(tmp_path):
         )
 
     loop = Loop(tmp_path, provider_for(handle))
-    loop.models.grant(2)
+
     job = loop.jobs.submit(Actor("astra"), "extract", {"path": "memory/L1.md", "question": "q"})
     task = asyncio.create_task(
         loop.model_api(Actor("astra"), job, {"request": "Source", "ordinal": 1})
@@ -468,7 +466,7 @@ async def test_cancellation_during_backoff_prevents_new_purchase(tmp_path):
 async def test_completed_reader_reuse_outlives_its_original_executor_deadline(tmp_path):
     provider = Scripted(reply("Saved evidence"))
     loop = Loop(tmp_path, provider)
-    loop.models.grant(1)
+
     first = loop.jobs.submit(Actor("astra"), "extract", {"path": "memory/L1.md", "question": "q"})
     args = {"request": "Same evidence", "ordinal": 1}
     try:
@@ -497,7 +495,7 @@ class OnceOverloaded(Scripted):
 
 async def test_memory_approval_uses_the_actual_successful_retry(tmp_path):
     loop = Loop(tmp_path, OnceOverloaded(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(2)
+
     actor = Actor("astra")
     args = {
         "path": "memory/L1.md",
@@ -526,7 +524,7 @@ async def test_memory_approval_uses_the_actual_successful_retry(tmp_path):
 async def test_compaction_approval_and_recovery_resolve_successful_retry(tmp_path, monkeypatch):
     provider = OnceOverloaded(reply("Keep the exact user direction and evidence reference."))
     loop = Loop(tmp_path, provider)
-    loop.models.grant(2)
+
     actor = Actor("astra")
     loop.context.append(
         actor, [{"role": "user", "content": "Recorded original input"}], key="original"

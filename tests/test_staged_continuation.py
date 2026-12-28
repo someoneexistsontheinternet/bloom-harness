@@ -135,7 +135,7 @@ async def test_restart_after_stage_completes_once_with_original_result(tmp_path)
     provider = Sequence([final("---\ntarget: user\n---\nReport after restart.")])
     loop = Loop(tmp_path, provider, heartbeat=0.01, trusted_tools=sys.platform != "darwin")
     loop.next_tick = float("inf")
-    loop.models.grant(1)
+
     try:
         await loop.run(seconds=5)
         assert len(first.requests) == len(provider.requests) == 1

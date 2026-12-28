@@ -6,7 +6,7 @@ import pytest
 
 from bloom41.agents import Actor, Agents
 from bloom41.context import Context
-from bloom41.models import BudgetExceeded, ModelFailure, Models, Responses, final_text
+from bloom41.models import ModelFailure, Models, Responses, final_text
 from bloom41.store import Store
 
 
@@ -74,7 +74,7 @@ class Scripted:
         return scripted_response(request, self.result), []
 
 
-async def test_model_receipt_reuse_concurrency_budget_and_native_phase(tmp_path):
+async def test_model_receipt_reuse_concurrency_without_grants_and_native_phase(tmp_path):
     store = Store(tmp_path)
     provider = Scripted(
         {
@@ -92,15 +92,12 @@ async def test_model_receipt_reuse_concurrency_budget_and_native_phase(tmp_path)
     )
     models = Models(store, provider)
     request = {"model": "fixture", "input": []}
-    with pytest.raises(BudgetExceeded):
-        await models.call(Actor("astra"), request, call_id="c1")
-    models.grant(1)
     a, b = await asyncio.gather(
         models.call(Actor("astra"), request, call_id="c1"),
         models.call(Actor("astra"), request, call_id="c1"),
     )
     assert a == b and final_text(a) == "final only" and len(provider.requests) == 1
-    assert models.allowance() == 0
+    assert len(store.events("model.started")) == 1
     with pytest.raises(ValueError):
         await models.call(Actor("astra"), {**request, "input": ["different"]}, call_id="c1")
     store.close()
@@ -115,7 +112,7 @@ async def test_uncertain_stream_is_never_rebought(tmp_path):
     store = Store(tmp_path)
     provider = Interrupted()
     models = Models(store, provider)
-    models.grant(3)
+
     for _ in range(2):
         with pytest.raises(ModelFailure):
             await models.call(Actor("astra"), {"input": []}, call_id="c1")
@@ -133,7 +130,7 @@ async def test_cancelled_inference_has_a_terminal_receipt(tmp_path):
 
     store = Store(tmp_path)
     models = Models(store, Pending())
-    models.grant(1)
+
     pending = asyncio.create_task(models.call(Actor("astra"), {"input": []}, call_id="interrupted"))
     await began.wait()
     pending.cancel()
@@ -149,7 +146,7 @@ async def test_recovery_settles_an_interrupted_purchase_without_replaying(tmp_pa
     store = Store(tmp_path)
     provider = Scripted()
     models = Models(store, provider)
-    models.grant(2)
+
     store.event(
         "model.started",
         "astra",

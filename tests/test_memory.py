@@ -41,7 +41,7 @@ async def approve(loop, actor, ident, edits):
 
 async def test_exact_owning_memory_edits_and_shared_authority_in_real_workers(tmp_path):
     loop = Loop(tmp_path, Scripted(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(8)
+
     loop.agents.create("worker", "sol", "Work on fixtures", principal=Actor("astra"))
     worker, astra = Actor("worker"), Actor("astra")
     arguments = {
@@ -112,7 +112,7 @@ async def test_compaction_uses_owner_and_current_memory_retains_native_originals
         reply("Retain the literal user constraints and the exact evidence locations.")
     )
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(4)
+
     actor = Actor("astra")
     first = loop.context.snapshot(actor)
     loop.messages.deliver(
@@ -163,7 +163,7 @@ async def test_compaction_uses_owner_and_current_memory_retains_native_originals
 
 async def test_branch_compaction_keeps_owner_seed_and_does_not_publish_memory(tmp_path):
     loop = Loop(tmp_path, Scripted(reply("Branch working memo with unresolved question.")))
-    loop.models.grant(2)
+
     request, definitions = loop.context.request(Actor("astra"), [])
     seed = {"request": loop.store.put(request), "tools": definitions}
     branch = loop.agents.fork(Actor("astra"), "branch-fixture", seed, "Check retained evidence")
@@ -181,7 +181,7 @@ async def test_branch_compaction_keeps_owner_seed_and_does_not_publish_memory(tm
 async def test_empty_compaction_keeps_history_and_postpones_optional_retry(tmp_path):
     provider = Scripted(reply(""))
     loop = Loop(tmp_path, provider)
-    loop.models.grant(3)
+
     actor = Actor("astra")
     loop.context.append(
         actor, [{"role": "user", "content": "retained evidence " * 12_000}], key="large-source"
@@ -223,7 +223,7 @@ async def test_compaction_counts_real_directions_and_does_not_pin_tool_or_peer_p
     loop = Loop(
         tmp_path, Scripted(reply("Keep the three original directions and source references."))
     )
-    loop.models.grant(2)
+
     astra = Actor("astra")
     loop.agents.create("worker", "sol", "Investigate", principal=astra)
     loop.context.snapshot(astra)
@@ -276,7 +276,7 @@ async def test_completed_compaction_is_reused_after_interrupted_adoption_and_ope
 ):
     provider = Scripted(reply("An approved source-linked memo."))
     loop = Loop(tmp_path, provider)
-    loop.models.grant(2)
+
     actor = Actor("astra")
     receive(loop, actor, "user", "Keep this exact instruction", "original")
     write = loop.store.event
@@ -309,7 +309,7 @@ async def test_completed_compaction_is_reused_after_interrupted_adoption_and_ope
 
 async def test_nonproductive_compaction_is_deferred_despite_pressure_and_tool_turns(tmp_path):
     loop = Loop(tmp_path, Scripted(reply("A memo that adds no reduction.")))
-    loop.models.grant(3)
+
     actor = Actor("astra")
     # Exact owner instructions are mandatory, even when they alone exceed the
     # pressure boundary. Repeated purchases cannot make them disappear.
@@ -328,7 +328,7 @@ async def test_nonproductive_compaction_is_deferred_despite_pressure_and_tool_tu
 
 async def test_branch_protects_only_instructions_in_its_exact_parent_seed(tmp_path):
     loop = Loop(tmp_path, Scripted(reply("Branch evidence memo.")))
-    loop.models.grant(2)
+
     astra = Actor("astra")
     loop.agents.create("worker", "sol", "Investigate", principal=astra)
     worker = Actor("worker")
@@ -351,7 +351,7 @@ async def test_branch_protects_only_instructions_in_its_exact_parent_seed(tmp_pa
 
 async def test_large_protected_branch_base_does_not_recompact_small_tool_updates(tmp_path):
     loop = Loop(tmp_path, Scripted(reply("Retain the exact parent constraints.")))
-    loop.models.grant(2)
+
     owner = Actor("astra")
     receive(loop, owner, "user", "constraint " * 520_000, "large-owner-input")
     request, tools = loop.context.request(owner, [])

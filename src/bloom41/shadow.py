@@ -68,9 +68,6 @@ class Cutovers:
             and size < previous["data"]["trigger_tokens"] + 32768
         ):
             return None
-        remaining = self.models.allowance()
-        if remaining is not None and remaining < 3:
-            return None  # Preserve a normal owner turn; this maintenance needs two checks.
         old, _, old_source = self.context.request(actor, [], with_source=True)
         base_history = self.store.latest("history.appended", actor.scope)
         through = base_history["seq"] if base_history else snapshot["data"]["through"]

@@ -110,7 +110,7 @@ async def test_cancelled_reader_preserves_pending_purchase_then_reconciles_after
             return scripted_response(request, reply("Completed accepted read")), []
 
     loop = Loop(tmp_path, Provider(), trusted_tools=sys.platform != "darwin")
-    loop.models.grant(1)
+
     tools(
         loop,
         '''async def run(tool):

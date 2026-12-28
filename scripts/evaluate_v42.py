@@ -13,6 +13,7 @@ import time
 
 from bloom41.agents import Actor, PROFILES
 from bloom41.loop import Loop
+from bloom41.evaluation import Evaluation
 from bloom41.models import Responses, final_text
 from bloom41.recall import MemoryRecall
 from bloom41.shadow import Cutovers
@@ -124,8 +125,7 @@ async def exercise(args):
             if file.is_file():
                 shutil.copyfile(file, archive / file.name)
     loop = Loop(args.root, provider, heartbeat=0.1, trusted_tools=args.trusted_tools)
-    if not args.resume:
-        loop.models.grant(args.calls)
+    evaluation = Evaluation(loop.models, args.calls)
     loop.agents.create(
         SOL.agent,
         "sol",
@@ -201,7 +201,7 @@ async def exercise(args):
             message_id="fixture-" + name,
             metadata={"origin": ORIGIN, "urgent": True},
         )
-        await loop.run(seconds=args.stage_seconds)
+        await evaluation.run(loop.run(seconds=args.stage_seconds))
         healthy()
         value = {
             "name": name,
@@ -219,9 +219,11 @@ async def exercise(args):
     failure = None
     try:
         if args.resume:
-            if loop.models.allowance() == 0:
-                raise RuntimeError("Original call allowance is exhausted; resume never adds budget")
-            await loop.run(seconds=args.stage_seconds)
+            if evaluation.remaining() == 0:
+                raise RuntimeError(
+                    "Evaluation ceiling reached; resume does not reset its purchase count"
+                )
+            await evaluation.run(loop.run(seconds=args.stage_seconds))
             healthy()
         loop.messages.deliver(
             "user",
@@ -260,12 +262,12 @@ async def exercise(args):
             loop.models.recover()
             recall = MemoryRecall(loop.store)
             before = len(loop.store.events("model.started"))
-            first = await recall.scan(
-                SOL, QUERY, loop.models, job_id="evaluation-recall-1", origin=ORIGIN
+            first = await evaluation.run(
+                recall.scan(SOL, QUERY, loop.models, job_id="evaluation-recall-1", origin=ORIGIN)
             )
             middle = len(loop.store.events("model.started"))
-            second = await recall.scan(
-                SOL, QUERY, loop.models, job_id="evaluation-recall-2", origin=ORIGIN
+            second = await evaluation.run(
+                recall.scan(SOL, QUERY, loop.models, job_id="evaluation-recall-2", origin=ORIGIN)
             )
             after = len(loop.store.events("model.started"))
             atomic(
@@ -287,10 +289,8 @@ async def exercise(args):
                 cutovers = Cutovers(loop.context, loop.models, threshold=40000)
                 candidate = cutovers.prepare(SOL, force=True)
                 if not candidate:
-                    raise AssertionError(
-                        "No context handover candidate; preserve budget for owner continuation"
-                    )
-                checked = await cutovers.check(candidate)
+                    raise AssertionError("No context handover candidate was prepared")
+                checked = await evaluation.run(cutovers.check(candidate))
                 promoted = cutovers.promote(candidate)
                 atomic(
                     args.output / "handover.json",
@@ -319,7 +319,7 @@ async def exercise(args):
                 {
                     "mechanical_checks_passed": failure is None,
                     "failure": failure,
-                    "remaining_calls": loop.models.allowance(),
+                    "remaining_calls": evaluation.remaining(),
                     "finished": datetime.now(timezone.utc).isoformat(),
                     "semantic_review": "Inspect messages.txt and immutable reviewer/model responses; scripted checks alone do not prove judgment quality",
                 }

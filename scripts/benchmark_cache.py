@@ -16,6 +16,7 @@ import time
 
 from bloom41.agents import Actor
 from bloom41.loop import Loop
+from bloom41.evaluation import Evaluation
 from bloom41.models import Models, Responses, final_text
 from bloom41.store import encoded
 from bloom41.tokens import count
@@ -31,7 +32,9 @@ async def run(root, out):
     }
     loop = Loop(root, providers["affinity"])
     models = {name: Models(loop.store, provider) for name, provider in providers.items()}
-    loop.models.grant(12)
+    evaluation = Evaluation(loop.models, 12)
+    for client in models.values():
+        evaluation.attach(client)
     report = {
         "started": datetime.now(timezone.utc).isoformat(),
         "pid": os.getpid(),
@@ -55,13 +58,15 @@ async def run(root, out):
         ident = actor.scope + "-" + stage
         ref = loop.store.put_payload(request)
         started = time.monotonic()
-        response = await models[name].call(
-            actor,
-            request,
-            call_id=ident,
-            purpose="cache_probe",
-            profile="sol",
-            origin="cache-probe",
+        response = await evaluation.run(
+            models[name].call(
+                actor,
+                request,
+                call_id=ident,
+                purpose="cache_probe",
+                profile="sol",
+                origin="cache-probe",
+            )
         )
         seconds = time.monotonic() - started
         if any(i.get("type") == "function_call" for i in response.get("output", [])):

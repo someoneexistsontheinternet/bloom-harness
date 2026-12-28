@@ -100,7 +100,7 @@ def export():
             for role, p in PROFILES.items()
         )
         + "\nFlat delegation: persistent Astra and Sol may create leaf forks. Leaves ask their owner for siblings.\n"
-        "No shared model-concurrency slots. A run's total call allowance is separately authorized.\n"
+        "No shared model-concurrency slots or production request quota. Evaluation gates are operator-only.\n"
         f"Stateless reader safeguards: {ReaderLimits().output_tokens:,} output tokens, "
         f"{ReaderLimits().output_chars:,} text characters; one Terra review after 300 seconds; "
         "420-second per-attempt maximum, 840-second total ceiling. These are limits, not requests to use the time.\n"

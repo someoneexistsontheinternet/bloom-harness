@@ -241,13 +241,16 @@ latest user corrections over inherited v3/v4 assumptions.
   relevance indicated. Full passages, surrounding summaries, images and provenance
   remain retrievable. Explicit read_result/read_file results keep their detail;
   compact presentation must not buy another reader or silently clip a condition.
-- Model API calls have no harness concurrency-slot limit. Preserve per-request
-  deduplication, durable purchase intents and the explicit total call allowance.
+- Model API calls have no harness concurrency-slot limit or production request quota.
+  Preserve per-request deduplication, usage accounting and durable purchase intents.
+  Evaluation-only request gates count physical purchases, including retries/readers,
+  settle accepted work and record an incomplete paused test without asking agents
+  to ration calls or finish. Historical grants remain receipts, not active controls.
 - Bound stateless Luna output and sustained repetition; preserve partial streams as
   diagnostics only. A slow read gets at most one no-tool review from its own Terra,
   within fixed reader and enclosing-tool deadlines. Explicit overloads and deliberate
   reader repair have at most one new attempt, after local termination, with separate
-  budget/receipts and any remote uncertainty retained. Never replay unknown transport
+  purchase receipts and any remote uncertainty retained. Never replay unknown transport
   failures or interrupted purchases. Do not apply reader limits to owner synthesis.
 - Keep ordinary file reads, command output and message transfer free of hidden
   inference. Only explicit research tools commission readers. Published source

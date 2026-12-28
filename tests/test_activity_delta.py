@@ -111,7 +111,7 @@ async def test_recipient_task_isolation_and_full_retrieval_after_compaction(tmp_
         separate = reports.build(loop.store, owner, t, "astra", "test")
         assert {s["turn"] for s in separate["steps"]} == {t["id"]}
         dispatch(loop, Actor("astra"), "consume", [final("")], inputs=[first["id"]])
-        loop.models.grant(1)
+
         assert await loop.context.compact(Actor("astra"), loop.models, force=True)
         request, _ = loop.context.request(Actor("astra"), [first])
         assert "Observation 1" in json.dumps(request["input"][-1])

@@ -161,7 +161,7 @@ async def test_failed_historical_check_notifies_parent_without_replaying_purchas
             raise RuntimeError("Controlled failure; no remote inference")
 
         loop.models.provider.generate = fail
-        loop.models.grant(1)
+
         before = len(loop.store.events("model.started"))
         await loop.advance(reviewer, loop.ready(reviewer))
         assert len(loop.store.events("model.started")) == before + 1

@@ -54,7 +54,6 @@ async def test_second_unparseable_send_retains_its_own_failed_intention(tmp_path
     }
     loop = Loop(tmp_path, Scripted(response))
     try:
-        loop.models.grant(1)
         loop.messages.deliver("user", "astra", "Send", message_id="question")
         await loop.advance(Actor("astra"), loop.ready(Actor("astra")))
         outcomes = loop.outbox.outcomes()
@@ -72,7 +71,6 @@ async def test_explanation_receipt_exposes_its_checkpoint_and_request_ref_reuses
     loop = Loop(tmp_path, Scripted({"status": "completed", "output": [note(wait=True)]}))
     actor = Actor("astra")
     try:
-        loop.models.grant(1)
         loop.messages.deliver("user", "astra", "Wait", message_id="question")
         await loop.advance(actor, loop.ready(actor))
         job = next(j for j in loop.jobs.states() if j["name"] == "explain_self")

@@ -129,7 +129,7 @@ class Reviewer(Scripted):
 async def test_search_captures_twenty_reviews_native_images_and_curates_large_selection(tmp_path):
     provider = Reviewer()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(25)
+
     browser_workspace = tmp_path / "existing-granted-helper/workspace"
 
     class ExistingHelper(Captures):
@@ -201,7 +201,7 @@ async def test_missing_browser_permission_produces_explicit_result_without_model
 async def test_identical_recaptures_reuse_reader_despite_new_capture_ids(tmp_path):
     provider = Reviewer()
     loop = Loop(tmp_path, provider, trusted_tools=sys.platform != "darwin")
-    loop.models.grant(3)
+
     loop.services["safari"] = BrowserService(loop.store, Captures, snapshot_seconds=0)
     await loop.jobs.start()
     try:
