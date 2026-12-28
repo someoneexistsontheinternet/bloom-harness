@@ -65,9 +65,12 @@ context replacement, a real file read by the worker, its subsequent report and a
 ordinary user correction. Separate cases verify review without waiting for fresh
 evidence, idempotent parking and explicit contract adoption without historical wakes.
 This verifies delivery/context/scheduling mechanics, not model judgment quality.
-The prompt effect on a live investigation still requires a separate live evaluation.
+The subsequent [live evaluation](continued-inquiry-validation.md) exercised actual
+post-delivery review and a substantive addendum, with coverage and cleanup limits.
+One stochastic run does not isolate the causal effect of the prompt changes.
 The integrated source passed all 630 offline tests, changed-file compilation and
-the repository's Ruff checks. No live model inference or Safari session was used.
+the repository's Ruff checks before that evaluation. Those offline checks used no
+live model inference or Safari session.
 
 Tool timeouts, reader-output safeguards and context capacity remain failure
 boundaries. Ordinary research has no request-count quota; explicit evaluation

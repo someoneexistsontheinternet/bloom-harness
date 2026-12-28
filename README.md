@@ -24,6 +24,10 @@ follow-ups run through the existing board and return ordinary corrections/additi
 The role prompts explain consequential exclusions, historical review and ongoing
 ownership with examples, without prescribing a short review or a research deadline.
 See [continued inquiry](docs/continued-inquiry.md) for behavior, migration and limits.
+The [fresh live validation](docs/continued-inquiry-validation.md) delivered a reviewed
+answer in 13m56s and a useful intraday-evidence addendum in 16m42s. Continued work
+was real, but coverage remained incomplete, uncached owner input increased, and
+three Safari error-page windows required verified operator cleanup.
 
 
 Investigations can now run through an operational task board. `create_task`
