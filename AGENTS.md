@@ -60,6 +60,16 @@ latest user corrections over inherited v3/v4 assumptions.
   revision and delivery, not semantic adequacy. One idle reminder is bounded;
   unresolved review remains explicit/nonzero at idle shutdown. Historical policies
   remain frozen, and late substantive corrections remain ordinary user messages.
+  Agreement concerns the current answer, not completion of all inquiry. Preserve
+  material exclusions with what is established, the missing link and a disposition:
+  narrower support, a useful owned test, justified exclusion or named evidence block.
+  Background investigation must have an actual assignment/job; backlog is deferred.
+  After delivery, queue the initial purposeful review for the inquiry, retaining
+  shared findings and open Sol cards in subsequent context. Further work uses the
+  existing board/messages without a review-turn quota or another approval tier.
+  The initial notification is idempotent per inquiry; it is not a bound on review
+  or follow-up work. Explicit instruction sync adopts this behavior for future
+  answers only. Never reopen historical answers merely by starting a newer runtime.
 - explain_self records observations and why the selected calls serve the task, in
   enough detail for another agent to understand the turn and continue the work.
   Keep the explanation open-ended, without fixed headings or a small word limit.
@@ -127,12 +137,12 @@ latest user corrections over inherited v3/v4 assumptions.
   restore normal context. Late corrections and pending work remain deliverable.
 - A completed empty response parks cleanly; never manufacture wake-ups with shell
   sleeps. Each identity has one active turn, with no global actor cap. Each fork
-  has its own authorized read scope; Terra is optional for short explicit audits.
+  has its own authorized read scope; Terra is optional for audits using saved context.
   Historical records default to having a Terra context identity. Remote
   model/browser waits release the local tool launch budget, including nested calls.
   Explicit historical self-forks return an assessment before retiring; blocked
   checks notify their parent without automatic inference replay. Continuous Astra
-  is guided to use a brief earlier-perspective check while the developing answer
+  is guided to consult its earlier framing while the developing answer
   can still benefit from feedback. Current Astra decides what to investigate or
   incorporate; an initial answer need not await this review.
 - Guide substantial work with work/plan.md: task hierarchy, dependencies, owners,
@@ -208,8 +218,11 @@ latest user corrections over inherited v3/v4 assumptions.
   approach and pursue the next useful lead. Distinguish a genuine investigative
   limit from an unexplored avenue. Evidence and user priorities determine readiness;
   efficiency guidance must not imply an unrequested delivery deadline.
-  Sol discusses changes to the user's goal or explicit time/resource tradeoffs with
-  Astra while continuing useful work; routine investigation remains autonomous.
+  Follow explicit user directions. Otherwise give the question full effort,
+  including reviewing delivered work and continuing consequential open questions.
+  Sol discusses changes to the user's goal with Astra while continuing useful work;
+  routine investigation remains autonomous. Avoid soft prescriptions to keep audits
+  brief or to stop after one exchange. Explain review purpose and examples clearly.
   Use ordinary messages, not another approval workflow. Discovery has an explicit
   maximum (default five, selectable one through twenty), not a minimum coverage quota.
 - Sol shares developing evidence, interpretations and questions with Astra while

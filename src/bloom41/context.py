@@ -912,6 +912,21 @@ class Context:
         from .board import TaskBoard
 
         items += TaskBoard(self.store).context_updates(actor, items, episode)
+        if actor == Actor("astra"):
+            from .answer_reviews import AnswerReviews
+
+            reviews = AnswerReviews(self.store)
+            origin = (
+                answer["data"]["metadata"]["origin"]
+                if answer
+                else self.agents.task_origin(actor, packages)
+                if packages
+                else None
+            )
+            if origin and any(
+                p["metadata"]["origin"] == origin for p in reviews.published_answers()
+            ):
+                items += reviews.inquiry_updates(actor, items, origin)
         batch = batch_tool(definitions) if not timing else None
         pinned = (
             self.interface(actor, snap["data"], definitions)

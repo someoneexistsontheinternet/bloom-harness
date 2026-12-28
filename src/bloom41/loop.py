@@ -2023,6 +2023,7 @@ class Loop:
                         self.inbox.prepare(actor, busy=actor.scope in self.active)
                 self.recover_board_handoffs()
                 self.recover_answer_reviews()
+                self.answer_reviews.follow_through()
                 candidates = []
                 for actor in self.scopes():
                     if actor.scope in self.active:

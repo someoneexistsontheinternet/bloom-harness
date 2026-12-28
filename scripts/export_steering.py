@@ -80,6 +80,7 @@ def expression(path, marker, *, function=None):
 
 def export():
     from bloom41.agents import PROFILES
+    from bloom41.answer_reviews import FOLLOW_THROUGH
     from bloom41.evidence import READER_INSTRUCTION, SUMMARY_INSTRUCTION
     from bloom41.inbox import REVIEW_INSTRUCTIONS
     from bloom41.reader_watch import READER_REVIEW_INSTRUCTIONS, ReaderLimits
@@ -122,6 +123,12 @@ def export():
     for role in PROFILES:
         path = f"profiles/{role}.md"
         add(role.upper() + " — COMPLETE ROLE PROMPT", path, (ROOT / path).read_text())
+
+    add(
+        "ASTRA — POST-DELIVERY REVIEW",
+        "src/bloom41/answer_reviews.py:FOLLOW_THROUGH",
+        FOLLOW_THROUGH,
+    )
 
     add(
         "TERRA — INBOX TIMING REVIEW (replaces the ordinary role prompt for this pass)",

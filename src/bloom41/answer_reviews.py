@@ -4,6 +4,27 @@ from .agents import Actor, Agents
 from .messages import addressed
 from .store import atomic
 
+FOLLOW_THROUGH = """# Review the delivered answer and continue the inquiry
+
+The answer has reached the user. Revisit its explanation against the original
+question, the shared findings and consequential unresolved work, including material
+that was qualified or excluded. Record what you checked and your assessment in
+explain_self; the delivery receipt is not itself that review.
+
+- Decide whether each material gap supports a narrower statement, needs a concrete
+  test, is contradicted or irrelevant for a stated reason, or is blocked on named
+  evidence. An unsuccessful approach does not establish that all useful approaches
+  are exhausted.
+- Continue existing owned work or ask Sol to launch the useful follow-up. Use the
+  current board and ordinary messages. A backlog item is not running research.
+- Send a correction or useful addition when the findings warrant it. If review
+  finds no material change, retain that assessment without sending an empty status
+  update. Keep genuine unresolved commitments visible when parking.
+
+The purpose is to keep ownership of the question after giving a usable answer.
+Publication does not finish pending investigations or justify marking them complete.
+"""
+
 
 def configure(store, policy):
     if policy == "cli-default":
@@ -21,7 +42,12 @@ def configure(store, policy):
         return
     if store.events("agent.created"):
         raise ValueError("Select answer review when creating a fresh workspace")
-    store.event("answer.policy", "workspace", {"policy": policy}, key="answer-review-policy")
+    store.event(
+        "answer.policy",
+        "workspace",
+        {"policy": policy, "continued_inquiry": True},
+        key="answer-review-policy",
+    )
 
 
 def content(text):
@@ -42,6 +68,105 @@ class AnswerReviews:
     def enabled(self):
         row = self.store.by_key("answer-review-policy")
         return bool(row and row["data"]["policy"] == "required")
+
+    def published_answers(self):
+        cache = self.store.projections.setdefault(
+            "published-answers",
+            {"through": 0, "prepared": {}, "delivered": set(), "superseded": {}},
+        )
+        for row in self.store.events(after=cache["through"]):
+            data = row["data"]
+            if (
+                row["kind"] == "message.prepared"
+                and data["sender"] == "astra"
+                and data["recipient"] == "user"
+                and data["metadata"].get("answer")
+                and data["metadata"].get("origin")
+            ):
+                cache["prepared"][row["subject"]] = data
+            elif row["kind"] == "message.delivered":
+                cache["delivered"].add(row["subject"])
+            if row["kind"] == "message.prepared" and data["recipient"] == "astra":
+                for origin in (data["metadata"].get("supersedes") or {}).get("tasks", []):
+                    cache["superseded"][origin] = row["seq"]
+            cache["through"] = row["seq"]
+        return [p for ident, p in cache["prepared"].items() if ident in cache["delivered"]]
+
+    def follow_through(self):
+        """One initial review request per inquiry; subsequent work is ordinary async work."""
+        policy = self.store.by_key("answer-review-policy")
+        adoption = self.store.latest("answer.continuation_policy", "astra")
+        if not adoption and (not policy or not policy["data"].get("continued_inquiry")):
+            return
+        after = (adoption or policy)["seq"]
+        from .messages import Messages
+
+        messages = Messages(self.store)
+        for packet in self.published_answers():
+            delivered = self.store.by_key("message-delivered:" + packet["id"])["seq"]
+            if delivered <= after:
+                continue  # An explicit contract upgrade does not reopen old answers.
+            origin = packet["metadata"]["origin"]
+            if self.store.projections["published-answers"]["superseded"].get(origin, 0) > delivered:
+                continue  # Explicit user/owner cancellation takes precedence over a new review.
+            key = "answer-follow-through:" + origin
+            plan = self.store.by_key(key)
+            if not plan:
+                plan = self.store.event(
+                    "answer.follow_through",
+                    origin,
+                    {
+                        "answer": packet["id"],
+                        "body": self.store.put(
+                            FOLLOW_THROUGH + "\nDelivered answer: " + packet["id"], "text/markdown"
+                        ),
+                    },
+                    key=key,
+                )
+            ident = "answer-follow-through-" + str(plan["seq"])
+            if not self.store.by_key("message-delivered:" + ident):
+                messages.deliver(
+                    "system",
+                    "astra",
+                    self.store.read(plan["data"]["body"]).decode(),
+                    message_id=ident,
+                    kind="tool_result",
+                    metadata={
+                        "origin": origin,
+                        "urgent": True,
+                        "answer_follow_through": plan["data"]["answer"],
+                    },
+                )
+
+    def inquiry_updates(self, actor, items, origin):
+        """Retain shared findings once and current open work in the post-answer view."""
+        if actor != Actor("astra"):
+            return []
+        from .board import TaskBoard
+
+        seen = [
+            i.get("content")
+            for i in items
+            if i.get("role") == "developer" and isinstance(i.get("content"), str)
+        ]
+        leads = sorted(self.leads(origin))
+        updates = []
+        for lead in leads:
+            finding = self.findings(origin, lead)
+            if finding:
+                ref = self.store.reference(finding["data"]["source"])
+                text = (
+                    f"Shared findings retained for inquiry {origin}, from {lead} ({ref}):\n"
+                    + self.store.read(finding["data"]["source"]).decode()
+                )
+                if text not in seen:
+                    updates.append({"role": "developer", "content": text})
+        header = "Continuing inquiry " + origin + ":\n"
+        text = header + TaskBoard(self.store).open_work(origin, leads)
+        previous = next((s for s in reversed(seen) if s.startswith(header)), None)
+        if text != previous:
+            updates.append({"role": "developer", "content": text})
+        return updates
 
     def user_epoch(self):
         # Read the rebuildable projection without materializing every historical
@@ -269,6 +394,8 @@ class AnswerReviews:
             return prefix + (
                 f"\nCandidate {draft}: the message body is the proposed user answer. Review it "
                 "against the findings file, original question and underlying fork contributions. "
+                "Assess material exclusions and their next steps. Agreement concerns this answer; "
+                "it does not close continuing investigations. "
                 "Reply with answer_review: {action: agree or revise, draft: " + draft + "} and "
                 "your substantive assessment in the final body. Empty output is not agreement."
             )

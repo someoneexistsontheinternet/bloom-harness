@@ -67,7 +67,7 @@ class ReaderWatch:
             or self.byte_count > self.limits.trace_bytes
         ):
             raise ModelFailure(
-                "Reader exceeded its output budget",
+                "Reader exceeded its output-size safeguard",
                 uncertain=not self.completed,
                 code="reader_output_limit",
             )

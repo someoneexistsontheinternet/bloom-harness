@@ -778,6 +778,52 @@ class TaskBoard:
                 )
         return "\n".join(lines)
 
+    def open_work(self, origin, owners):
+        """Operational records only; no private owner memory or source-body expansion."""
+        lines = ["Answer publication leaves these questions and their ownership unchanged."]
+        cards = [
+            card
+            for owner in owners
+            for card in self.cards(owner)
+            if card["origin"] == origin and card["status"] not in ("done", "cancelled")
+        ]
+        for card in sorted(cards, key=priorities.order):
+            worker = card.get("worker")
+            turns = self.store.current("turn.state", scope=worker) if worker else []
+            jobs = self.store.current("job.state", branch=worker) if worker else []
+            execution = (
+                "not launched"
+                if not worker
+                else "blocked; needs attention"
+                if any(t["status"] == "blocked" for t in turns)
+                or any(j["status"] == "uncertain" for j in jobs)
+                else "pending operations"
+                if any(t["status"] in ("prepared", "responded") for t in turns)
+                or any(
+                    j["status"] in ("prepared", "running", "launching", "cancelling") for j in jobs
+                )
+                else "input awaiting worker"
+                if self.messages.pending(worker)
+                else "no active work recorded"
+            )
+            lines.extend(
+                [
+                    f"\n{card['id']} | owner {card['owner']} | card {card['status']} | {execution}",
+                    "Worker: " + (worker or "none"),
+                    "Question: " + card["question"],
+                    "Useful test / expected return: " + card["expectations"],
+                    "Lead decision: " + card.get("decision", "Investigation created"),
+                ]
+            )
+        if not cards:
+            lines.append(
+                "No open Sol cards are recorded. This alone does not establish that every material question was investigated."
+            )
+        lines.append(
+            "Use task_board(owner=...) for detail and ordinary messages to the responsible lead. A backlog card or idle worker is not evidence of background execution."
+        )
+        return "\n".join(lines)
+
     def context_updates(self, actor, items, origin=None):
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
         if self.agents.get(actor)["role"] not in ("astra", "sol") or (

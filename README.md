@@ -16,6 +16,15 @@ candidate text, change notes, findings and actual assessment/publication receipt
 The [first live validation](docs/answer-review-validation.md) records a real revision
 exchange, its timing and the remaining coverage limitations.
 
+Fresh workspaces also retain responsibility after publication. Astra receives a
+purposeful post-delivery review request; its continuation context preserves the
+shared findings and open Sol questions with their owners and actual execution
+state. Publishing does not accept cards or complete memory commitments. Useful
+follow-ups run through the existing board and return ordinary corrections/additions.
+The role prompts explain consequential exclusions, historical review and ongoing
+ownership with examples, without prescribing a short review or a research deadline.
+See [continued inquiry](docs/continued-inquiry.md) for behavior, migration and limits.
+
 
 Investigations can now run through an operational task board. `create_task`
 records a question, expectations, priority and authoring checkpoint, then normally
@@ -37,7 +46,7 @@ to a named level. A lead can explicitly assign a named level after tools sync.
 Tool upgrades append their new catalog to history and preserve native prefixes.
 
 An assigned worker uses `consult_task` to revisit either the task-author context
-or its own first input. The short Terra-free consultant receives current evidence
+or its own first input. The Terra-free consultant receives current evidence
 and later directions, can inspect saved sources, and returns an assessment to the
 worker. It cannot edit the board or launch another research tree. `submit_task`
 requires the worker to have consumed that assessment and to supply its report in
@@ -134,7 +143,7 @@ Known failed deliveries remain failed receipts; after their notices are consumed
 a corrected report can settle the branch. Uncertain deliveries still block retirement.
 
 Continuous Astra is guided to consult an earlier task-framing checkpoint once a
-developing answer exists. The short reviewer compares that account and the actual
+developing answer exists. The reviewer compares that account and the actual
 investigation with the original purpose, returning useful objections to current
 Astra while work continues. This is general guidance, not a domain checklist or
 a gate delaying an initial user answer. Current Astra decides how to use the feedback.
@@ -157,7 +166,7 @@ plus legacy `L0.md`/`L1.md`. Exact patches and whole-file edits retain actual ed
 previous revision and authoring turn. Immutable accepted objects own recovery;
 private Git mirrors are written on edits, never consulted on ordinary reads.
 
-`review_task` freezes an L1 proposal and starts a short historical reviewer from
+`review_task` freezes an L1 proposal and starts a historical reviewer from
 the task definition's checkpoint. It returns an ordinary assessment to the current
 owner; it cannot edit memory, execute commands, fork again or message the user.
 The owner can apply the exact proposal using `edit_file(review_id=...)` after

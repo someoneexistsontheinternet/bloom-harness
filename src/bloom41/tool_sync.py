@@ -162,6 +162,16 @@ def apply(store, row):
         store.event("tools.sync_file", ident, result, key=key)
         results.append(result)
     result = {"id": ident, "files": results, "preserved": data["preserved"]}
+    if any(
+        r["owner"] == "astra" and r["path"] == "instructions.md" and r["status"] == "updated"
+        for r in results
+    ):
+        store.event(
+            "answer.continuation_policy",
+            "astra",
+            {"contract_sync": ident},
+            key="inquiry-contract:" + ident,
+        )
     store.event("tools.sync_completed", ident, result, key="tools-sync-completed:" + ident)
     return result
 

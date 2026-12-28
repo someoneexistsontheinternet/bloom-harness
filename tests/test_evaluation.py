@@ -96,6 +96,7 @@ async def test_nested_tool_purchase_pauses_whole_evaluation_without_budget_feedb
         public_requests = json.dumps(provider.requests)
         assert "allowance" not in public_requests and "remaining_calls" not in public_requests
         assert not any("allowance" in (j.get("error") or "") for j in loop.jobs.states())
+        assert all(j["status"] in ("completed", "cancelled") for j in loop.jobs.states())
     finally:
         await loop.jobs.close()
         loop.store.close()

@@ -140,7 +140,7 @@ class Agents:
         senders = self.instruction_senders(actor)
         user = assignment = inherited = None
         for packet in packages:
-            origin = packet["metadata"].get("origin")
+            origin = packet.get("metadata", {}).get("origin")
             inherited = inherited or origin
             if packet["kind"] != "message":
                 continue
@@ -217,7 +217,7 @@ class Agents:
         if DELEGATION_POLICY == "flat":
             if actor.branch:
                 if self.can_audit(actor):
-                    return "Delegation policy: flat investigations. Ask your owner for new sibling work. You may use fork_self only with an explicit ancestral checkpoint for one bounded historical audit; that audit cannot fork further."
+                    return "Delegation policy: flat investigations. Ask your owner for new sibling work. You may use fork_self only with an explicit ancestral checkpoint for one historical audit of the recorded expectations; that audit cannot fork further."
                 return (
                     "Delegation policy: flat. You are a leaf investigation fork; fork_self is "
                     "unavailable. When a substantial independent question emerges, message "

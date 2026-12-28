@@ -39,5 +39,5 @@ async def run(tool, query: str, directory: str = "work", filenames: bool = False
     return {
         "matches": matches,
         "more_may_exist": truncated,
-        "summary": f"Found {len(matches)} matching entries. More may exist: {truncated}. The exact list is retained in this result; read it by source ID if it exceeds the inline budget.",
+        "summary": f"Found {len(matches)} matching entries. More may exist: {truncated}. The exact list is retained in this result; read it by source ID if it exceeds the inline preview.",
     }

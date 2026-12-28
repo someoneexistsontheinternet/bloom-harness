@@ -60,6 +60,18 @@ a later deliberate review can expand its saved evidence without new inference.
 
 The common loop is filesystem inbox → Terra timing decision → agent → outbound.
 
+Answer agreement and publication do not close the inquiry. Shared findings retain
+material exclusions and their next dispositions; the existing Sol board owns
+useful follow-ups. Fresh answer policies request a purposeful review after the
+first delivered answer for an inquiry. This idempotent notification begins ordinary
+asynchronous work, rather than limiting review to one turn or creating another
+publication gate. Later findings can support ordinary user corrections/additions.
+Shared findings and current open Sol cards are reintroduced after publication,
+including after context replacement, with task scope and private-memory boundaries
+preserved. Cards distinguish backlog, queued/active work and blocked/idle execution.
+Old workspaces adopt the new notification behavior through explicit Astra instruction
+sync, for subsequent deliveries only; stored historical answers are not reopened.
+
 Browser timing receipts keep per-page phase durations and native-action dispatch,
 queue and execution observations, without copying source bodies into telemetry.
 These intervals can be nested and must not be summed as elapsed time. Capture uses

@@ -11,7 +11,7 @@ async def run(
     task_summary: str | None = None,
     expected_revision: str | None = None,
 ):
-    """Ask your earlier task-defining context to assess completion or a meaningful L1 revision. Supply the exact proposed Markdown, the new evidence/changed instructions and why the change may make sense. evidence contains saved source/trace handles or owner-relative files. A short Terra-free historical fork returns an ordinary report while you continue working. You then decide and apply the exact proposal with edit_file(review_id=...). This does not edit the board or block other reports. New task definitions can be written directly with edit_file."""
+    """Ask your earlier task-defining context to assess completion or a meaningful L1 revision. Supply the exact proposed Markdown, the new evidence/changed instructions and why the change may make sense. evidence contains saved source/trace handles or owner-relative files. A Terra-free historical fork returns an ordinary report while you continue working. You then decide and apply the exact proposal with edit_file(review_id=...). This does not edit the board or block other reports. New task definitions can be written directly with edit_file."""
     arguments = {"path": path, "proposed_text": proposed_text, "reason": reason}
     arguments.update(
         {
