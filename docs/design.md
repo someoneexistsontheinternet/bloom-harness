@@ -172,15 +172,33 @@ Coordination applies to specific questions and operations; Sol's broad ownership
 does not reserve every angle on the task. Existing findings remain reusable.
 This guidance adds no fixed report schema, source/fork quota or certification gate.
 
-Astra's initial answer for a request developed with a Sol lead is sent to the user
-and copied to that lead in the same action batch. Existing send_message calls share
-the exact final-field body and run independently; both recipients must be explicit
-because those calls take over routing. The existing urgent header makes the review
-copy actionable without a timing-controller delay. Sol checks the actual answer
-against the shared investigation for useful omissions or corrections. Substantive
-feedback may prompt a user addendum; no issue permits an empty response. User
-delivery does not await that review. Addenda are ordinary messages and do not
-automatically generate another review or replace the initial answer context.
+Fresh CLI workspaces use concrete answer review for tasks developed with a persistent
+Sol lead. The lead shares a compact findings file through an ordinary message's
+findings header. Its frozen revision remains distinct from the latest condensed
+account; material fork contributions need a stated treatment when combined,
+qualified, excluded or left unresolved. Astra sends the actual candidate answer in
+its final field to that lead, with answer_review: {action: propose}, the current
+findings source, and a public explanation of substantive choices/changes. The
+recipient sees a durable answerN identifier. Its ordinary agree/revise message must
+name that exact candidate and contain an explicit assessment after consumption.
+
+Only finalization depends on this review. Research, preliminary accounts and progress
+continue asynchronously. Astra consumes the agreement and publishes the candidate
+using send_message(recipient="user", approved_answer="answerN"), leaving that turn's
+final field empty. The tool reuses the earlier final-field prose and frozen selected
+evidence verbatim, adding only user routing. It records original authorship,
+assessment and publication separately; duplicate delivery never occurs on re-entry.
+No second routine post-answer review copy is needed. Late new findings can still
+prompt ordinary corrections. Direct answers without a Sol retain ordinary delivery.
+
+Changed shared findings, another candidate or a new user instruction cannot inherit
+old agreement. Delivery, empty output, timeout and completed board cards do not count
+as assent. One idle check requests the missing assessment/publication; unresolved
+finalization appears in status and gives a nonzero idle-run result. Runtime checks
+cannot prove meaningful coverage or the quality of exclusion reasons. Existing
+workspaces keep their recorded policy; new CLI defaults and explicit selection are
+frozen before identities are created. See answer-review.md for the message examples.
+
 If a send omitted its final body, the next matching repair response uses the
 pending destinations from its actually received notices, before applying any
 parent fallback. Single sends and separately arriving notices work the same way;

@@ -44,11 +44,22 @@ latest user corrections over inherited v3/v4 assumptions.
   Audit bodyless preparations separately; delivery to one recipient never silently
   settles another recipient's preparation.
   Outgoing reply_to is the sender, distinct from its default outbound destination.
-  Astra copies an initial user answer to its Sol lead for concurrent review using
-  existing messaging/urgent wake semantics. User delivery proceeds independently.
-  Sol can flag important synthesis omissions as well as errors; meaningful feedback
-  can produce an ordinary user addendum. Do not create an approval dependency or
-  automatically restart review for each addendum.
+  Fresh CLI workspaces require review of the concrete answer before finalization
+  when a persistent Sol has worked on the task. Ordinary progress/research messages
+  remain independent. Sol shares a compact work/findings.md revision via the findings
+  header, preserving material contributions and dispositions beyond its latest
+  summary. Astra sends actual final-field candidate text plus substantive change
+  reasons with answer_review: {action: propose}. Sol returns an explicit agree/revise
+  assessment naming that answerN revision, after consuming it. Empty output and
+  delivery alone are not agreement. Changed shared findings or a newer candidate
+  invalidate earlier agreement; new user instructions retain task boundaries.
+  Continuous Astra publishes through send_message approved_answer after consuming
+  agreement. Publication reuses the exact earlier authored final-field body and
+  frozen evidence, recording its original turn separately from publication. It
+  never silently regenerates text after review. Runtime checks establish identity,
+  revision and delivery, not semantic adequacy. One idle reminder is bounded;
+  unresolved review remains explicit/nonzero at idle shutdown. Historical policies
+  remain frozen, and late substantive corrections remain ordinary user messages.
 - explain_self records observations and why the selected calls serve the task, in
   enough detail for another agent to understand the turn and continue the work.
   Keep the explanation open-ended, without fixed headings or a small word limit.

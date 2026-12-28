@@ -9,6 +9,7 @@ import sys
 from .agents import Agents
 from .loop import Loop
 from .evidence_view import configure
+from .answer_reviews import AnswerReviews, configure as configure_answer_reviews
 from .messages import Messages
 from .models import Responses
 from .store import Store, uid
@@ -29,6 +30,7 @@ def summary(store):
         "requests": len(store.events("model.started")),
         "responses": len(store.events("model.completed")),
         "failures": len(store.events("model.failed")),
+        "incomplete_answer_reviews": AnswerReviews(store).pending(),
     }
 
 
@@ -89,6 +91,7 @@ async def execute(args):
         evidence_view=args.evidence_view,
         shadow_threshold=args.shadow_threshold,
         message_notes=args.message_notes or "cli-default",
+        answer_review=args.answer_review or "cli-default",
     )
     browser = browser_service(args, loop.store)
     loop.services["safari"] = browser
@@ -162,6 +165,7 @@ async def execute(args):
             if (
                 result["blocked_actors"]
                 or result["incomplete_handoffs"]
+                or result["incomplete_answer_reviews"]
                 or any(t["status"] == "blocked" for t in result["turns"])
             ):
                 print(json.dumps(result, indent=2))
@@ -208,6 +212,11 @@ def main():
         help="Explicitly allow trusted scripts when no OS sandbox exists",
     )
     parser.add_argument("--heartbeat", type=float, default=5.0)
+    parser.add_argument(
+        "--answer-review",
+        choices=("required", "off"),
+        help="Fresh CLI workspaces require lead review before final answers; existing policies remain frozen",
+    )
     parser.add_argument(
         "--message-notes",
         choices=("astra", "tools-only"),
@@ -378,6 +387,7 @@ def main():
                     )
             elif args.command == "init":
                 turn_notes.configure(store, args.message_notes or "cli-default")
+                configure_answer_reviews(store, args.answer_review or "cli-default")
                 Agents(store).bootstrap()
                 print(
                     json.dumps(

@@ -524,6 +524,8 @@ class Context:
         actor = self.evidence.actor(package["recipient"]) if modern else None
         evidence = shown_evidence if shown_evidence is not None else Seen()
         references = shown_references if shown_references is not None else set()
+        from .answer_reviews import AnswerReviews
+
         parts = [
             {
                 "type": "input_text",
@@ -544,6 +546,7 @@ class Context:
                     if package.get("metadata", {}).get("consultation")
                     else ""
                 )
+                + AnswerReviews.notice(package.get("metadata", {}))
                 + "\nMessage:\n"
                 + self.store.read(package["body"]).decode(),
             }

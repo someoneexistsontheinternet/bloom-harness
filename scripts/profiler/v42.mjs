@@ -35,7 +35,12 @@ function mountV42(data, controller) {
       content.textContent="Loading saved content…";
       try {
         const payload=await recordedJSON(item.detail);content.replaceChildren();
-        if(kind==="reviews") {
+        if(kind==="answers") {
+          textBlock(content,"Substantive choices and changes",payload.changes,true);
+          textBlock(content,"Exact proposed answer",payload.body,true);
+          textBlock(content,"Findings snapshot",payload.findings);
+          for(const assessment of payload.assessments||[]) textBlock(content,"Assessment #"+assessment.event+" · "+assessment.action+(assessment.delivered?" · delivered":" · not delivered"),assessment.text,true);
+        } else if(kind==="reviews") {
           textBlock(content,"Why this change was proposed",payload.reason,true);
           for(const report of payload.reports||[]) textBlock(content,"Delivered assessment #"+report.event,report.text,true);
           if(!payload.reports?.length) content.append(node("p","pf-muted","No delivered assessment recorded."));
@@ -77,6 +82,13 @@ function mountV42(data, controller) {
       for(const item of data.board||[]) row.append(jump(item.event,item.id+" · "+item.title));
       for(const item of data.handovers) row.append(jump(item.event,"Context handover"));
       body.append(row,node("p","pf-muted","Select a tab for exact proposals, delivered assessments, memory diffs and recall coverage. The timeline below keeps the original operations and receipt links."));
+    } else if(kind==="answers") {
+      for(const item of data.answers||[]) {
+        const el=card(item.id+" · "+item.lead,item.status);
+        el.append(node("p","pf-muted",item.published?(item.body_exact?"Published body exactly matches candidate.":"Published body differs; inspect receipts."):"Not published as a final answer."));
+        links(el,[[item.event,"Candidate"],...item.assessments.map(a=>[a.event,"Assessment · "+a.action]),[item.published,"User delivery"]]);
+        expand(el,item,kind);body.append(el);
+      }
     } else if(kind==="reviews") {
       for(const item of data.reviews) {
         const el=card(item.label+" · "+item.path,item.state);
@@ -121,7 +133,7 @@ function mountV42(data, controller) {
     }
     if(!body.childNodes.length) body.append(node("p","pf-muted","No such operations were recorded in this run."));
   }
-  const choices=[["overview","Overview"],["board","Tasks · "+(data.board||[]).length],["reviews","Reviews · "+data.reviews.length],["memory","Memory · "+data.revisions.length],["recall","Recall · "+data.recalls.length],["handovers","Handovers · "+data.handovers.length],["calls","Calls · "+data.calls.length]];
+  const choices=[["overview","Overview"],["answers","Answers · "+(data.answers||[]).length],["board","Tasks · "+(data.board||[]).length],["reviews","Reviews · "+data.reviews.length],["memory","Memory · "+data.revisions.length],["recall","Recall · "+data.recalls.length],["handovers","Handovers · "+data.handovers.length],["calls","Calls · "+data.calls.length]];
   for(const [key,label] of choices) {const b=node("button","",label);b.type="button";b.id="pf-v42-tab-"+key;b.dataset.v42=key;b.setAttribute("role","tab");b.setAttribute("aria-controls",body.id);b.addEventListener("click",()=>draw(key));buttons.push(b);nav.append(b);}
   nav.addEventListener("keydown",event=>{if(!["ArrowLeft","ArrowRight","Home","End"].includes(event.key))return;event.preventDefault();event.stopPropagation();const current=buttons.indexOf(document.activeElement);const next=event.key==="Home"?0:event.key==="End"?buttons.length-1:(current+(event.key==="ArrowRight"?1:-1)+buttons.length)%buttons.length;buttons[next].focus();draw(buttons[next].dataset.v42);});
   root.append(nav,body);document.querySelector(".pf-grid").before(root);draw("overview");

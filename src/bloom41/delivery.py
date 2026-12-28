@@ -14,6 +14,7 @@ from . import reports
 from .store import atomic, digest, encoded, identifier
 from .tool import resolve_path
 from .outbox import Outbox
+from .answer_reviews import AnswerReviews
 
 
 class Delivery:
@@ -22,6 +23,7 @@ class Delivery:
         self.jobs = jobs
         self.agents = Agents(store)
         self.messages = Messages(store)
+        self.answer_reviews = AnswerReviews(store)
 
     def handlers(self):
         return {
@@ -31,6 +33,7 @@ class Delivery:
                 "attach_file",
                 "attach_value",
                 "publish_message",
+                "publish_answer",
                 "publish_result",
             )
         }
@@ -317,6 +320,46 @@ class Delivery:
         self.store.event("attachment.value", actor.scope, result, key=key)
         return result
 
+    async def publish_answer(self, actor, job, args):
+        turn = self.turn(actor, job)
+        if actor != Actor("astra"):
+            raise PermissionError("Only continuous Astra can publish the agreed answer")
+        ident = args["draft"]
+        draft = self.answer_reviews.draft(ident)
+        if draft["subject"] != turn.get("origin"):
+            raise ValueError("The approved draft belongs to a different task")
+        message_id = "final_" + ident
+        prepared = self.store.by_key("message-prepare:" + message_id)
+        if prepared:
+            self.messages.finish(prepared["data"])
+            return {"status": "delivered", "id": message_id, "draft": ident}
+        draft, verdict = self.answer_reviews.publication(actor, turn, ident)
+        # These bytes were authored in the proposal's final field. Publication
+        # changes only routing, never asks a model to rewrite the reviewed body.
+        text = (
+            "---\ntarget: user\nkind: answer\n---\n"
+            + self.store.read(draft["data"]["body"]).decode()
+        )
+        ref = self.store.put(text, "text/plain")
+        Outbox(self.store).intend(actor, {**turn, "final": ref}, job["id"], "user")
+        return self.messages.deliver(
+            actor.scope,
+            "user",
+            text,
+            message_id=message_id,
+            attachments=draft["data"]["attachments"],
+            reply_to=actor.scope,
+            metadata={
+                "turn": turn["id"],
+                "origin": turn["origin"],
+                "sender_job": job["id"],
+                "answer": True,
+                "approved_answer": ident,
+                "authored_turn": draft["data"]["turn"],
+                "assessment": verdict["data"]["message"],
+            },
+        )
+
     async def publish_message(self, actor, job, args):
         recipient = self.messages.canonical(args["recipient"])
         self.messages.inbox(recipient)
@@ -412,6 +455,17 @@ class Delivery:
             except (FileNotFoundError, PermissionError) as exc:
                 missing.append({"source_id": source_id, "error": str(exc)})
         metadata = dict(turn.get("message_metadata", {}))
+        metadata.update(
+            self.answer_reviews.prepare(
+                actor,
+                turn,
+                {**job, "message": message_id},
+                recipient,
+                text,
+                items,
+                args.get("findings_attachment"),
+            )
+        )
         branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
         if job.get("name") == "submit_task":
             metadata.update(board_submission=job["arguments"]["task_id"], urgent=True)

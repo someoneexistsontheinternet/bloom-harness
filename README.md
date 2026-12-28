@@ -4,6 +4,17 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
+Fresh CLI workspaces now review concrete answers before finalizing tasks developed
+with a Sol lead. Sol shares a compact findings record; Astra sends the actual draft
+and substantive changes; Sol returns an explicit assessment of that revision.
+Astra publishes the exact agreed text after consuming the assessment. Research and
+progress remain asynchronous, and historical workspaces keep their policy. The
+[answer-review protocol](docs/answer-review.md) documents examples and limits.
+`--answer-review off` is an explicit fresh-workspace comparison option, not an
+implicit fallback when a review fails. The v4.2 profiler has an Answers view for
+candidate text, change notes, findings and actual assessment/publication receipts.
+
+
 Investigations can now run through an operational task board. `create_task`
 records a question, expectations, priority and authoring checkpoint, then normally
 launches its history-preserving worker. Independent cards can launch in one action

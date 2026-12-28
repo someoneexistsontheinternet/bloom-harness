@@ -66,6 +66,7 @@ def augment(trace, data, write_detail, metadata=None):
 
     for lane, label, role in (
         ("reviews", "Historical reviews", "Fork"),
+        ("answers", "Answer review", "Runtime"),
         ("board", "Investigation board", "Runtime"),
         ("revisions", "Memory revisions", "Runtime"),
         ("recall", "Memory recall", "Luna"),
@@ -296,6 +297,72 @@ def augment(trace, data, write_detail, metadata=None):
             end = next(r for r in rows if r["seq"] == reports[0]["event"])
             span(row, end, "reviews", entry["label"] + " · awaiting assessment", "Review lifecycle")
         reviews.append(entry)
+
+    answers = []
+    latest_answers = {r["subject"]: r["seq"] for r in trace.kinds["answer.proposed"]}
+    for row in trace.kinds["answer.proposed"]:
+        d = row["data"]
+        ident = "answer" + str(row["seq"])
+        assessments = []
+        for assessment in trace.kinds["answer.assessed"]:
+            a = assessment["data"]
+            if a["draft"] != ident:
+                continue
+            assessments.append(
+                {
+                    "event": assessment["seq"],
+                    "action": a["action"],
+                    "text": text(a["assessment"]),
+                    "delivered": number("message-delivered:" + a["message"]),
+                    "consumed": number("message-consumed:" + a["message"]),
+                }
+            )
+            annotate(assessment, "answers", ident + " · " + a["action"])
+            edge(row["seq"], assessment["seq"], "assessment of exact candidate")
+        delivered = keys.get("message-delivered:final_" + ident)
+        package = keys.get("message-prepare:final_" + ident)
+        exact = bool(
+            package
+            and text(package["data"]["body"])
+            == "---\ntarget: user\nkind: answer\n---\n" + text(d["body"])
+        )
+        verdicts = [a for a in assessments if a["delivered"]]
+        entry = {
+            "event": row["seq"],
+            "id": ident,
+            "lead": d["lead"],
+            "status": "Published"
+            if delivered
+            else "Superseded"
+            if latest_answers[row["subject"]] != row["seq"]
+            else verdicts[-1]["action"]
+            if verdicts
+            else "Awaiting review",
+            "published": delivered["seq"] if delivered else None,
+            "body_exact": exact,
+            "assessments": [{k: v for k, v in a.items() if k != "text"} for a in assessments],
+        }
+        entry["detail"] = detail(
+            row,
+            "Candidate, changes, findings and explicit assessments",
+            {
+                **entry,
+                "body": text(d["body"]),
+                "changes": text(d["changes"]),
+                "findings": text(d["findings"]),
+                "assessments": assessments,
+            },
+        )
+        annotate(row, "answers", ident + " · proposed")
+        if delivered:
+            span(row, delivered, "answers", ident + " · review to publication", "Answer review")
+            for assessment in verdicts:
+                edge(
+                    assessment["consumed"],
+                    delivered["seq"],
+                    "assessment consumed before publication",
+                )
+        answers.append(entry)
 
     cards = {}
     for row in trace.kinds["board.task"]:
@@ -678,6 +745,7 @@ def augment(trace, data, write_detail, metadata=None):
             "calls": calls,
             "revisions": revisions,
             "reviews": reviews,
+            "answers": answers,
             "board": list(cards.values()),
             "recalls": recalls,
             "handovers": handovers,

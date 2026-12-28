@@ -7,8 +7,14 @@ NOTIFY_ON_SUCCESS = False
 INTERACTIVE = True
 
 
-async def run(tool, recipient: str, attachments: dict | None = None):
-    """Send your FINAL-field text to this recipient, optionally preparing attachments. One plain addressed message, including citations or saved review readings, needs no tool. To send the same final text to multiple recipients, include one send_message call per recipient in the same batch, including user when intended. Explicit sends take over routing; the final header does not add another delivery. Each recipient's preparation/delivery proceeds independently. Optional YAML review: [r123, {result_id: r456, section: passages}] expands saved evidence automatically. Explicit attachments may contain files (paths), references (compact previews/links), review (saved IDs or {result_id,section}), results (job IDs/result IDs), or tools ({name,args}). Include the ready body in the same response. Review forwarding uses no model call. Only selected unfinished preparation delays that recipient's delivery; if needed before writing, it persists for a later final without another send call. Progress/questions/conclusions share this path. Never put message prose in tool arguments."""
+async def run(
+    tool, recipient: str, attachments: dict | None = None, approved_answer: str | None = None
+):
+    """Send your FINAL-field text to this recipient, optionally preparing attachments. One plain addressed message, including citations or saved review readings, needs no tool. To send the same final text to multiple recipients, include one send_message call per recipient in the same batch, including user when intended. Explicit sends take over routing; the final header does not add another delivery. Each recipient's preparation/delivery proceeds independently. Optional YAML review: [r123, {result_id: r456, section: passages}] expands saved evidence automatically. Explicit attachments may contain files (paths), references (compact previews/links), review (saved IDs or {result_id,section}), results (job IDs/result IDs), or tools ({name,args}). Include the ready body in the same response. Review forwarding uses no model call. Only selected unfinished preparation delays that recipient's delivery; if needed before writing, it persists for a later final without another send call. Progress/questions/conclusions share this path. Never put message prose in tool arguments. findings: PATH in the final header snapshots a working findings file. After explicit agreement, approved_answer=answerN publishes the earlier final-field draft verbatim; use recipient=user, no attachments and an empty final field."""
+    if approved_answer is not None:
+        if recipient != "user" or attachments:
+            raise ValueError("An approved answer publishes its frozen text/evidence to user only")
+        return await tool.request("publish_answer", draft=approved_answer)
     content = attachments or {}
     body = await tool.request("message_body")
     _, header = addressed(body["text"]) if body["text"].strip() else (None, {})
@@ -28,6 +34,13 @@ async def run(tool, recipient: str, attachments: dict | None = None):
     if not isinstance(content.get("question", ""), str):
         raise ValueError("The evidence question must be text")
     attachments = []
+    finding = None
+    if "findings" in header:
+        if not isinstance(header["findings"], str):
+            raise ValueError("findings names one saved text file or source reference")
+        record = await tool.request("attach_file", path=header["findings"])
+        finding = record["id"]
+        attachments.extend([record["id"], *record.get("related", [])])
     # Freeze file revisions before awaiting other work.
     for path in content.get("files", []):
         if not isinstance(path, str):
@@ -88,5 +101,8 @@ async def run(tool, recipient: str, attachments: dict | None = None):
     for item in additions:
         attachments.extend([item["id"], *item.get("related", [])])
     return await tool.request(
-        "publish_message", recipient=recipient, attachments=list(dict.fromkeys(attachments))
+        "publish_message",
+        recipient=recipient,
+        attachments=list(dict.fromkeys(attachments)),
+        findings_attachment=finding,
     )

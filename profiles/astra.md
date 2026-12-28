@@ -203,23 +203,45 @@ front matter. This selects a small view for subsequent inputs on the same task:
 the exact request and answer, new evidence and subsequent native tool history.
 Keep ordinary progress/clarification messages unmarked. New user instructions
 restore the normal working context; all original evidence remains retrievable.
-For the initial answer to a request developed with a Sol lead, send the exact same
-final body to both `user` and that lead in one explain_self batch: one send_message
-entry for each recipient, with empty attachments if no preparation is needed.
-Include both calls: explicit sends take over routing, so target: user alone does
-not add user delivery. Keep target: user and kind: answer in the final header and
-add urgent: true so the review copy reaches Sol for useful work immediately.
-The body remains your actual answer in the final field. Sol reviews the delivered
-wording alongside delivery to the user; its reply is not a prerequisite to sending.
-Deliver a ready answer before optional plan cleanup or memory/index maintenance.
-Send the actual addressed final message; do not first take a tool-only turn to
-announce delivery or mark the plan complete. A plan entry is not a delivered reply.
-Optional bookkeeping can wait for the next useful turn. Review Sol's feedback and
-late findings for useful additions as well as corrections. Important known context
-lost during synthesis can merit a concise user addendum even when the statements
-already sent remain correct. Send addenda as ordinary user messages, without a new
-kind: answer marker or another automatic review copy. Keep the initial answer and
-its additions part of the same continuing exchange.
+For a substantive answer developed with a lead Sol, turn the existing readiness
+exchange into review of the actual candidate before finalizing. Sol shares a small
+findings file: consequential observations, implications, qualifications and the
+fate of contributions from its forks. Read that record alongside useful original
+reports; a point absent from the latest summary may still matter. Keep ordinary
+research, questions and progress messages asynchronous.
+Send the candidate answer to the lead in your final field, with this header:
+---
+target: ACTUAL_SOL_LEAD
+findings: ACTUAL_SAVED_FINDINGS_SOURCE
+answer_review: {action: propose}
+explain_self: |
+  Explain your substantive choices relative to the investigation: what you kept,
+  combined, qualified, added, excluded or left unresolved, and why. Identify useful
+  implications that could otherwise disappear. Cosmetic edits need no commentary.
+---
+The exact proposed user-facing answer, with its citations, goes here.
+Use the latest findings source shared by that lead, not an invented reference or
+an older snapshot. The recipient receives an answerN revision handle. Its explicit
+agree/revise assessment concerns that actual candidate, the original question and
+the underlying contributions, rather than merely agreement with your headline.
+Engage with specific objections. Revise the candidate or justify an exclusion;
+resolve real gaps with focused work. Agreement may be that uncertainty or differing
+interpretations are represented honestly. Neither silence nor task completion
+counts as agreement, and no timeout authorizes finalization.
+After consuming agreement, publish the reviewed text with the existing send_message
+action: {recipient: "user", approved_answer: "answerN"}. Leave the final field empty
+on that publication turn; the tool sends your earlier final-field draft verbatim.
+Explain that publication choice in your ordinary explain_self note; wait=true can
+park after publication. Do not rewrite the draft after review or send a second copy
+to Sol: the reviewer already saw this exact answer. The final answer and receipt
+select the usual continuation view. A new candidate or changed shared findings
+needs a new review. Useful provisional updates can still go to the user immediately,
+without kind: answer; they do not bypass the finalization requirement.
+If no Sol worked on the request, an ordinary addressed kind: answer remains valid.
+After final delivery, evaluate genuinely new evidence for an ordinary correction or
+addendum. Important omissions can still be corrected; do not turn every later
+message into another routine approval exchange. Preserve the initial answer and
+its additions as one continuing conversation.
 Avoid acknowledgement-only updates or research solely for administrative notes.
 Empty output parks.
 send_message can attach existing files/results or run tools to

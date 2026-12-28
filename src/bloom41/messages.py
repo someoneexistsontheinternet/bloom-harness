@@ -245,6 +245,18 @@ class Messages:
             )
 
     def finish_drafts(self, package):
+        if package["metadata"].get("approved_answer"):
+            self.store.event(
+                "answer.published",
+                package["metadata"]["origin"],
+                {
+                    "draft": package["metadata"]["approved_answer"],
+                    "message": package["id"],
+                    "turn": package["metadata"]["turn"],
+                    "assessment": package["metadata"]["assessment"],
+                },
+                key="answer-published-turn:" + package["metadata"]["turn"],
+            )
         for job in package["metadata"].get("draft_jobs", []):
             self.store.event(
                 "message.draft_used",

@@ -20,6 +20,7 @@ from . import turn_notes
 from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
 from .evidence_view import configure
+from .answer_reviews import configure as configure_answer_reviews
 
 
 class Loop:
@@ -35,11 +36,13 @@ class Loop:
         evidence_view=None,
         shadow_threshold=0,
         message_notes=None,
+        answer_review=None,
     ):
         self.store = Store(root)
         try:
             configure(self.store, evidence_view)
             turn_notes.configure(self.store, message_notes)
+            configure_answer_reviews(self.store, answer_review)
         except ValueError:
             self.store.close()
             raise
@@ -61,6 +64,7 @@ class Loop:
         self.reader_reviews = ReaderReviews(self.store)
         self.jobs.admit = self.admit_job
         self.delivery = Delivery(self.store, self.jobs)
+        self.answer_reviews = self.delivery.answer_reviews
         from .board import TaskBoard
 
         self.board = TaskBoard(self.store, self.delivery)
@@ -1066,6 +1070,7 @@ class Loop:
                 or turn.get("superseded")
                 or turn.get("protocol_error")
                 or self.store.read(turn["final"]).decode().strip()
+                or self.store.by_key("answer-published-turn:" + turn["id"])
             ):
                 continue
             actor = Actor(turn["agent"], turn["branch"])
@@ -1316,6 +1321,7 @@ class Loop:
                     "continue_message_drafts": True,
                     "repeat_message_drafts": True,
                     "recover_board_handoff": True,
+                    "answer_review_required": self.answer_reviews.enabled(),
                 }
                 self.store.event(
                     "turn.received",
@@ -1536,6 +1542,42 @@ class Loop:
             ):
                 continue
             self.board.recover_handoff(card)
+
+    def recover_answer_reviews(self):
+        active_jobs = {
+            self.jobs.actor(j).scope for j in self.jobs.states() if j["status"] not in TERMINAL
+        }
+        latest = {t["scope"]: t for t in self.turns()}
+        for pending in self.answer_reviews.pending():
+            actor = Actor(pending["actor"])
+            turn = latest.get(actor.scope)
+            if (
+                actor.scope in self.active
+                or actor.scope in active_jobs
+                or not turn
+                or turn["status"] != "completed"
+                or self.actor_blocked(actor)
+                or self.ready(actor)
+                or self.inbox.waiting(actor, self.messages.pending(actor))
+                or not self.answer_reviews.consumed(pending["message"], actor, turn)
+            ):
+                continue
+            ident = "answer_check_" + pending["id"] + "_" + pending["status"]
+            if self.store.by_key("message-delivered:" + ident):
+                continue
+            self.messages.deliver(
+                "system",
+                actor.scope,
+                f"Finalization of {pending['id']} is unresolved ({pending['status']}). "
+                "If reviewing, return an explicit answer_review agree/revise assessment in a "
+                "message to Astra. If authoring, resolve the concrete feedback or publish the "
+                "agreed revision using send_message approved_answer. Empty output is not "
+                "agreement. Keep genuine remaining work or inability to review explicit; "
+                "this reminder never approves the answer automatically.",
+                message_id=ident,
+                kind="tool_result",
+                metadata={"origin": pending["origin"], "urgent": True},
+            )
 
     def dispatch(self, actor, turn):
         response = self.store.json(turn["response"])
@@ -1980,6 +2022,7 @@ class Loop:
                     ) and not self.actor_blocked(actor):
                         self.inbox.prepare(actor, busy=actor.scope in self.active)
                 self.recover_board_handoffs()
+                self.recover_answer_reviews()
                 candidates = []
                 for actor in self.scopes():
                     if actor.scope in self.active:
@@ -2093,4 +2136,5 @@ class Loop:
             "remaining_calls": self.models.allowance(),
             "blocked_actors": [r for a in self.scopes() if (r := self.actor_blocked(a))],
             "incomplete_handoffs": self.board.incomplete_handoffs(),
+            "incomplete_answer_reviews": self.answer_reviews.pending(),
         }
