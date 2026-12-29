@@ -8,7 +8,11 @@ This local persistence experiment changes only Astra/Sol research guidance. When
 direct explanation searches are inconclusive, agents are guided to gather observable
 evidence that distinguishes plausible accounts and retain qualified findings without
 overstating causation. No new runtime gate, tool or domain-specific research recipe
-is introduced. It is independent of the other variants and requires live evaluation.
+is introduced. It is independent of the other variants. Two fresh FRMI trials on
+runtime `7715373` met the registered behavioral criterion. The
+[persistence-screen validation](docs/persistence-screen-validation.md) records all
+six trials, measured usage and remaining mechanical limitations. These changes
+remain local and are not integrated into the v4.2 branch.
 
 Fresh CLI workspaces now review concrete answers before finalizing tasks developed
 with a Sol lead. Sol shares a compact findings record; Astra sends the actual draft
