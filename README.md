@@ -4,6 +4,12 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
+This local persistence experiment changes only Astra/Sol research guidance. When
+direct explanation searches are inconclusive, agents are guided to gather observable
+evidence that distinguishes plausible accounts and retain qualified findings without
+overstating causation. No new runtime gate, tool or domain-specific research recipe
+is introduced. It is independent of the other variants and requires live evaluation.
+
 Fresh CLI workspaces now review concrete answers before finalizing tasks developed
 with a Sol lead. Sol shares a compact findings record; Astra sends the actual draft
 and substantive changes; Sol returns an explicit assessment of that revision.
