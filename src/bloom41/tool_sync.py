@@ -172,6 +172,12 @@ def apply(store, row):
             {"contract_sync": ident},
             key="inquiry-contract:" + ident,
         )
+        store.event(
+            "answer.review_updates_policy",
+            "astra",
+            {"contract_sync": ident},
+            key="answer-updates-contract:" + ident,
+        )
     store.event("tools.sync_completed", ident, result, key="tools-sync-completed:" + ident)
     return result
 

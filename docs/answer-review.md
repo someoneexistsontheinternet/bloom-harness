@@ -39,7 +39,9 @@ explain_self: |
 The actual proposed answer goes here, including its citations.
 ```
 
-Use the real latest findings handle and recipient. The proposal receives an
+Use the latest findings handle actually consumed from that lead and the real recipient.
+New findings can arrive during drafting without making its source reference invalid.
+The proposal receives an
 `answerN` identifier. The public note records substantive choices; an explicit
 `changes` field in `answer_review` is also supported. The harness records the note
 without claiming to validate its reasoning or completeness.
@@ -60,6 +62,26 @@ Use `revise` for concrete objections or inability to complete the review. Agreem
 may concern an honest representation of uncertainty; it does not make a disputed
 hypothesis true. Empty output, delivery and task completion are not review verdicts.
 
+In fresh workspaces, the candidate and its assessed findings have separate identities.
+If findings advance but the exact wording still stands, Sol can reaffirm the same
+candidate while explicitly supplying the updated snapshot:
+
+```yaml
+---
+target: astra
+findings: work/findings.md
+answer_review: {action: agree, draft: answer456}
+---
+The new repairability check confirms the distinction already in this draft. It
+does not resolve warranty coverage, which the answer still describes as uncertain.
+The updated snapshot supports this exact wording; the warranty inquiry continues.
+```
+
+This is an actual new assessment, not automatic carry-forward. If the update changes
+the answer's claims or reveals a material omission, use `revise`, explain the change,
+and review the new candidate. The harness records explicit judgments and source
+versions; it cannot decide whether a change is semantically important.
+
 After consuming agreement, Astra explicitly publishes with
 `send_message(recipient="user", approved_answer="answer456")`. Leave the current
 final field empty and record the publication decision in the ordinary explain_self
@@ -76,7 +98,9 @@ supplied in tool arguments and no model rewrites the accepted text.
   the designated lead's copy to Astra advances its authoritative findings revision;
   a worker forwarding a file cannot replace the persistent lead's record.
 - New shared findings, a newer proposal or a new user instruction cannot inherit
-  agreement on the old revision. Astra must consume the assessment before publishing.
+  agreement on the old revision. For updated findings, reassess the same candidate
+  or revise its text. Publication checks the latest delivered findings against the
+  assessment's exact snapshot. Astra must consume both before publishing.
   A proposal's user-instruction boundary is frozen before inference, so directions
   arriving while the candidate is being written cannot silently authorize it.
 - The content-addressed candidate, not the editable Markdown view, supplies the
@@ -90,9 +114,14 @@ supplied in tool arguments and no model rewrites the accepted text.
   idle shutdown; no timer or retry loop manufactures agreement.
 - Original journals/native history stay authoritative. Review content appends to
   the existing history; pinned native prefixes and owner cache affinity are retained.
+- Old policy records and old candidates keep strict findings/candidate coupling.
+  Explicit `tools sync --update-instructions` for Astra adopts the new behavior for
+  future candidates only. A prepared turn retains its recorded policy. An assessment
+  cannot silently replace a concurrently advanced shared snapshot it did not see.
 
 The Answers profiler view separates proposals, delivered/consumed assessments and
-actual user publication, including exact body comparison. Mechanical success is
+actual user publication, including exact body comparison and the findings snapshot
+covered by each assessment. Mechanical success is
 not evidence of a useful review. Live evaluation must inspect whether material
 omissions were noticed, the changes were justified, and final coverage improved,
 alongside extra latency, tokens and protocol failures.

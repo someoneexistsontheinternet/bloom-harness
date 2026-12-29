@@ -53,6 +53,12 @@ latest user corrections over inherited v3/v4 assumptions.
   assessment naming that answerN revision, after consuming it. Empty output and
   delivery alone are not agreement. Changed shared findings or a newer candidate
   invalidate earlier agreement; new user instructions retain task boundaries.
+  Fresh policies let Sol explicitly reassess the same candidate against updated
+  findings when its text still stands. Record that exact snapshot; Astra must
+  consume it and the assessment before publication. Changed text needs a new
+  candidate. Preserve strict legacy semantics and prepared-turn policy; explicit
+  instruction sync adopts updates for future candidates only. Concurrent question
+  threads use existing tasks/findings/messages, not per-claim approval contracts.
   Continuous Astra publishes through send_message approved_answer after consuming
   agreement. Publication reuses the exact earlier authored final-field body and
   frozen evidence, recording its original turn separately from publication. It

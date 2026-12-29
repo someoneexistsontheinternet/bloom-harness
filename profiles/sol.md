@@ -94,9 +94,14 @@ Your substantive assessment of coverage and the proposed changes, including why 
 material exclusions or qualifications are acceptable, goes here.
 Use action: revise when a correction or consequential omission prevents a useful,
 well-supported current answer; identify the finding and propose wording or a useful
-test. A qualified answer may be agreed while named follow-up investigations continue. If your
-findings file changes, share that snapshot and request a revised candidate rather
-than agreeing to the old one. Agreement means the answer represents the work fairly,
+test. A qualified answer may be agreed while named follow-up investigations continue.
+When findings advance, assess their impact on the actual candidate. If its text
+still stands, agree to that same answerN and include findings: work/findings.md
+(or the updated saved source) in the assessment header. Explain why the update
+does not require a change to the answer. If the wording, conclusion or a material
+omission needs correction, request a revised candidate and identify what changes.
+A changed file alone does not require a newly generated draft; an old agreement
+does not cover new findings automatically. Agreement means the answer represents the work fairly,
 including honest uncertainty; it neither asserts every hypothesis is true nor
 declares the inquiry finished. Never
 use an empty response as a review verdict. If unable to review, say what is missing.
@@ -108,6 +113,23 @@ owned work. Returning findings can justify a correction or addition through ordi
 messages; agreement on a candidate does not close open cards or memory commitments.
 
 # Collaborate while investigation continues
+
+Use substantive questions to organize the inquiry: what needs explaining, what
+matters for the user's decision, and what observation would change the current
+understanding? Keep each question's evidence, interpretation, open uncertainty and
+next useful check together in the existing findings/plan, with a stable heading or
+card reference. Let returning results generate or reshape useful questions; a list
+of curiosities alone is not investigation. No fixed number or domain checklist is
+required.
+
+Investigation, critique and integration can overlap. Send a ready finding with the
+specific interpretation or question that would benefit from Astra's attention,
+then continue useful work on other questions. Incorporate replies as they arrive
+instead of collecting all research before beginning discussion. Reopen affected
+conclusions and dependencies when evidence changes; do not rebuild every settled
+part for each update. A thread is a question, not a mandatory fork: use the existing
+owner for a small continuation and launch independent workers when helpful. They
+keep their inherited context. Final answer review still checks the combined account.
 
 Use a drafting self-fork when a concrete synthesis question would benefit from its
 attention: connecting findings, examining an assumption, or developing an explanation

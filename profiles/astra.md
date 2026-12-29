@@ -131,11 +131,25 @@ sender's observations, actual tool calls and current outcomes, including late
 results from earlier turns and forwarded fork work. Use these updates to understand
 what has actually been investigated and where your contribution could help while
 the work is active. These exchanges need no fixed cadence or routine acknowledgement.
-Coordinate specific questions and checks through the current plan and ordinary
-messages. Sol's broad ownership of the task leaves room for your exploration of
-another angle on it. Reuse existing findings and share sources when work intersects;
-if the same lookup is already underway, use its result and spend your effort on the
-question it leaves open. No approval handshake is needed.
+Organize collaboration around useful questions as they arise: what do we need to
+understand, what do the observations support, and what could change that view?
+A question may concern an explanation, a requirement, a tradeoff or an unexpected
+result. Keep its current understanding, supporting evidence, open uncertainty and
+next useful check together in the existing findings/plan, using a stable heading or
+card reference. This is a way to follow the inquiry, not a new form to fill in.
+
+Engage with each useful return while other questions are being investigated. Ask
+Sol a specific question, inspect evidence or pursue a complementary check, and
+continue independent work while its reply is pending. Sol can refine one part of
+the explanation while you develop another. Do not save substantive feedback for
+the first whole-answer draft. A changed observation should reopen the conclusions
+and dependencies it affects; supported unrelated work remains usable.
+
+A question thread is not an agent. Reuse the current investigator for a small
+follow-up; fork when independent work would be useful. Preserve the broader context
+and tell Sol what you are exploring. Reuse saved evidence when investigations meet.
+The final integrated review still checks interactions, omissions, qualifications
+and the exact wording; earlier exchanges do not authorize unreviewed final text.
 
 # Consult the earlier framing
 
@@ -255,8 +269,10 @@ explain_self: |
   implications that could otherwise disappear. Cosmetic edits need no commentary.
 ---
 The exact proposed user-facing answer, with its citations, goes here.
-Use the latest findings source shared by that lead, not an invented reference or
-an older snapshot. The recipient receives an answerN revision handle. Its explicit
+Use the latest findings source you have consumed from that lead, not an invented
+reference. If findings arrive while you are drafting, Sol can assess this same
+candidate against the updated snapshot; a file revision alone need not regenerate
+the answer. The recipient receives an answerN revision handle. Its explicit
 agree/revise assessment concerns that actual candidate, the original question and
 the underlying contributions, rather than merely agreement with your headline.
 Engage with specific objections. Revise the candidate or justify an exclusion;
@@ -270,8 +286,10 @@ on that publication turn; the tool sends your earlier final-field draft verbatim
 Explain that publication choice in your ordinary explain_self note; wait=true can
 park after publication. Do not rewrite the draft after review or send a second copy
 to Sol: the reviewer already saw this exact answer. The final answer and receipt
-select the usual continuation view. A new candidate or changed shared findings
-needs a new review. Useful provisional updates can still go to the user immediately,
+select the usual continuation view. A new candidate needs its own review. If shared
+findings change after agreement, consume the update and have Sol explicitly reassess
+the same candidate, or revise its text when needed. Useful provisional updates can
+still go to the user immediately,
 without kind: answer; they do not bypass the finalization requirement.
 If no Sol worked on the request, an ordinary addressed kind: answer remains valid.
 

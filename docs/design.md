@@ -204,7 +204,17 @@ No second routine post-answer review copy is needed. Late new findings can still
 prompt ordinary corrections. Direct answers without a Sol retain ordinary delivery.
 
 Changed shared findings, another candidate or a new user instruction cannot inherit
-old agreement. Delivery, empty output, timeout and completed board cards do not count
+old agreement. Fresh policies allow an explicit reassessment of unchanged candidate
+text against updated findings. The assessment records the exact snapshot; publication
+requires that it is still current and that Astra consumed it and the agreement.
+Changed answer text still needs a new candidate. Historical candidates retain their
+strict coupling; explicit instruction sync adopts the policy for future candidates.
+Question-level discussion uses existing tasks/findings/messages and may overlap
+research on other questions. This does not add a per-claim approval state machine.
+Historical L1 reviewers receive the exact relevant delivered answer and subsequent
+user updates already visible to their owner, appended to the checkpoint assignment;
+task scope, private evidence access and native inherited prefixes remain unchanged.
+Delivery, empty output, timeout and completed board cards do not count
 as assent. One idle check requests the missing assessment/publication; unresolved
 finalization appears in status and gives a nonzero idle-run result. Runtime checks
 cannot prove meaningful coverage or the quality of exclusion reasons. Existing

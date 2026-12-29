@@ -45,7 +45,7 @@ def configure(store, policy):
     store.event(
         "answer.policy",
         "workspace",
-        {"policy": policy, "continued_inquiry": True},
+        {"policy": policy, "continued_inquiry": True, "review_updates": True},
         key="answer-review-policy",
     )
 
@@ -68,6 +68,17 @@ class AnswerReviews:
     def enabled(self):
         row = self.store.by_key("answer-review-policy")
         return bool(row and row["data"]["policy"] == "required")
+
+    def review_updates(self):
+        policy = self.store.by_key("answer-review-policy")
+        return bool(
+            (policy and policy["data"].get("review_updates"))
+            or self.store.latest("answer.review_updates_policy", "astra")
+        )
+
+    def review_basis(self, actor, origin):
+        row = self.findings(origin, actor.agent) if origin and not actor.branch else None
+        return row["data"]["source"] if row else None
 
     def published_answers(self):
         cache = self.store.projections.setdefault(
@@ -241,9 +252,33 @@ class AnswerReviews:
             raise ValueError("The candidate belongs to an earlier user instruction or task")
         if self.latest(origin)["seq"] != draft["seq"]:
             raise ValueError("A newer candidate replaced this answer; review that revision")
-        findings = self.findings(origin, draft["data"]["lead"])
-        if not findings or findings["data"]["source"] != draft["data"]["findings"]:
-            raise ValueError("Sol's shared findings changed; propose and review a new candidate")
+        if not draft["data"].get("review_updates"):
+            findings = self.findings(origin, draft["data"]["lead"])
+            if not findings or findings["data"]["source"] != draft["data"]["findings"]:
+                raise ValueError(
+                    "Sol's shared findings changed; propose and review a new candidate"
+                )
+
+    def known_findings(self, actor, turn, origin, lead, source):
+        """A draft may use a consumed snapshot while other investigation continues."""
+        return next(
+            (
+                row
+                for row in reversed(self.store.events("answer.findings", origin))
+                if row["data"]["lead"] == lead
+                and row["data"]["source"] == source
+                and self.store.by_key("message-delivered:" + row["data"]["message"])
+                and self.consumed(row["data"]["message"], actor, turn)
+            ),
+            None,
+        )
+
+    def assessed_findings(self, draft, verdict):
+        return verdict["data"].get("findings", draft["data"]["findings"])
+
+    def agreement_current(self, draft, verdict):
+        latest = self.findings(draft["subject"], draft["data"]["lead"])
+        return bool(latest and latest["data"]["source"] == self.assessed_findings(draft, verdict))
 
     def prepare(self, actor, turn, job, recipient, text, items, finding_attachment=None):
         """Freeze review decisions before message delivery; they count only once delivered."""
@@ -313,11 +348,20 @@ class AnswerReviews:
                 changes = self.store.read(note["data"]["explanation"]).decode()
             if not isinstance(changes, str) or not changes.strip():
                 raise ValueError("Explain substantive changes, exclusions and remaining issues")
-            latest = self.findings(origin, recipient)
-            if not finding or not latest or latest["data"]["source"] != finding["source"]:
-                raise ValueError("Attach the latest findings record shared by this Sol")
-            if not self.consumed(latest["data"]["message"], actor, turn):
-                raise ValueError("Read Sol's findings message before proposing the answer")
+            updates = bool(turn.get("answer_review_updates"))
+            if updates:
+                if not finding or not self.known_findings(
+                    actor, turn, origin, recipient, finding["source"]
+                ):
+                    raise ValueError(
+                        "Attach a findings snapshot shared by this Sol that you consumed"
+                    )
+            else:
+                latest = self.findings(origin, recipient)
+                if not finding or not latest or latest["data"]["source"] != finding["source"]:
+                    raise ValueError("Attach the latest findings record shared by this Sol")
+                if not self.consumed(latest["data"]["message"], actor, turn):
+                    raise ValueError("Read Sol's findings message before proposing the answer")
             row = self.store.event(
                 "answer.proposed",
                 origin,
@@ -329,13 +373,18 @@ class AnswerReviews:
                     "body": self.store.put(body, "text/plain"),
                     "changes": self.store.put(changes, "text/plain"),
                     "findings": finding["source"],
+                    **({"review_updates": True} if updates else {}),
                     "attachments": [a for a in items if a["id"] != finding_attachment],
                 },
                 key="answer-proposal:" + job["id"],
             )
             ident = "answer" + str(row["seq"])
             atomic(self.agents.path(actor) / "outbound/reviews" / (ident + ".md"), body.encode())
-            return {"answer_review": {"draft": ident, "action": "propose"}, "urgent": True}
+            return {
+                "answer_review": {"draft": ident, "action": "propose"},
+                **({**metadata, "answer_review_updates": True} if updates else {}),
+                "urgent": True,
+            }
         if action not in ("agree", "revise") or set(control) - {"action", "draft"}:
             raise ValueError("A verdict uses action: agree or revise and draft: answerN")
         draft = self.draft(control.get("draft"))
@@ -345,9 +394,26 @@ class AnswerReviews:
             raise ValueError("This candidate belongs to another task or user instruction")
         if not self.consumed(draft["data"]["message"], actor, turn):
             raise ValueError("Consume the actual candidate before assessing it")
+        basis = None
+        updates = bool(draft["data"].get("review_updates"))
         if action == "agree":
             self.current(draft, origin)
-            if finding and finding["source"] != draft["data"]["findings"]:
+            if updates:
+                latest = self.findings(origin, actor.agent)
+                if not latest:
+                    raise ValueError("Share the findings before assessing the answer")
+                current = latest["data"]["source"]
+                basis = finding["source"] if finding else draft["data"]["findings"]
+                if not finding and current != basis:
+                    raise ValueError(
+                        "Findings changed: include findings: SOURCE_OR_PATH with an explicit "
+                        "assessment of this same candidate, or request a revision if its text must change"
+                    )
+                if current != basis and turn.get("answer_review_base_findings") != current:
+                    raise ValueError(
+                        "Shared findings advanced while you were assessing; refresh this review"
+                    )
+            elif finding and finding["source"] != draft["data"]["findings"]:
                 raise ValueError("Changed findings need a revised candidate, not agreement")
         self.store.event(
             "answer.assessed",
@@ -358,10 +424,17 @@ class AnswerReviews:
                 "turn": turn["id"],
                 "assessment": self.store.put(body, "text/plain"),
                 "message": job["message"],
+                **({"findings": basis} if basis else {}),
             },
             key="answer-assessment:" + job["id"],
         )
-        return {**metadata, "answer_review": control, "urgent": True}
+        return {
+            **metadata,
+            "answer_review": control,
+            **({"answer_review_updates": True} if updates else {}),
+            **({"answer_reviewed_findings": self.store.reference(basis)} if basis else {}),
+            "urgent": True,
+        }
 
     def publication(self, actor, turn, ident):
         if actor != Actor("astra"):
@@ -373,6 +446,19 @@ class AnswerReviews:
             raise ValueError("The current candidate has no delivered explicit Sol agreement")
         if not self.consumed(verdict["data"]["message"], actor, turn):
             raise ValueError("Consume Sol's actual assessment before publishing")
+        if draft["data"].get("review_updates"):
+            if not self.agreement_current(draft, verdict):
+                raise ValueError(
+                    "Findings changed after agreement; have Sol reassess this candidate against "
+                    "the update. A new candidate is needed only if the answer text changes"
+                )
+            latest = self.findings(turn.get("origin"), draft["data"]["lead"])
+            if not self.known_findings(
+                actor, turn, turn.get("origin"), draft["data"]["lead"], latest["data"]["source"]
+            ):
+                raise ValueError(
+                    "Consume the findings covered by Sol's agreement before publishing"
+                )
         if self.store.read(turn["final"]).strip():
             raise ValueError(
                 "Publishing reuses the reviewed final-field draft; leave final text empty"
@@ -390,6 +476,14 @@ class AnswerReviews:
         if not review:
             return prefix
         action, draft = review["action"], review["draft"]
+        updates = (
+            " Findings may evolve while questions are investigated. If the exact answer still "
+            "stands, assess the same candidate and include findings: SOURCE_OR_PATH for an "
+            "updated snapshot, explaining its impact. Request a new candidate when wording or "
+            "conclusions need to change. Other question threads can continue."
+            if metadata.get("answer_review_updates")
+            else ""
+        )
         if action == "propose":
             return prefix + (
                 f"\nCandidate {draft}: the message body is the proposed user answer. Review it "
@@ -398,10 +492,16 @@ class AnswerReviews:
                 "it does not close continuing investigations. "
                 "Reply with answer_review: {action: agree or revise, draft: " + draft + "} and "
                 "your substantive assessment in the final body. Empty output is not agreement."
+                + updates
             )
         return (
             prefix
             + f"\nAnswer review for {draft}: {action}. This verdict applies only to that revision."
+            + (
+                " Assessed findings: " + metadata["answer_reviewed_findings"] + "."
+                if metadata.get("answer_reviewed_findings")
+                else ""
+            )
         )
 
     def pending(self):
@@ -415,13 +515,31 @@ class AnswerReviews:
             if self.store.by_key("message-delivered:final_" + ident):
                 continue
             verdict = self.verdict(row)
+            stale = bool(
+                verdict
+                and verdict["data"]["action"] == "agree"
+                and row["data"].get("review_updates")
+                and not self.agreement_current(row, verdict)
+            )
+            latest = self.findings(origin, row["data"]["lead"]) if stale else None
             result.append(
                 {
                     "id": ident,
                     "origin": origin,
-                    "actor": "astra" if verdict else row["data"]["lead"],
-                    "status": verdict["data"]["action"] if verdict else "awaiting_review",
-                    "message": verdict["data"]["message"] if verdict else row["data"]["message"],
+                    "actor": "astra" if verdict and not stale else row["data"]["lead"],
+                    "status": "findings_updated"
+                    if stale
+                    else verdict["data"]["action"]
+                    if verdict
+                    else "awaiting_review",
+                    "message": verdict["data"]["message"]
+                    if verdict and not stale
+                    else row["data"]["message"],
+                    **(
+                        {"generation": self.store.reference(latest["data"]["source"])}
+                        if latest
+                        else {}
+                    ),
                 }
             )
         return result

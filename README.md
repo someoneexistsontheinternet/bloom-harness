@@ -4,15 +4,24 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
-This local persistence experiment changes only Astra/Sol research guidance. When
-direct explanation searches are inconclusive, agents are guided to gather observable
-evidence that distinguishes plausible accounts and retain qualified findings without
-overstating causation. No new runtime gate, tool or domain-specific research recipe
-is introduced. It is independent of the other variants. Two fresh FRMI trials on
-runtime `7715373` met the registered behavioral criterion. The
+This local parallel-inquiry experiment builds on H5's research guidance: gather
+observable evidence that distinguishes plausible accounts, and retain qualified
+findings without overstating causation. It organizes concurrent investigation and
+feedback around useful questions using the existing board, findings and messages.
+No domain-specific decomposition or agent-per-question rule is introduced.
+Two fresh FRMI trials of H5 on runtime `7715373` met its registered behavioral criterion. The
 [persistence-screen validation](docs/persistence-screen-validation.md) records all
 six trials, measured usage and remaining mechanical limitations. These changes
 remain local and are not integrated into the v4.2 branch.
+
+New answer-review policies separate the candidate text from the findings snapshot
+Sol assessed. New findings still require an explicit current assessment, but an
+unchanged answer can be reaffirmed without generating another draft. Changed text
+requires a new candidate. Historical task reviewers also receive relevant exact
+delivered answers already known to their owner, with receipts, so they can assess
+coverage directly. Old policies/candidates retain their recorded behavior; explicit
+instruction sync adopts the update for future candidates. See
+[parallel inquiry](docs/parallel-inquiry.md) for the mechanism and validation plan.
 
 Fresh CLI workspaces now review concrete answers before finalizing tasks developed
 with a Sol lead. Sol shares a compact findings record; Astra sends the actual draft

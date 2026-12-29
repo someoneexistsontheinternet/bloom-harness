@@ -39,7 +39,13 @@ async def step(loop, actor, output, **kwargs):
     return await drive(loop, actor, output, **kwargs)
 
 
-async def setup(root, *, policy="required"):
+async def setup(root, *, policy="required", legacy=False):
+    if legacy:
+        from bloom41.store import Store
+
+        store = Store(root)
+        store.event("answer.policy", "workspace", {"policy": policy}, key="answer-review-policy")
+        store.close()
     loop = Loop(
         root,
         Scripted(),
@@ -398,7 +404,7 @@ async def test_publish_rejects_rewritten_final_and_does_not_grant_sol_publicatio
 
 
 async def test_new_shared_findings_cannot_be_approved_in_same_verdict(tmp_path):
-    loop = await setup(tmp_path)
+    loop = await setup(tmp_path, legacy=True)
     try:
         ident, _ = await propose(loop)
         (loop.agents.path(Actor("lead")) / "work/findings.md").write_text("New material exclusion.")

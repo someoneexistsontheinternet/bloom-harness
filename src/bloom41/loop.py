@@ -1323,6 +1323,8 @@ class Loop:
                     "recover_board_handoff": True,
                     "answer_review_required": self.answer_reviews.enabled(),
                     "answer_review_epoch": self.answer_reviews.user_epoch(),
+                    "answer_review_updates": self.answer_reviews.review_updates(),
+                    "answer_review_base_findings": self.answer_reviews.review_basis(actor, origin),
                 }
                 self.store.event(
                     "turn.received",
@@ -1563,6 +1565,8 @@ class Loop:
             ):
                 continue
             ident = "answer_check_" + pending["id"] + "_" + pending["status"]
+            if pending.get("generation"):
+                ident += "_" + pending["generation"]
             if self.store.by_key("message-delivered:" + ident):
                 continue
             self.messages.deliver(
@@ -1573,7 +1577,14 @@ class Loop:
                 "message to Astra. If authoring, resolve the concrete feedback or publish the "
                 "agreed revision using send_message approved_answer. Empty output is not "
                 "agreement. Keep genuine remaining work or inability to review explicit; "
-                "this reminder never approves the answer automatically.",
+                "this reminder never approves the answer automatically."
+                + (
+                    " Shared findings changed after agreement. Assess this same candidate "
+                    "against the update, including findings: SOURCE_OR_PATH and explaining "
+                    "its impact. Request a new candidate if its actual text needs to change."
+                    if pending["status"] == "findings_updated"
+                    else ""
+                ),
                 message_id=ident,
                 kind="tool_result",
                 metadata={"origin": pending["origin"], "urgent": True},

@@ -2,7 +2,7 @@
 
 import re
 
-from .agents import Agents
+from .agents import Actor, Agents
 from .checkpoints import Checkpoints
 from .memory_files import MemoryFiles, STATUSES
 from .messages import Messages
@@ -81,6 +81,46 @@ class TaskReviews:
             cache["through"] = row["seq"]
         return cache
 
+    def answer_evidence(self, actor, task_id, turn):
+        """Freeze already-known answer evidence for this task, without importing private peer work."""
+        from .answer_reviews import AnswerReviews, content
+
+        reviews = AnswerReviews(self.store)
+        published = [p for p in reviews.published_answers() if p["metadata"]["origin"] == task_id]
+        if not published:
+            return []
+        anchor = published[-1]
+        start = self.store.by_key("message-prepare:" + anchor["id"])["seq"]
+        known = set()
+        if actor != Actor("astra"):
+            for row in self.store.events("message.prepared"):
+                packet = row["data"]
+                if (
+                    packet["sender"] == "astra"
+                    and packet["recipient"] == actor.scope
+                    and packet["metadata"].get("origin") == task_id
+                    and reviews.consumed(packet["id"], actor, turn)
+                ):
+                    known.add(content(self.store.read(packet["body"]).decode()))
+        result = []
+        for row in self.store.events("message.prepared", after=start - 1):
+            packet = row["data"]
+            receipt = self.store.by_key("message-delivered:" + packet["id"])
+            if (
+                packet["sender"] != "astra"
+                or packet["recipient"] != "user"
+                or packet["metadata"].get("origin") != task_id
+                or not receipt
+            ):
+                continue
+            body = content(self.store.read(packet["body"]).decode())
+            if actor != Actor("astra") and body not in known:
+                continue
+            result.append(
+                {"message": packet["id"], "body": packet["body"], "receipt": receipt["seq"]}
+            )
+        return result
+
     def propose(self, actor, job, arguments, turn):
         if actor.branch or self.agents.get(actor)["role"] not in ("astra", "sol"):
             raise PermissionError("The persistent task owner requests a revision review")
@@ -129,6 +169,7 @@ class TaskReviews:
             accepted = self.memory.accepted(actor.agent)[path]
             original = self.store.read(accepted["data"]["source"]).decode()
             later = Checkpoints(self.store).later_instructions(actor, checkpoint, turn)
+            answers = self.answer_evidence(actor, task["task_id"], turn)
             proposed = self.store.put(text, "text/markdown")
             branch = "branch_" + digest(("task-review:" + job["id"]).encode())[:24]
             assignment = (
@@ -153,6 +194,19 @@ class TaskReviews:
                     + "):\n"
                     + "\n".join(evidence)
                     if evidence
+                    else ""
+                )
+                + (
+                    "\n\nExact answer evidence already known to the current owner for this task. "
+                    "Delivery proves what was sent, not that the original goal is satisfied. "
+                    "Assess the actual text and outstanding questions; source handles remain available "
+                    "for a specific check. Do not spend turns locating an answer supplied here.\n"
+                    + "\n\n".join(
+                        f"Delivered message {item['message']}; receipt #{item['receipt']}:\n"
+                        + self.store.read(item["body"]).decode()
+                        for item in answers
+                    )
+                    if answers
                     else ""
                 )
             )
@@ -180,6 +234,7 @@ class TaskReviews:
                 "job": job["id"],
                 "arguments": arguments,
                 "assignment": self.store.put(assignment, "text/plain"),
+                **({"answer_evidence": answers} if answers else {}),
             }
             existing = self.store.event(
                 "task.review_requested", ident, plan, key="task-review:" + job["id"]

@@ -313,6 +313,8 @@ def augment(trace, data, write_detail, metadata=None):
                     "event": assessment["seq"],
                     "action": a["action"],
                     "text": text(a["assessment"]),
+                    "assessed_findings": a.get("findings", d["findings"]),
+                    "findings_text": text(a.get("findings", d["findings"])),
                     "delivered": number("message-delivered:" + a["message"]),
                     "consumed": number("message-consumed:" + a["message"]),
                 }
@@ -340,7 +342,10 @@ def augment(trace, data, write_detail, metadata=None):
             else "Awaiting review",
             "published": delivered["seq"] if delivered else None,
             "body_exact": exact,
-            "assessments": [{k: v for k, v in a.items() if k != "text"} for a in assessments],
+            "assessments": [
+                {k: v for k, v in a.items() if k not in ("text", "findings_text")}
+                for a in assessments
+            ],
         }
         entry["detail"] = detail(
             row,
