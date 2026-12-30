@@ -368,8 +368,27 @@ html, body { margin: 0; background: #f3f5f0; }
   position: relative;
   background: white;
   max-height: 490px;
-  overflow-y: auto;
+  overflow-y: scroll;
+  scrollbar-gutter: stable;
   overscroll-behavior: contain;
+}
+.pf-scroll-chart::-webkit-scrollbar {
+  width: 14px;
+  background: #eaf0e6;
+}
+.pf-scroll-chart::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  background: #789384;
+  border: 3px solid #eaf0e6;
+  border-radius: 8px;
+}
+.pf-scroll-chart::-webkit-scrollbar-thumb:hover {
+  background: #476d59;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .pf-scroll-chart {
+    scrollbar-color: #789384 #eaf0e6;
+  }
 }
 #pf-timeline {
   display: block;

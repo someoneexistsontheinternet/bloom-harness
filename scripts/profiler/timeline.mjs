@@ -327,8 +327,12 @@ class TraceTimeline {
       "wheel",
       (e) => {
         if (!this.run || !this.geom) return;
-        e.preventDefault();
         const p = this.coords(canvas, e);
+        if (!mini && p.x < this.geom.left) {
+          this.tip.hidden = true;
+          return; // Let the lane scroller handle the label gutter normally.
+        }
+        e.preventDefault();
         if (!mini && (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY))) {
           const delta =
             ((e.deltaX || e.deltaY) * (this.hi - this.lo)) / this.geom.width;
