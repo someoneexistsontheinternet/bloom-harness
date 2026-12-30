@@ -7,13 +7,17 @@ CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 This local branch adds configurable persona names. Collaboration guidance uses
 relationships such as collaborator, specialist lead, coordinator and parent; the
 names shown in role instructions and new profiler exports come from workspace
-settings. For example:
+settings. Ordinary workspaces and evaluations keep Astra, Sol, Terra and Luna:
 
 ```sh
-.venv/bin/python -m bloom41.cli --root ./example-workspace init --name astra=Iris --name sol=Rowan --name terra=Moss --name luna=Wren
+.venv/bin/python -m bloom41.cli --root ./example-workspace init
 .venv/bin/python -m bloom41.cli --root ./example-workspace names
-.venv/bin/python -m bloom41.cli --root ./example-workspace names --set astra=Aurora
 ```
+
+Alternative names are optional future configuration, not the normal setup. Use
+`init --name ROLE=NAME` or, for a stopped workspace, `names --set ROLE=NAME` only
+when a different name is wanted. The earlier custom-name FRMI run was an isolated
+substitution test; it did not change the defaults.
 
 Names are labels. Routing addresses, role IDs, model aliases and permissions stay
 stable. Stop the runner before changing names; the setting appends a naming notice

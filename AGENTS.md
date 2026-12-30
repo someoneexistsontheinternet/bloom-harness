@@ -16,6 +16,11 @@ latest user corrections over inherited v3/v4 assumptions.
   source text or authored messages. A naming change appends current-name guidance
   to retained context without rewriting native prefixes, snapshots or history.
   The profiler uses recorded labels; original IDs and receipts stay inspectable.
+  Keep Astra, Sol, Terra and Luna as the defaults for ordinary work and evaluations.
+  The user wants configurable names for later expansion, not arbitrary renaming
+  now. Use alternate labels in a live run only when explicitly requested; isolated
+  offline substitution tests can exercise other names. Preserve historical tests
+  as actually recorded.
 
 - One integrator. Do not change the separate v3/v4 checkouts, their environments,
   runtime state or active native helper. Never push private repository history.
