@@ -82,3 +82,43 @@ role contracts, exact native/fork prefixes, controller continuation, compaction,
 reviewed-message delivery and legacy workspaces. All 33 changed Python files
 compiled and passed lint/format checks; the changed viewer module passed Node
 syntax checking. Live results are recorded separately after the fresh FRMI run.
+
+
+## Fresh FRMI verification
+
+Frozen runtime `9d70a1f`, run `local-20261230_124535_985105`, used Iris / Rowan /
+Moss / Wren with unchanged models, efforts, 1M contexts and six Safari slots.
+The original question was unchanged and no prior answer or evidence was seeded.
+
+| Check | Result |
+|---|---|
+| Actual agent requests with resolved naming map | 197/197 |
+| Exact inherited fork prefixes | 10/10 |
+| First fork calls with cache credit | 10/10 |
+| Owner cache credit | 90.85% |
+| Owner uncached input | 753,404 tokens; previous trial 893,025 |
+| Reviewed answer delivered | 11m44s; previous trial 13m25s |
+| Full runner lifetime | 14m26s; previous trial 18m48s |
+| Model receipts | 284/284 completed; CLI exit 0 |
+| Safari cleanup | Six owned windows closed; original three preserved |
+
+The answer retained the shared November 11 rebound and the explicit
+customer-built-facilities/lower-capital explanation. It did not develop the specific
+CoreWeave earnings connection, despite a relevant reading reaching the final input.
+That is a remaining coverage limitation, not evidence that every useful detail was
+retained. One trial cannot attribute timing or quality differences to renaming.
+
+Two tool jobs failed and were recovered through subsequent work. One coordinator
+message was rejected for a missing public note and repaired. The audit found no
+unresolved delivery, unused preparation or untracked authored turn. One candidate
+received one explicit agreement and was published verbatim. Post-answer review and
+task-definition review completed; one optional timing card remained unlaunched.
+
+Display labels do not rewrite authored prose or IDs; model prose can still use a
+canonical address as a name. No live compaction/shadow handover occurred in this run.
+The offline tests separately cover name retention through context replacement.
+
+Exact answer, graph and audits are in the integration checkout under
+`artifacts/v42-role-names/local-20261230_124535_985105/`. The execution checkpoint is
+`notes/v42-role-names/state.md`; the comparison records the unchanged settings and
+keeps helper usage separate from owner cache statistics.
