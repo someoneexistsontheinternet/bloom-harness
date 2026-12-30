@@ -3,7 +3,7 @@ INTERACTIVE = True
 
 
 async def run(tool, name: str, responsibility: str, additional_content: dict | None = None):
-    """Continuous Astra only: create a persistent Sol with an enduring domain responsibility. If this response has final text, send it as the initial assignment with the requested additional content. Otherwise address an assignment to the new agent in your next final response. Reuse existing specialist identities."""
+    """Continuous coordinator only: create a persistent specialist with an enduring domain responsibility. If this response has final text, send it as the initial assignment with the requested additional content. Otherwise address an assignment to the new agent in your next final response. Reuse existing specialist identities."""
     result = await tool.request("create_agent", name=name, responsibility=responsibility)
     body = await tool.request("message_body", recipient=name)
     if body["text"].strip():

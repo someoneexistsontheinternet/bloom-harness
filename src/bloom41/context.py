@@ -18,6 +18,7 @@ from .turn_notes import batch_tool
 from .inbox import REVIEW_INSTRUCTIONS
 from .reader_watch import READER_REVIEW_INSTRUCTIONS
 from .outbox import Outbox
+from .names import Names
 
 
 class Context:
@@ -35,14 +36,23 @@ class Context:
 
     def identity_prefix(self, actor):
         identity = self.agents.get(actor)
+        branch = self.store.latest("branch.created", actor.branch) if actor.branch else None
+        lead = (
+            branch["data"]["parent_scope"]
+            if branch
+            else "astra"
+            if identity["role"] == "sol"
+            else None
+        )
         heading = {
             "role": "developer",
             "content": "Identity: "
             + actor.agent
             + ". Responsibility: "
             + identity["responsibility"]
+            + (". Your lead/parent routing address: " + lead if lead else "")
             + (
-                ". Your Terra: " + self.agents.terra(actor).scope
+                ". Your inbox controller: " + self.agents.terra(actor).scope
                 if identity["role"] in ("astra", "sol") and self.agents.has_terra(actor)
                 else ""
             )
@@ -99,9 +109,9 @@ class Context:
                         + ". Send your conclusion to "
                         + branch["data"]["parent_scope"]
                         + (
-                            ". Your own Terra is " + self.agents.terra(actor).scope
+                            ". Your own inbox controller is " + self.agents.terra(actor).scope
                             if self.agents.has_terra(actor)
-                            else ". Automatic Terra is disabled; useful incoming messages/results are delivered directly"
+                            else ". Automatic context preparation is disabled; useful incoming messages/results are delivered directly"
                         )
                         + ". You retain the parent identity but cannot create persistent agents or change its memory. Your private filesystem root is "
                         + str(root)
@@ -136,8 +146,8 @@ class Context:
                 if self.store.events("history.appended", actor.scope)
                 else self.recent_window(actor)
             )
-            prefix = [self.identity_prefix(actor), *recent]
-            instructions = (root / "instructions.md").read_text()
+            prefix = [self.identity_prefix(actor), *Names(self.store).updates([]), *recent]
+            instructions = Names(self.store).render((root / "instructions.md").read_text())
         return self.store.event(
             "context.snapshot",
             actor.scope,
@@ -167,7 +177,11 @@ class Context:
         from .memory_views import MemoryViews
 
         views = MemoryViews(self.store)
-        prefix = [self.identity_prefix(actor), *views.full_profiles(actor)]
+        prefix = [
+            self.identity_prefix(actor),
+            *Names(self.store).updates([]),
+            *views.full_profiles(actor),
+        ]
         prefix += views.recent_window(actor, superposed_tasks=superposed_tasks)
         prefix += self.outbox.updates(actor, prefix, after=0)
         return prefix
@@ -313,6 +327,9 @@ class Context:
             if isinstance(text, str) and text.startswith("Owner-approved working memo:"):
                 items.append(part)
                 break
+        # Freeze naming with the episode's working prefix, alongside its notes.
+        # Later operator changes append after the exact native continuation.
+        items += Names(self.store).updates(items)
         notes = self.store.events("context.note", actor.scope)
         if not notes:
             # Read-only projection for workspaces created before context.note.
@@ -933,12 +950,14 @@ class Context:
             if (batch and (not actor.branch or snap["data"].get("inherited_request")))
             else None
         )
+        role_updates = []
         if pinned:
             if [batch["schema"]] != pinned["tools"]:
                 raise ValueError(
                     "Native explain_self schema changed; restore this workspace's envelope or use a new workspace"
                 )
-            items += self.instruction_updates(snap["data"], pinned, items)
+            role_updates = self.instruction_updates(snap["data"], pinned, items)
+            items += role_updates
             items += self.branch_actions(
                 {**pinned, "inherited_request": True},
                 definitions,
@@ -947,6 +966,9 @@ class Context:
             )
         else:
             items += self.branch_actions(snap["data"], definitions, items)
+        # Accepted contracts can contain an earlier rendered persona name. The
+        # current operator setting follows that appended contract without editing it.
+        items += Names(self.store).updates(items, force=bool(role_updates))
         boundary = (
             self.store.by_key("answer-working:" + actor.scope + ":" + answer["subject"])
             if answer
@@ -1149,6 +1171,7 @@ class Context:
         )
         prefix = [
             identity,
+            *Names(self.store).updates([]),
             *self.memory_updates(actor, [identity]),
             *branch_instruction,
             {"role": "user", "content": "Owner-approved working memo:\n" + memo},

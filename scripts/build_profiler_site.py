@@ -40,18 +40,29 @@ def build(trace, out, *, template="v41", metadata=None):
     messages = {e["subject"]: e["data"] for e in trace.kinds["message.prepared"]}
     web_operations = {e["data"]["operation"]: e for e in trace.kinds["web.started"]}
     lanes = {}
-    short_names = {"astra": "Astra", "company-catalysts": "Catalysts", "market-verifier": "Markets"}
+    role_names = trace.role_names()
+    identities = {e["subject"]: e["data"]["role"] for e in trace.kinds["agent.created"]}
+    short_names = {
+        "astra": role_names["astra"],
+        "company-catalysts": "Catalysts",
+        "market-verifier": "Markets",
+    }
+
+    def owner_label(actor):
+        label = short_names.get(actor, actor.replace("-", " ").capitalize())
+        if identities.get(actor) == "sol" and role_names["sol"] != "Sol":
+            return role_names["sol"] + " · " + label
+        return label
+
     branch_names = {
-        name: f"Fork {i + 1} · {short_names.get(data.get('owner'), data.get('owner', 'Owner'))}"
+        name: f"Fork {i + 1} · {owner_label(data.get('owner', 'Owner'))}"
         for i, (name, data) in enumerate(branches.items())
     }
 
     def actor_label(actor):
         if actor.startswith("terra-"):
-            return "Terra · " + branch_names.get(
-                actor[6:], short_names.get(actor[6:], actor[6:].replace("-", " "))
-            )
-        return branch_names.get(actor, short_names.get(actor, actor.replace("-", " ").capitalize()))
+            return role_names["terra"] + " · " + branch_names.get(actor[6:], owner_label(actor[6:]))
+        return branch_names.get(actor, owner_label(actor))
 
     def actor_lane(actor):
         role = (
@@ -72,7 +83,7 @@ def build(trace, out, *, template="v41", metadata=None):
     for actor in branches:
         actor_lane(actor)
     for ident, label, role in (
-        ("luna", "Luna / readers", "Luna"),
+        ("luna", role_names["luna"] + " / readers", "Luna"),
         ("web", "Browser", "Web"),
         ("captures", "Captures", "Web"),
         ("inbox", "Inbox", "Inbox"),
@@ -145,7 +156,13 @@ def build(trace, out, *, template="v41", metadata=None):
             purpose = {"agent": "decision", "compact": "compaction", "tool_reader": "reader"}.get(
                 source["purpose"], source["purpose"]
             )
-            label = source["profile"].title() + " " + purpose + " · " + kind.split(".")[1]
+            label = (
+                trace.role_name(source["profile"], models[call]["seq"])
+                + " "
+                + purpose
+                + " · "
+                + kind.split(".")[1]
+            )
             scope = call
             detail.append(["Native request and eventual response", detail_paths["model:" + call]])
         elif kind.startswith("model."):
@@ -222,7 +239,7 @@ def build(trace, out, *, template="v41", metadata=None):
             continue
         category_kind = (
             "model"
-            if category in ("Model decision", "Luna / reader", "Compaction")
+            if category in ("Model decision", "Evidence reader", "Compaction")
             else "task"
             if category in ("Turn", "Runner", "Service RPC")
             else "tool"
@@ -232,7 +249,7 @@ def build(trace, out, *, template="v41", metadata=None):
         actor = source["actor"]
         lane = (
             "luna"
-            if category == "Luna / reader"
+            if category == "Evidence reader"
             else "captures"
             if category == "Browser capture"
             else "web"

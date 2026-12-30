@@ -4,6 +4,22 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
+This local branch adds configurable persona names. Collaboration guidance uses
+relationships such as collaborator, specialist lead, coordinator and parent; the
+names shown in role instructions and new profiler exports come from workspace
+settings. For example:
+
+```sh
+.venv/bin/python -m bloom41.cli --root ./example-workspace init --name astra=Iris --name sol=Rowan --name terra=Moss --name luna=Wren
+.venv/bin/python -m bloom41.cli --root ./example-workspace names
+.venv/bin/python -m bloom41.cli --root ./example-workspace names --set astra=Aurora
+```
+
+Names are labels. Routing addresses, role IDs, model aliases and permissions stay
+stable. Stop the runner before changing names; the setting appends a naming notice
+without rewriting existing requests, sources, messages or cache prefixes. See
+[role names](docs/role-names.md) for templates, migration and verification.
+
 This local parallel-inquiry experiment builds on H5's research guidance: gather
 observable evidence that distinguishes plausible accounts, and retain qualified
 findings without overstating causation. It organizes concurrent investigation and

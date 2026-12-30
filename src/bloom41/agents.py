@@ -91,6 +91,9 @@ class Agents:
         self.store = store
 
     def bootstrap(self):
+        from .names import configure
+
+        configure(self.store)
         self.create(
             "astra",
             "astra",
@@ -229,10 +232,10 @@ class Agents:
                     "Return your findings when that assignment is ready."
                 )
             return (
-                "Delegation policy: flat. Persistent Astra and Sol owners can each create "
-                "and coordinate leaf investigations under their own identity. A Sol lead "
-                "owns decomposition and forks for its research assignment; Astra may fork "
-                "complementary work of its own. Flat does not prohibit a persistent Sol "
+                "Delegation policy: flat. The continuous coordinator and persistent specialist owners can each create "
+                "and coordinate leaf investigations under their own identity. A specialist lead "
+                "owns decomposition and forks for its research assignment; the coordinator may fork "
+                "complementary work of its own. Flat does not prohibit a persistent specialist "
                 "from forking. When new evidence or a leaf's request reveals a substantial "
                 "independent question worth pursuing, create a new sibling with its own "
                 "scope instead of adding that investigation to an existing leaf. Let the "
@@ -266,7 +269,7 @@ class Agents:
 
     def monitored(self, terra):
         if self.get(terra)["role"] != "terra" or not terra.agent.startswith("terra-"):
-            raise PermissionError("Not an owner-scoped Terra")
+            raise PermissionError("Not an owner-scoped inbox controller")
         scope = terra.agent.removeprefix("terra-")
         branch = self.store.latest("branch.created", scope)
         actor = Actor(branch["data"]["owner"], scope) if branch else Actor(scope)
@@ -308,7 +311,9 @@ class Agents:
     def create(self, name, role, responsibility, *, principal=None):
         identifier(name)
         if principal is not None and (principal != Actor("astra") or role != "sol"):
-            raise PermissionError("Only continuous Astra creates persistent Sol identities")
+            raise PermissionError(
+                "Only the continuous coordinator creates persistent specialist identities"
+            )
         folded = name.casefold()
         if any(a["id"] != name and a["id"].casefold() == folded for a in self.all()):
             raise ValueError(

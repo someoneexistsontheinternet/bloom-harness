@@ -145,7 +145,9 @@ async def run(root, out):
                 )
                 fixture = "\n".join(
                     f"Fixture row {i}: item {i + 7}, checked quantity {i * 3}, status recorded."
-                    for i in range(96)
+                    # Leave room for the evolving real role/catalog prefix while
+                    # keeping the same 12k bound and all cache-continuation checks.
+                    for i in range(64)
                 )
                 body, start, definitions = request(
                     actor,

@@ -9,6 +9,14 @@ The user-approved architecture is inbox → agent → outbound, with Terra prepa
 supplemental context concurrently instead of blocking assignments. Preserve the
 latest user corrections over inherited v3/v4 assumptions.
 
+- Visible persona names are operator-configured labels; `astra`, `sol`, `terra`
+  and `luna` remain stable internal role/profile IDs. Use relationship-based
+  collaboration/authority guidance and explicit `{{names.role}}` variables where
+  a persona name is useful. Render only trusted instruction templates, never
+  source text or authored messages. A naming change appends current-name guidance
+  to retained context without rewriting native prefixes, snapshots or history.
+  The profiler uses recorded labels; original IDs and receipts stay inspectable.
+
 - One integrator. Do not change the separate v3/v4 checkouts, their environments,
   runtime state or active native helper. Never push private repository history.
 - Commit coherent features after focused verification; update README with actual

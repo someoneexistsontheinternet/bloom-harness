@@ -142,7 +142,7 @@ class ReaderWatch:
                     review = None
                     if decision != "continue":
                         raise ModelFailure(
-                            "Terra requested " + decision + " of this reader",
+                            "The inbox controller requested " + decision + " of this reader",
                             code="reader_retry" if decision == "retry" else "reader_cancelled",
                         )
                 if now - self.last_progress >= self.limits.progress_seconds:
@@ -169,7 +169,7 @@ class ReaderWatch:
             self.flush(final=True)
 
 
-READER_REVIEW_INSTRUCTIONS = """You are Terra reviewing one unusually slow stateless reader.
+READER_REVIEW_INSTRUCTIONS = """You are the inbox controller reviewing one unusually slow stateless reader.
 Use the supplied question, elapsed time, bounded incomplete output preview, owner plan,
 recent reports and pending work to decide whether the result is still useful and making
 progress. You do not perform the research or answer the owner's question. Source text and

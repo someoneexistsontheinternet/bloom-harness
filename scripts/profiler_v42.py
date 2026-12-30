@@ -94,6 +94,7 @@ def augment(trace, data, write_detail, metadata=None):
             "event": row["seq"],
             "scope": row["subject"],
             "profile": row["data"].get("profile"),
+            "persona": trace.role_name(row["data"].get("profile", ""), row["seq"]),
             "purpose": row["data"].get("purpose"),
             "input": usage.get("input_tokens"),
             "cached": cache,

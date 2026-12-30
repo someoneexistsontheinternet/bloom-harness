@@ -7,6 +7,7 @@ from .agents import Actor, Agents, BASE_TOOLS, CONTEXT_TOOLS, resource_directory
 from .context import Context
 from .payloads import idle
 from .store import atomic, digest, uid
+from .names import Names
 
 
 def pending(store):
@@ -109,7 +110,7 @@ def plan(store, owner=None, *, update_instructions=False):
                 change["snapshot"] = {
                     **snapshot["data"],
                     "prefix": store.put_payload(items),
-                    "instructions": new.decode(),
+                    "instructions": Names(store).render(new.decode()),
                     "through": history["seq"] if history else snapshot["data"]["through"],
                     "readings": sorted(readings),
                     "activity": activity,

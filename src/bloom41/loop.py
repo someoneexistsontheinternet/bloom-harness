@@ -21,6 +21,7 @@ from .store import Store, atomic, digest, encoded, uid
 from .tool import file_media, message_arguments
 from .evidence_view import configure
 from .answer_reviews import configure as configure_answer_reviews
+from .names import Names, configure as configure_names
 
 
 class Loop:
@@ -37,12 +38,14 @@ class Loop:
         shadow_threshold=0,
         message_notes=None,
         answer_review=None,
+        role_names=None,
     ):
         self.store = Store(root)
         try:
             configure(self.store, evidence_view)
             turn_notes.configure(self.store, message_notes)
             configure_answer_reviews(self.store, answer_review)
+            configure_names(self.store, role_names)
         except ValueError:
             self.store.close()
             raise
@@ -143,7 +146,9 @@ class Loop:
     async def model_api(self, actor, job, args):
         role = args.get("profile", "luna")
         if role not in ("luna", "sol"):
-            raise PermissionError("Tool model calls are scoped read-only Luna/Sol consultations")
+            raise PermissionError(
+                "Tool model calls are scoped read-only reader/specialist consultations"
+            )
         profile = PROFILES[role]
         turn = self.turn(job["turn"]) if job.get("turn") else None
         modern = bool(
@@ -212,7 +217,9 @@ class Loop:
                 )
         body = {
             "model": profile["model"],
-            "instructions": (resource_directory("profiles") / "luna.md").read_text(),
+            "instructions": Names(self.store).render(
+                (resource_directory("profiles") / "luna.md").read_text()
+            ),
             "input": [{"role": "user", "content": parts}],
             "tools": [],
             "store": False,
@@ -560,7 +567,9 @@ class Loop:
             return self.board.update(actor, job, args, turn)
         owner = args.get("owner") or actor.agent
         if owner != actor.agent and actor.agent != "astra":
-            raise PermissionError("Only Astra can inspect another owner's operational board")
+            raise PermissionError(
+                "Only the coordinator can inspect another owner's operational board"
+            )
         return {"format": "markdown", "text": self.board.render(owner, task_id=args.get("task_id"))}
 
     async def review_task_api(self, actor, job, args):
@@ -803,7 +812,7 @@ class Loop:
             )
             self.messages.file(
                 [*[p for p in originals if p["kind"] == "activity"], chosen],
-                "Terra staged a supplemental note",
+                "The inbox controller staged a supplemental note",
             )
             self.store.event(
                 "context.finished",
@@ -1574,7 +1583,7 @@ class Loop:
                 actor.scope,
                 f"Finalization of {pending['id']} is unresolved ({pending['status']}). "
                 "If reviewing, return an explicit answer_review agree/revise assessment in a "
-                "message to Astra. If authoring, resolve the concrete feedback or publish the "
+                "message to the coordinator. If authoring, resolve the concrete feedback or publish the "
                 "agreed revision using send_message approved_answer. Empty output is not "
                 "agreement. Keep genuine remaining work or inability to review explicit; "
                 "this reminder never approves the answer automatically."

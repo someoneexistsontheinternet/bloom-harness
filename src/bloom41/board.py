@@ -817,7 +817,7 @@ class TaskBoard:
             )
         if not cards:
             lines.append(
-                "No open Sol cards are recorded. This alone does not establish that every material question was investigated."
+                "No open specialist cards are recorded. This alone does not establish that every material question was investigated."
             )
         lines.append(
             "Use task_board(owner=...) for detail and ordinary messages to the responsible lead. A backlog card or idle worker is not evidence of background execution."

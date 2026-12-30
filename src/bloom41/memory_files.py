@@ -30,7 +30,7 @@ class MemoryFiles:
         path = Path(path)
         shared = path.parts[:2] == ("shared", "memory")
         if shared and actor != Actor("astra"):
-            raise PermissionError("Only continuous Astra writes shared memory")
+            raise PermissionError("Only the continuous coordinator writes shared memory")
         relative = Path(*path.parts[1:]) if shared else path
         if path.is_absolute() or len(relative.parts) < 2 or relative.parts[0] != "memory":
             raise ValueError("Select an owner memory Markdown file")

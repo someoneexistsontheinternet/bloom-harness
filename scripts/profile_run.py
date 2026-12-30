@@ -10,6 +10,7 @@ import re
 import sqlite3
 
 from bloom41.payloads import read as read_payload
+from bloom41.names import DEFAULTS as DEFAULT_ROLE_NAMES
 
 EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
 TERMINAL = {"completed", "failed", "cancelled", "uncertain"}
@@ -156,6 +157,20 @@ class Trace:
             p = json.loads(path.read_bytes())
             if p.get("started_at") and p.get("ended_at"):
                 self.processes.append((micros(p["started_at"]), micros(p["ended_at"])))
+
+    def role_names(self, through=None):
+        row = next(
+            (
+                r
+                for r in reversed(self.kinds["persona.names"])
+                if through is None or r["seq"] <= through
+            ),
+            None,
+        )
+        return {**DEFAULT_ROLE_NAMES, **(row["data"]["names"] if row else {})}
+
+    def role_name(self, role, through=None):
+        return self.role_names(through).get(role, role.title())
 
     def object(self, ref):
         raw = read_payload(self.root / "artifacts/objects", ref)
@@ -374,7 +389,7 @@ class Trace:
             category = (
                 "Compaction"
                 if purpose == "compact"
-                else "Luna / reader"
+                else "Evidence reader"
                 if purpose == "tool_reader"
                 else "Model decision"
             )
@@ -390,7 +405,7 @@ class Trace:
                 parent = None
             self.add(
                 "model:" + ident,
-                profile.title() + " · " + purpose + " #" + str(start["seq"]),
+                self.role_name(profile, start["seq"]) + " · " + purpose + " #" + str(start["seq"]),
                 category,
                 start["subject"],
                 start["us"],
@@ -584,7 +599,7 @@ class Trace:
                 end = min(returns, key=lambda e: e["seq"])
                 self.add(
                     "context:" + ident,
-                    "Terra context for " + start["subject"],
+                    self.role_name("terra", start["seq"]) + " context for " + start["subject"],
                     "Context preparation",
                     start["subject"],
                     start["us"],
@@ -708,7 +723,7 @@ class Trace:
             "Model call": [
                 (s["start_us"], s["end_us"])
                 for s in selected
-                if s["category"] in ("Model decision", "Luna / reader", "Compaction")
+                if s["category"] in ("Model decision", "Evidence reader", "Compaction")
             ],
             "Browser service": [
                 (s["start_us"], s["end_us"]) for s in selected if s["category"] == "Browser service"
@@ -756,7 +771,7 @@ class Trace:
         model = [
             s
             for s in selected
-            if s["category"] in ("Model decision", "Luna / reader", "Compaction")
+            if s["category"] in ("Model decision", "Evidence reader", "Compaction")
         ]
         return {
             **case,

@@ -14,6 +14,7 @@ from .messages import Messages
 from .models import Responses
 from .store import Store, uid
 from . import turn_notes
+from .names import Names, configure as configure_names, parse as parse_names, set_names
 
 
 def summary(store):
@@ -234,7 +235,7 @@ def main():
     parser.add_argument(
         "--message-notes",
         choices=("astra", "tools-only"),
-        help="Public notes for Astra message-only turns; fresh CLI workspaces default to astra, existing workspaces retain their policy",
+        help="Public notes for coordinator message-only turns; fresh CLI workspaces default to astra, existing workspaces retain their policy",
     )
     parser.add_argument(
         "--shadow-threshold",
@@ -255,7 +256,16 @@ def main():
         help="Overall provider request deadline, including active streaming",
     )
     sub = parser.add_subparsers(dest="command", required=True)
-    sub.add_parser("init")
+    init = sub.add_parser("init")
+    init.add_argument(
+        "--name",
+        action="append",
+        default=[],
+        metavar="ROLE=NAME",
+        help="Set a fresh workspace's visible role name (repeat for astra, sol, terra, luna)",
+    )
+    names = sub.add_parser("names", help="Show or change persona labels; routing IDs stay stable")
+    names.add_argument("--set", dest="name_changes", action="append", metavar="ROLE=NAME")
     sub.add_parser("status")
     sub.add_parser("usage")
     sub.add_parser("reindex")
@@ -405,6 +415,7 @@ def main():
             elif args.command == "init":
                 turn_notes.configure(store, args.message_notes or "cli-default")
                 configure_answer_reviews(store, args.answer_review or "cli-default")
+                configure_names(store, parse_names(args.name))
                 Agents(store).bootstrap()
                 print(
                     json.dumps(
@@ -412,7 +423,17 @@ def main():
                             "root": str(store.root),
                             "agents": [a["id"] for a in Agents(store).all()],
                             "model_calls": 0,
+                            "role_names": Names(store).values(),
                         }
+                    )
+                )
+            elif args.command == "names":
+                print(
+                    json.dumps(
+                        set_names(store, parse_names(args.name_changes))
+                        if args.name_changes
+                        else Names(store).values(),
+                        indent=2,
                     )
                 )
             elif args.command == "post":

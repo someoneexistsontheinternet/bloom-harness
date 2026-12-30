@@ -350,7 +350,7 @@ async def test_undelivered_agreement_and_unreceived_assessment_do_not_authorize(
             "input_ids": [],
             "final": loop.store.put("", "text/plain"),
         }
-        with pytest.raises(ValueError, match="Consume Sol"):
+        with pytest.raises(ValueError, match="Consume the lead"):
             loop.answer_reviews.publication(Actor("astra"), fake, ident)
         assert loop.answer_reviews.verdict(draft)["data"]["action"] == "agree"
     finally:

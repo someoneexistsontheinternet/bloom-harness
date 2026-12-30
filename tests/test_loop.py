@@ -150,7 +150,7 @@ async def test_api_rejects_sol_creation_even_from_custom_tool(tmp_path):
 
         job = loop.jobs.submit(Actor("worker"), "attempt", {})
         result = await done(loop.jobs, job["id"])
-        assert result["status"] == "failed" and "Only continuous Astra" in result["error"]
+        assert result["status"] == "failed" and "Only the continuous coordinator" in result["error"]
         assert not loop.store.latest("agent.created", "intruder")
     finally:
         await loop.jobs.close()

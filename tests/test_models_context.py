@@ -236,7 +236,13 @@ def test_context_keeps_native_items_and_image_bytes_and_fork_seed(tmp_path):
         "attachments": [{"name": "chart.png", "media": "image/png", "source": ref}],
     }
     request, definitions = ctx.request(actor, [package])
-    assert request["input"][1]["encrypted_content"] == "opaque fixture state"
+    prefix = store.json(ctx.snapshot(actor)["data"]["prefix"])
+    assert request["input"][: len(prefix)] == prefix
+    assert request["input"][len(prefix)] == {
+        "type": "reasoning",
+        "encrypted_content": "opaque fixture state",
+        "summary": [],
+    }
     assert request["input"][-1]["content"][-1]["type"] == "input_image"
     seed = {"request": store.put(request)}
     fork = agents.fork(actor, "branch1", seed, "Check the chart")

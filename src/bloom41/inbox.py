@@ -12,7 +12,7 @@ from .store import digest, encoded
 from .tool import resolve_path
 
 REVIEW_SECONDS = 30
-REVIEW_INSTRUCTIONS = """You are Terra, the named recipient's inbox timing controller.
+REVIEW_INSTRUCTIONS = """You are the named recipient's inbox timing controller.
 Decide whether the queued updates justify another owner model turn now, given its
 assignment, latest observations and pending jobs. You do not do its research,
 write its answer, approve its report, or judge whether a tool is allowed to execute.
@@ -145,7 +145,7 @@ class Inbox:
             actor.scope != request["terra"]
             or self.agents.monitored(actor).scope != request["owner"]
         ):
-            raise PermissionError("Inbox decisions belong to the recipient's own Terra")
+            raise PermissionError("Inbox decisions belong to the recipient's own inbox controller")
         disposition, reason = "deliver", None
         try:
             if calls:
@@ -185,7 +185,7 @@ class Inbox:
             reason = (
                 "inputs already consumed"
                 if not remaining
-                else "Terra unavailable"
+                else "Inbox controller unavailable"
                 if blocked or failed
                 else "timing review deadline"
                 if self.clock() >= request["deadline_at"]

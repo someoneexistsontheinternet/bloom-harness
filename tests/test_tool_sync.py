@@ -6,6 +6,7 @@ import pytest
 
 from bloom41.agents import Actor, resource_directory
 from bloom41.loop import Loop
+from bloom41.names import Names
 from bloom41.store import digest
 from bloom41.tool_sync import known_versions, pending, sync_tools
 from test_models_context import Scripted
@@ -57,8 +58,8 @@ def test_sync_adds_updates_and_preserves_customizations_with_exact_contract_boun
         assert result["preserved"][0]["path"] == "tools/search.py"
         new = loop.context.snapshot(actor)
         assert new["data"]["replaced_snapshot"] == snapshot["key"]
-        assert (
-            new["data"]["instructions"] == (resource_directory("profiles") / "astra.md").read_text()
+        assert new["data"]["instructions"] == Names(loop.store).render(
+            (resource_directory("profiles") / "astra.md").read_text()
         )
         assert (
             json.dumps(loop.context.history(actor)).count(
@@ -72,7 +73,8 @@ def test_sync_adds_updates_and_preserves_customizations_with_exact_contract_boun
         assert updated["input"][: len(request["input"])] == request["input"]
         notices = updated["input"][len(request["input"]) :]
         assert any(
-            (resource_directory("profiles") / "astra.md").read_text() in item.get("content", "")
+            Names(loop.store).render((resource_directory("profiles") / "astra.md").read_text())
+            in item.get("content", "")
             for item in notices
         )
         assert any("Current action capabilities" in item.get("content", "") for item in notices)

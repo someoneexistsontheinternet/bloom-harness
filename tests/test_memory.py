@@ -148,7 +148,9 @@ async def test_compaction_uses_owner_and_current_memory_retains_native_originals
     assert "New approved commitments" in history[0]["content"]
     assert original[-1] in history
     retained = loop.store.json(snap["data"]["original"])
-    assert retained[1 : 1 + len(original)] == original
+    original_prefix = loop.store.json(first["data"]["prefix"])
+    assert retained[: len(original_prefix)] == original_prefix
+    assert retained[len(original_prefix) : len(original_prefix) + len(original)] == original
     assert retained[-1]["content"].endswith("New approved commitments")
     receipt = loop.store.by_key(snap["data"]["approval"])
     started = loop.store.by_key(

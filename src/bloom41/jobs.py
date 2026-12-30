@@ -121,7 +121,7 @@ class Jobs:
             ):
                 raise PermissionError("A task review reports only to its current owner")
         if name == "create_agent" and actor != Actor("astra"):
-            raise PermissionError("Only continuous Astra may create persistent agents")
+            raise PermissionError("Only the continuous coordinator may create persistent agents")
         if (
             name == "fork_self"
             and not self.agents.can_fork(actor)

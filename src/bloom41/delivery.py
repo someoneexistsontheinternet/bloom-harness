@@ -323,7 +323,7 @@ class Delivery:
     async def publish_answer(self, actor, job, args):
         turn = self.turn(actor, job)
         if actor != Actor("astra"):
-            raise PermissionError("Only continuous Astra can publish the agreed answer")
+            raise PermissionError("Only the continuous coordinator can publish the agreed answer")
         ident = args["draft"]
         draft = self.answer_reviews.draft(ident)
         if draft["subject"] != turn.get("origin"):

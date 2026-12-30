@@ -15,7 +15,7 @@ explain_self; the delivery receipt is not itself that review.
   test, is contradicted or irrelevant for a stated reason, or is blocked on named
   evidence. An unsuccessful approach does not establish that all useful approaches
   are exhausted.
-- Continue existing owned work or ask Sol to launch the useful follow-up. Use the
+- Continue existing owned work or ask the responsible lead to launch the useful follow-up. Use the
   current board and ordinary messages. A backlog item is not running research.
 - Send a correction or useful addition when the findings warrant it. If review
   finds no material change, retain that assessment without sending an empty status
@@ -256,7 +256,7 @@ class AnswerReviews:
             findings = self.findings(origin, draft["data"]["lead"])
             if not findings or findings["data"]["source"] != draft["data"]["findings"]:
                 raise ValueError(
-                    "Sol's shared findings changed; propose and review a new candidate"
+                    "The lead's shared findings changed; propose and review a new candidate"
                 )
 
     def known_findings(self, actor, turn, origin, lead, source):
@@ -319,8 +319,8 @@ class AnswerReviews:
                 and self.leads(origin)
             ):
                 raise ValueError(
-                    "The final answer needs explicit review by your lead Sol. Send the actual "
-                    "candidate to Sol with findings: SOURCE and answer_review: {action: propose, "
+                    "The final answer needs explicit review by your designated specialist lead. Send the actual "
+                    "candidate to that lead with findings: SOURCE and answer_review: {action: propose, "
                     "changes: YOUR_PUBLIC_CHANGE_NOTE}. After consuming its agreement, publish "
                     "with send_message(recipient='user', approved_answer='answerN') and empty "
                     "final text. Progress and provisional messages remain available."
@@ -336,7 +336,9 @@ class AnswerReviews:
             if set(control) - {"action", "changes"}:
                 raise ValueError("A proposal uses action: propose and changes: your change note")
             if actor != Actor("astra") or recipient not in self.leads(origin):
-                raise PermissionError("Continuous Astra proposes to a persistent Sol on this task")
+                raise PermissionError(
+                    "The continuous coordinator proposes to a persistent specialist on this task"
+                )
             epoch = turn.get("answer_review_epoch", self.user_epoch())
             if epoch != self.user_epoch():
                 raise ValueError(
@@ -354,14 +356,14 @@ class AnswerReviews:
                     actor, turn, origin, recipient, finding["source"]
                 ):
                     raise ValueError(
-                        "Attach a findings snapshot shared by this Sol that you consumed"
+                        "Attach a findings snapshot shared by this lead that you consumed"
                     )
             else:
                 latest = self.findings(origin, recipient)
                 if not finding or not latest or latest["data"]["source"] != finding["source"]:
-                    raise ValueError("Attach the latest findings record shared by this Sol")
+                    raise ValueError("Attach the latest findings record shared by this lead")
                 if not self.consumed(latest["data"]["message"], actor, turn):
-                    raise ValueError("Read Sol's findings message before proposing the answer")
+                    raise ValueError("Read the lead's findings message before proposing the answer")
             row = self.store.event(
                 "answer.proposed",
                 origin,
@@ -389,7 +391,9 @@ class AnswerReviews:
             raise ValueError("A verdict uses action: agree or revise and draft: answerN")
         draft = self.draft(control.get("draft"))
         if actor != Actor(draft["data"]["lead"]) or recipient != "astra":
-            raise PermissionError("Only the designated persistent Sol can assess this candidate")
+            raise PermissionError(
+                "Only the designated persistent specialist can assess this candidate"
+            )
         if draft["subject"] != origin or draft["data"]["epoch"] != self.user_epoch():
             raise ValueError("This candidate belongs to another task or user instruction")
         if not self.consumed(draft["data"]["message"], actor, turn):
@@ -438,18 +442,18 @@ class AnswerReviews:
 
     def publication(self, actor, turn, ident):
         if actor != Actor("astra"):
-            raise PermissionError("Only continuous Astra can publish the agreed answer")
+            raise PermissionError("Only the continuous coordinator can publish the agreed answer")
         draft = self.draft(ident)
         self.current(draft, turn.get("origin"))
         verdict = self.verdict(draft)
         if not verdict or verdict["data"]["action"] != "agree":
-            raise ValueError("The current candidate has no delivered explicit Sol agreement")
+            raise ValueError("The current candidate has no delivered explicit lead agreement")
         if not self.consumed(verdict["data"]["message"], actor, turn):
-            raise ValueError("Consume Sol's actual assessment before publishing")
+            raise ValueError("Consume the lead's actual assessment before publishing")
         if draft["data"].get("review_updates"):
             if not self.agreement_current(draft, verdict):
                 raise ValueError(
-                    "Findings changed after agreement; have Sol reassess this candidate against "
+                    "Findings changed after agreement; have the lead reassess this candidate against "
                     "the update. A new candidate is needed only if the answer text changes"
                 )
             latest = self.findings(turn.get("origin"), draft["data"]["lead"])
@@ -457,7 +461,7 @@ class AnswerReviews:
                 actor, turn, turn.get("origin"), draft["data"]["lead"], latest["data"]["source"]
             ):
                 raise ValueError(
-                    "Consume the findings covered by Sol's agreement before publishing"
+                    "Consume the findings covered by the lead's agreement before publishing"
                 )
         if self.store.read(turn["final"]).strip():
             raise ValueError(

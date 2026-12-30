@@ -11,7 +11,7 @@ function mountV42(data, controller) {
   const last=data.handovers.at(-1), percent=ownerInput?100*ownerCached/ownerInput:0;
   for(const [value,label,detail] of [
     [(s.completed+s.failed)+" / "+s.models,"Model requests settled",s.failed+" failed · "+s.unsettled+" unsettled"],
-    [s.usage_reported?percent.toFixed(1)+"%":"—",s.owner_input===undefined?"Provider cache credit":"Astra / Sol cache credit",s.usage_reported?compact(ownerCached)+" / "+compact(ownerInput)+" input tokens"+(s.owner_input===undefined?"":" · helpers listed under Calls"):"Usage not reported"],
+    [s.usage_reported?percent.toFixed(1)+"%":"—",s.owner_input===undefined?"Provider cache credit":"Owner cache credit",s.usage_reported?compact(ownerCached)+" / "+compact(ownerInput)+" input tokens"+(s.owner_input===undefined?"":" · helpers listed under Calls"):"Usage not reported"],
     [last?compact(last.before)+" → "+compact(last.after):String(data.reviews.length),last?"Working context after handover":"Historical reviews",last?"Actual adopted view; request instructions excluded":"Reports and application are tracked separately"],
     [s.active_seconds===null?elapsed(s.elapsed_seconds):elapsed(s.active_seconds),s.active_seconds===null?"Recorded elapsed time":"Active run sessions",s.active_seconds===null?"Overlapping operations are not CPU time":elapsed(s.pause_seconds)+" runner pause · "+elapsed(s.elapsed_seconds)+" total"],
   ]) { const metric=node("div","pf-v42-metric");metric.append(node("strong","",value),node("span","",label),node("small","",detail));metrics.append(metric); }
@@ -128,7 +128,7 @@ function mountV42(data, controller) {
       const wrap=node("div","pf-v42-call-scroll"), table=node("table","pf-table"), head=node("thead"), hr=node("tr");
       for(const label of ["Request","Actor / purpose","Input","Cached","History cached","Output"]) hr.append(node("th","",label));
       head.append(hr);table.append(head);const rows=node("tbody");
-      for(const item of data.calls) {const tr=node("tr"), td=node("td");td.append(jump(item.event,"Request"));tr.append(td,node("td","",item.actor+" · "+item.profile+" / "+item.purpose));for(const n of [item.input,item.cached,item.history_cached,item.output]) tr.append(node("td","pf-mono",amount(n)));rows.append(tr);}
+      for(const item of data.calls) {const tr=node("tr"), td=node("td");td.append(jump(item.event,"Request"));tr.append(td,node("td","",item.actor+" · "+(item.persona||item.profile)+" / "+item.purpose));for(const n of [item.input,item.cached,item.history_cached,item.output]) tr.append(node("td","pf-mono",amount(n)));rows.append(tr);}
       table.append(rows);wrap.append(table);body.append(wrap);
     }
     if(!body.childNodes.length) body.append(node("p","pf-muted","No such operations were recorded in this run."));

@@ -387,7 +387,10 @@ async def test_failed_timing_purchase_releases_owner_without_replay(tmp_path):
         await loop.run(seconds=2)
         assert len(loop.messages.pending("user")) == 1
         assert sum(r["model"].endswith("terra") for r in provider.requests) == 1
-        assert loop.store.events("inbox.decided")[0]["data"]["fallback"] == "Terra unavailable"
+        assert (
+            loop.store.events("inbox.decided")[0]["data"]["fallback"]
+            == "Inbox controller unavailable"
+        )
         assert len(loop.store.events("model.failed")) == 1
     finally:
         loop.store.close()

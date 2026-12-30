@@ -55,7 +55,7 @@ def message_note(store, actor, turn, root, clean):
     try:
         note = header.get("explain_self")
         if not isinstance(note, str) or not note.strip():
-            raise ValueError("A substantive Astra message needs a public explain_self note")
+            raise ValueError("A substantive coordinator message needs a public explain_self note")
         lines = text.splitlines()
         end = next(i for i, line in enumerate(lines[1:], 1) if line.strip() == "---")
         body = "\n".join(lines[end + 1 :]).strip()
