@@ -46,6 +46,8 @@ whether a change matters; the runtime records what they actually reviewed.
 
 Old candidates retain the old semantics. Fresh policies record `review_updates`;
 explicit Astra instruction sync adopts the change for future candidates only.
+Sync the collaborating roles' instructions together so Sol also receives the
+updated review guidance (`tools sync --update-instructions` without an owner filter).
 Prepared turns freeze their policy. The profiler includes the snapshot assessed by
 each verdict, separately from the original candidate's basis.
 

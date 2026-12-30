@@ -22,6 +22,10 @@ delivered answers already known to their owner, with receipts, so they can asses
 coverage directly. Old policies/candidates retain their recorded behavior; explicit
 instruction sync adopts the update for future candidates. See
 [parallel inquiry](docs/parallel-inquiry.md) for the mechanism and validation plan.
+The [live validation](docs/parallel-inquiry-validation.md) records a nonfinancial
+supplied-facts case and a fresh FRMI run: same-candidate assessment against updated
+findings worked in both. FRMI answered in 13m25s, retaining the sector and lower-capital
+explanations. Cancellation receipts and Safari cleanup remain operational caveats.
 
 Fresh CLI workspaces now review concrete answers before finalizing tasks developed
 with a Sol lead. Sol shares a compact findings record; Astra sends the actual draft
