@@ -27,6 +27,10 @@ latest user corrections over inherited v3/v4 assumptions.
 - Commit coherent features after focused verification; update README with actual
   behavior and limits. Use this project's .venv, uv and explicit changed-file
   compilation plus runtime smoke checks. Offline tests make no paid requests.
+  Local experimental worktrees may share v4.1's dependency environment. Use
+  `PYTHONPATH=src:lib` for checkout commands and verify the imported package path;
+  do not retarget a shared editable install or recreate its environment as part
+  of routine integration. Fresh independent installations use their own venv.
 - For this memory/checkpoint experiment, verify the changed mechanism with focused
   offline cases and short, explicitly budgeted live continuity/revision exercises.
   Keep frozen source and purchase receipts; measure actual cache/uncached usage.

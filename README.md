@@ -4,15 +4,20 @@ Development and integration branch: `cli-v4.2-experimental`, based on the merged
 v4.1 reliability and lossless storage changes. The compatible Python package and
 CLI remain named `bloom41`. V4.1 and `main` are separate, unchanged branches.
 
-This local branch adds configurable persona names. Collaboration guidance uses
+The harness supports configurable persona names. Collaboration guidance uses
 relationships such as collaborator, specialist lead, coordinator and parent; the
 names shown in role instructions and new profiler exports come from workspace
 settings. Ordinary workspaces and evaluations keep Astra, Sol, Terra and Luna:
 
 ```sh
-.venv/bin/python -m bloom41.cli --root ./example-workspace init
-.venv/bin/python -m bloom41.cli --root ./example-workspace names
+PYTHONPATH=src:lib .venv/bin/python -m bloom41.cli --root ./example-workspace init
+PYTHONPATH=src:lib .venv/bin/python -m bloom41.cli --root ./example-workspace names
 ```
+
+Run these from the checkout root. The explicit source path also supports local
+worktrees sharing a dependency environment whose editable installation belongs
+to another checkout. Keep that shared environment intact; a fresh independent
+installation can use the installed `bloom41` command normally.
 
 Alternative names are optional future configuration, not the normal setup. Use
 `init --name ROLE=NAME` or, for a stopped workspace, `names --set ROLE=NAME` only
@@ -24,15 +29,16 @@ stable. Stop the runner before changing names; the setting appends a naming noti
 without rewriting existing requests, sources, messages or cache prefixes. See
 [role names](docs/role-names.md) for templates, migration and verification.
 
-This local parallel-inquiry experiment builds on H5's research guidance: gather
+The parallel-inquiry workflow builds on H5's research guidance: gather
 observable evidence that distinguishes plausible accounts, and retain qualified
 findings without overstating causation. It organizes concurrent investigation and
 feedback around useful questions using the existing board, findings and messages.
 No domain-specific decomposition or agent-per-question rule is introduced.
 Two fresh FRMI trials of H5 on runtime `7715373` met its registered behavioral criterion. The
 [persistence-screen validation](docs/persistence-screen-validation.md) records all
-six trials, measured usage and remaining mechanical limitations. These changes
-remain local and are not integrated into the v4.2 branch.
+six trials, measured usage and remaining mechanical limitations. The selected H5
+guidance, parallel inquiry/review, profiler scrolling and configurable names are
+integrated into this v4.2 branch. The other hypothesis variants remain separate.
 
 New answer-review policies separate the candidate text from the findings snapshot
 Sol assessed. New findings still require an explicit current assessment, but an

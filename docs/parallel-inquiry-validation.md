@@ -1,6 +1,6 @@
 # Parallel inquiry implementation and validation
 
-Implemented locally on `experiment/v42-parallel-inquiry`, runtime `0333a3b`. Built on H5 without merging other hypotheses or changing models, efforts, browser concurrency or context windows. No merge or push.
+Initially validated on `experiment/v42-parallel-inquiry`, runtime `0333a3b`. Built on H5 without merging other hypotheses or changing models, efforts, browser concurrency or context windows. The selected changes were subsequently integrated into `cli-v4.2-experimental` with the profiler scrolling and configurable-name changes; the trial receipts below retain their original runtime and outcomes.
 
 The mechanism is general: curiosity produces useful questions; investigation, critique and integration proceed through existing task cards, Markdown findings and messages. A thread is a question rather than a required agent or new approval state machine. New findings require explicit assessment, but unchanged candidate prose can be reaffirmed. Changed prose still needs a new candidate. Task/user boundaries, exact publication, explicit consumption and legacy behavior remain enforced. Historical L1 reviewers receive scoped exact delivered answers already known to their owner, appended after their immutable checkpoint prefix.
 

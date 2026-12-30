@@ -9,6 +9,11 @@ Ordinary work and E2E evaluations use those familiar defaults. Alternative names
 are available for later user-directed changes. The Iris/Rowan/Moss/Wren run below
 is a completed substitution test, not a new default naming scheme.
 
+The selected implementation is integrated into `cli-v4.2-experimental`, together
+with the parallel inquiry/review workflow and profiler scrolling fix. Existing
+workspaces retain their recorded contracts; adoption remains explicit through
+the existing stopped-workspace tool/instruction synchronization commands.
+
 ## Setting names
 
 For a new workspace, repeat `init --name ROLE=NAME`. For a stopped workspace,

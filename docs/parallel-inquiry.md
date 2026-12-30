@@ -2,7 +2,7 @@
 
 The user wants curiosity to produce useful questions and actual investigation,
 with several conversations progressing together. A date-specific decomposition
-was an example, not the intended architecture. This local branch builds on H5's
+was an example, not the intended architecture. This workflow builds on H5's
 guidance about observations that distinguish plausible accounts.
 
 ## Questions, workers and integration

@@ -1,6 +1,6 @@
 # Bloom v4.2: investigation after inconclusive checks
 
-**H5 met the registered two-consecutive-pass rule.** Six fresh FRMI trials were run: the first four variants failed their first trial, and H5 passed once and then passed an unchanged fresh repeat. Failed variants were not repeatedly sampled until they succeeded. All branches remain local; no experimental code was merged or pushed.
+**H5 met the registered two-consecutive-pass rule.** Six fresh FRMI trials were run: the first four variants failed their first trial, and H5 passed once and then passed an unchanged fresh repeat. Failed variants were not repeatedly sampled until they succeeded. H5 was subsequently selected for integration into `cli-v4.2-experimental`; the other hypothesis branches remain separate. The original trial runtimes and outcomes below are unchanged.
 
 H5 changes Astra and Sol guidance: when explicit explanation searches are inconclusive, gather observations that distinguish plausible accounts, keep findings at their supported strength, and retain useful qualified context without demanding proof of a unique cause. It adds no runtime gate, tool, board schema or model training.
 
